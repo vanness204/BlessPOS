@@ -289,7 +289,7 @@ class _PosPageState extends State<PosPage> {
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: cartProducts.length,
-                    separatorBuilder: (_, __) =>
+                    separatorBuilder: (_, _) =>
                         const SizedBox(height: 14),
                     itemBuilder: (context, index) {
                       final product = cartProducts[index];
@@ -543,7 +543,7 @@ class _PosPageState extends State<PosPage> {
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
                                   itemCount: categories.length,
-                                  separatorBuilder: (_, __) =>
+                                  separatorBuilder: (_, _) =>
                                       const SizedBox(width: 8),
                                   itemBuilder: (context, index) {
                                     final category = categories[index];

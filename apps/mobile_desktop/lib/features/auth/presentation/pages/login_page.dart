@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/features/outlets/presentation/pages/outlet_selection_page.dart';
 import 'package:mobile_desktop/features/employees/presentation/pages/employee_selection_page.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
 
 const navy = Color(0xFF142D4E);
 const teal = Color(0xFF0D9488);
@@ -41,8 +42,31 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    // Login sementara masih berupa simulasi.
-    // Nantinya email dan password diverifikasi melalui API Laravel.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final result = await ApiClient.login(email: email, password: password);
+      final data = result['data'] as Map<String, dynamic>;
+      await ApiClient.saveToken(data['token'] as String);
+    } catch (error) {
+      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    Navigator.pop(context);
+
     final outlet = await Navigator.push<Map<String, String>>(
       context,
       MaterialPageRoute(

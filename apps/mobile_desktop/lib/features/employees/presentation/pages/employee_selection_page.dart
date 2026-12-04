@@ -1,5 +1,6 @@
 ﻿
 import 'package:flutter/material.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/pin_page.dart';
 
 const Color employeeNavy = Color(0xFF142D4E);
@@ -22,13 +23,37 @@ class EmployeeSelectionPage extends StatefulWidget {
 class _EmployeeSelectionPageState
     extends State<EmployeeSelectionPage> {
   String? selectedEmployee;
+  List<Map<String, String>> employees = [];
+  bool loading = true;
 
-  final List<Map<String, String>> employees = [
-    {'id': '1', 'name': 'Andi Saputra', 'position': 'Kasir'},
-    {'id': '2', 'name': 'Budi Santoso', 'position': 'Supervisor'},
-    {'id': '3', 'name': 'Siti Rahma', 'position': 'Pelayan'},
-    {'id': '4', 'name': 'Dedi Kurniawan', 'position': 'Kitchen Staff'},
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadEmployees();
+  }
+
+  Future<void> _loadEmployees() async {
+    try {
+      final outletId = widget.outlet['id'] ?? '0';
+      final result = await ApiClient.get('/outlets/$outletId/employees');
+      final rows = result['data'] as List<dynamic>;
+      if (!mounted) return;
+      setState(() {
+        employees = rows.map((row) {
+          final item = row as Map<String, dynamic>;
+          return <String, String>{
+            'id': item['id'].toString(),
+            'name': item['name']?.toString() ?? '-',
+            'position': item['position']?.toString() ?? 'Karyawan',
+          };
+        }).toList();
+        loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => loading = false);
+    }
+  }
 
   void continueSelection() {
     if (selectedEmployee == null) return;

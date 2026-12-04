@@ -2,27 +2,55 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Platform\Auth\LoginController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ManagementController;
+use App\Http\Controllers\PosController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\FeatureController;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::view('/', 'welcome')->name('home');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/products', [ManagementController::class, 'products'])->name('products.index');
+    Route::post('/products', [ManagementController::class, 'storeProduct'])->name('products.store');
+    Route::put('/products/{product}', [ManagementController::class, 'updateProduct'])->name('products.update');
+    Route::delete('/products/{product}', [ManagementController::class, 'destroyProduct'])->name('products.destroy');
+
+    Route::get('/suppliers', [ManagementController::class, 'suppliers'])->name('suppliers.index');
+    Route::post('/suppliers', [ManagementController::class, 'storeSupplier'])->name('suppliers.store');
+    Route::delete('/suppliers/{supplier}', [ManagementController::class, 'destroySupplier'])->name('suppliers.destroy');
+
+    Route::get('/employees', [ManagementController::class, 'employees'])->name('employees.index');
+    Route::post('/employees', [ManagementController::class, 'storeEmployee'])->name('employees.store');
+    Route::post('/attendances', [ManagementController::class, 'storeAttendance'])->name('attendances.store');
+
+    Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
+    Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/transactions', [PosController::class, 'history'])->name('transactions.index');
+
+    Route::get('/reports', [ManagementController::class, 'reports'])->name('reports.index');
+    Route::get('/settings', [ManagementController::class, 'settings'])->name('settings.index');
+    Route::get('/master', [FeatureController::class, 'master'])->name('master.index');
+    Route::get('/inventory', [FeatureController::class, 'inventory'])->name('inventory.index');
+    Route::get('/purchases', [FeatureController::class, 'purchases'])->name('purchases.index');
+    Route::get('/crm', [FeatureController::class, 'crm'])->name('crm.index');
+    Route::get('/reservations', [FeatureController::class, 'reservations'])->name('reservations.index');
+    Route::get('/loyalty', [FeatureController::class, 'loyalty'])->name('loyalty.index');
+    Route::get('/gift-cards', [FeatureController::class, 'giftCards'])->name('gift-cards.index');
+
+    Route::middleware('role:bless-pos-super-admin,foodcourt-owner-admin')->group(function () {
+        Route::get('/foodcourts', [ManagementController::class, 'foodcourts'])->name('foodcourts.index');
+        Route::post('/foodcourts', [ManagementController::class, 'storeFoodcourt'])->name('foodcourts.store');
+        Route::put('/foodcourts/{foodcourt}', [ManagementController::class, 'updateFoodcourt'])->name('foodcourts.update');
+        Route::get('/tenants', [ManagementController::class, 'tenants'])->name('tenants.index');
+        Route::post('/tenants', [ManagementController::class, 'storeTenant'])->name('tenants.store');
+        Route::put('/tenants/{tenant}', [ManagementController::class, 'updateTenant'])->name('tenants.update');
+    });
 });
 
-Route::prefix('platform')->name('platform.')->group(function () {
-    Route::middleware('guest:platform_admin')->group(function () {
-        Route::get('/login', [LoginController::class, 'create'])
-            ->name('login');
-
-        Route::post('/login', [LoginController::class, 'store'])
-            ->name('login.store');
-    });
-
-    Route::middleware('platform.admin')->group(function () {
-        Route::post('/logout', [LoginController::class, 'destroy'])
-            ->name('logout');
-
-        Route::get('/dashboard', function () {
-            return 'Bless POS Platform Admin Dashboard';
-        })->name('dashboard');
-    });
-});
+require __DIR__.'/auth.php';

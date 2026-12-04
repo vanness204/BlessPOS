@@ -1,0 +1,255 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Category;
+use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\Foodcourt;
+use App\Models\Product;
+use App\Models\Supplier;
+use App\Models\Tenant;
+use App\Models\Transaction;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class ManagementController extends Controller
+{
+    private function tenantIds(): array
+    {
+        $user = auth()->user();
+
+        if ($user->tenant_id) {
+            return [$user->tenant_id];
+        }
+
+        if ($user->foodcourt_id) {
+            return Tenant::where('foodcourt_id', $user->foodcourt_id)->pluck('id')->all();
+        }
+
+        return Tenant::pluck('id')->all();
+    }
+
+    private function firstTenantId(): ?int
+    {
+        return $this->tenantIds()[0] ?? null;
+    }
+
+    public function foodcourts(): View
+    {
+        $foodcourts = Foodcourt::withCount('tenants')->latest()->paginate(12);
+        return view('management.foodcourts', compact('foodcourts'));
+    }
+
+    public function storeFoodcourt(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'owner_name' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+        $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
+        $data['is_active'] = $request->boolean('is_active');
+        Foodcourt::create($data);
+        return back()->with('success', 'Foodcourt berhasil ditambahkan.');
+    }
+
+    public function updateFoodcourt(Request $request, Foodcourt $foodcourt): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'owner_name' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+        $data['is_active'] = $request->boolean('is_active');
+        $foodcourt->update($data);
+        return back()->with('success', 'Foodcourt berhasil diperbarui.');
+    }
+
+    public function tenants(): View
+    {
+        $tenants = Tenant::with('foodcourt')->latest()->paginate(12);
+        $foodcourts = Foodcourt::where('is_active', true)->get();
+        return view('management.tenants', compact('tenants', 'foodcourts'));
+    }
+
+    public function storeTenant(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'foodcourt_id' => ['required', 'exists:foodcourts,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'owner_name' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:255'],
+        ]);
+        $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
+        Tenant::create($data);
+        return back()->with('success', 'Tenant berhasil ditambahkan.');
+    }
+
+    public function updateTenant(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'owner_name' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+        $data['is_active'] = $request->boolean('is_active');
+        $tenant->update($data);
+        return back()->with('success', 'Tenant berhasil diperbarui.');
+    }
+
+    public function products(): View
+    {
+        $tenantIds = $this->tenantIds();
+        $products = Product::whereIn('tenant_id', $tenantIds)->with('category')->latest()->paginate(15);
+        $categories = Category::whereIn('tenant_id', $tenantIds)->get();
+        return view('management.products', compact('products', 'categories'));
+    }
+
+    public function storeProduct(Request $request): RedirectResponse
+    {
+        $tenantId = auth()->user()->tenant_id ?: $this->firstTenantId();
+        abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
+
+        $data = $request->validate([
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'sku' => ['nullable', 'string', 'max:255'],
+            'barcode' => ['nullable', 'string', 'max:255'],
+            'cost_price' => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'minimum_stock' => ['required', 'integer', 'min:0'],
+        ]);
+        $data['tenant_id'] = $tenantId;
+        $data['is_active'] = true;
+        Product::create($data);
+        return back()->with('success', 'Produk berhasil ditambahkan.');
+    }
+
+    public function updateProduct(Request $request, Product $product): RedirectResponse
+    {
+        abort_unless(in_array($product->tenant_id, $this->tenantIds(), true), 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'sku' => ['nullable', 'string', 'max:255'],
+            'barcode' => ['nullable', 'string', 'max:255'],
+            'cost_price' => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'minimum_stock' => ['required', 'integer', 'min:0'],
+        ]);
+        $product->update($data);
+        return back()->with('success', 'Produk berhasil diperbarui.');
+    }
+
+    public function destroyProduct(Product $product): RedirectResponse
+    {
+        abort_unless(in_array($product->tenant_id, $this->tenantIds(), true), 403);
+        $product->delete();
+        return back()->with('success', 'Produk berhasil dihapus.');
+    }
+
+    public function suppliers(): View
+    {
+        $suppliers = Supplier::whereIn('tenant_id', $this->tenantIds())->latest()->paginate(15);
+        return view('management.suppliers', compact('suppliers'));
+    }
+
+    public function storeSupplier(Request $request): RedirectResponse
+    {
+        $tenantId = auth()->user()->tenant_id ?: $this->firstTenantId();
+        abort_if(! $tenantId, 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'contact_name' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'address' => ['nullable', 'string', 'max:255'],
+        ]);
+        $data['tenant_id'] = $tenantId;
+        Supplier::create($data);
+        return back()->with('success', 'Supplier berhasil ditambahkan.');
+    }
+
+    public function destroySupplier(Supplier $supplier): RedirectResponse
+    {
+        abort_unless(in_array($supplier->tenant_id, $this->tenantIds(), true), 403);
+        $supplier->delete();
+        return back()->with('success', 'Supplier berhasil dihapus.');
+    }
+
+    public function employees(): View
+    {
+        $employees = Employee::whereIn('tenant_id', $this->tenantIds())->latest()->paginate(15);
+        $attendance = Attendance::whereIn('tenant_id', $this->tenantIds())
+            ->with('employee')->latest()->limit(20)->get();
+        return view('management.employees', compact('employees', 'attendance'));
+    }
+
+    public function storeEmployee(Request $request): RedirectResponse
+    {
+        $tenantId = auth()->user()->tenant_id ?: $this->firstTenantId();
+        abort_if(! $tenantId, 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'position' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'hire_date' => ['nullable', 'date'],
+        ]);
+        $data['tenant_id'] = $tenantId;
+        $data['is_active'] = true;
+        Employee::create($data);
+        return back()->with('success', 'Karyawan berhasil ditambahkan.');
+    }
+
+    public function storeAttendance(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'employee_id' => ['required', 'exists:employees,id'],
+            'attendance_date' => ['required', 'date'],
+            'clock_in' => ['nullable', 'date_format:H:i'],
+            'clock_out' => ['nullable', 'date_format:H:i'],
+            'status' => ['required', 'in:present,late,leave,absent'],
+        ]);
+        $employee = Employee::findOrFail($data['employee_id']);
+        abort_unless(in_array($employee->tenant_id, $this->tenantIds(), true), 403);
+        Attendance::updateOrCreate(
+            ['tenant_id' => $employee->tenant_id, 'employee_id' => $employee->id, 'attendance_date' => $data['attendance_date']],
+            [
+                'clock_in' => $data['clock_in'] ? $data['attendance_date'].' '.$data['clock_in'] : null,
+                'clock_out' => $data['clock_out'] ? $data['attendance_date'].' '.$data['clock_out'] : null,
+                'status' => $data['status'],
+            ]
+        );
+        return back()->with('success', 'Absensi berhasil disimpan.');
+    }
+
+    public function reports(): View
+    {
+        $transactions = Transaction::whereIn('tenant_id', $this->tenantIds())->latest()->paginate(15);
+        $sales = $transactions->sum('total');
+        $cost = Product::whereIn('tenant_id', $this->tenantIds())->sum('cost_price');
+        return view('management.reports', compact('transactions', 'sales', 'cost'));
+    }
+
+    public function settings(): View
+    {
+        $foodcourt = auth()->user()->foodcourt;
+        $tenant = auth()->user()->tenant;
+        return view('management.settings', compact('foodcourt', 'tenant'));
+    }
+}

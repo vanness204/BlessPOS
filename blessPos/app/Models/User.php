@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'name',
     'email',
+    'phone',
+    'avatar_path',
     'password',
     'role_id',
     'foodcourt_id',

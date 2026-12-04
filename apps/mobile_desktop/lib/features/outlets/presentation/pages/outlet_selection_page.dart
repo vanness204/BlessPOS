@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
 
 const Color navy = Color(0xFF142D4E);
 const Color teal = Color(0xFF0D9488);
@@ -15,27 +16,45 @@ class OutletSelectionPage extends StatefulWidget {
 
 class _OutletSelectionPageState extends State<OutletSelectionPage> {
   String? selectedOutlet;
+  List<Map<String, String>> outlets = [];
+  bool loading = true;
+  String? loadError;
 
-  final List<Map<String, String>> outlets = [
-    {
-      'id': '1',
-      'name': 'Bless Cafe',
-      'address': 'Palembang',
-      'type': 'Restoran',
-    },
-    {
-      'id': '2',
-      'name': 'Bless Foodcourt',
-      'address': 'Palembang',
-      'type': 'Foodcourt',
-    },
-    {
-      'id': '3',
-      'name': 'Bless Store',
-      'address': 'Palembang',
-      'type': 'Retail',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadOutlets();
+  }
+
+  Future<void> _loadOutlets() async {
+    try {
+      final result = await ApiClient.get('/outlets');
+      final rows = result['data'] as List<dynamic>;
+      if (!mounted) return;
+      setState(() {
+        outlets = rows.map((row) {
+          final item = row as Map<String, dynamic>;
+          return <String, String>{
+            'id': item['id'].toString(),
+            'name': item['name']?.toString() ?? '-',
+            'address': item['address']?.toString() ??
+                item['city']?.toString() ??
+                '-',
+            'type': item['type']?.toString() ??
+                item['category']?.toString() ??
+                'Outlet',
+          };
+        }).toList();
+        loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        loadError = error.toString();
+      });
+    }
+  }
 
   void continueSelection() {
     if (selectedOutlet == null) return;

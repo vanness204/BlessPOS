@@ -1,0 +1,37 @@
+<x-app-layout>
+    <x-slot name="header"><div><p class="text-sm text-slate-500">Point of Sale</p><h1 class="text-2xl font-bold text-slate-900">Kasir</h1></div></x-slot>
+    <div class="grid gap-6 lg:grid-cols-[1fr_380px]" x-data="{ cart: [], discount: 0, payment: 'cash', paid: 0 }">
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+            @foreach($products as $product)
+                <button type="button" class="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-emerald-400" @click="const found=cart.find(i=>i.product_id==={{ $product->id }}); if(found){found.quantity++}else{cart.push({product_id:{{ $product->id }}, name:@js($product->name), price:{{ $product->selling_price }}, quantity:1})}">
+                    <span class="block h-16 rounded-xl bg-slate-100"></span>
+                    <strong class="mt-3 block text-sm">{{ $product->name }}</strong>
+                    <span class="mt-1 block text-sm font-semibold text-emerald-700">Rp {{ number_format($product->selling_price, 0, ',', '.') }}</span>
+                    <span class="text-xs text-slate-400">Stok {{ $product->stock }}</span>
+                </button>
+            @endforeach
+        </div>
+        <form method="POST" action="{{ route('pos.store') }}" class="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            @csrf
+            <h2 class="font-bold">Keranjang</h2>
+            <div class="mt-4 min-h-48 space-y-3">
+                <template x-if="cart.length===0"><p class="py-12 text-center text-sm text-slate-400">Belum ada produk dipilih.</p></template>
+                <template x-for="(item,index) in cart" :key="item.product_id">
+                    <div class="flex items-center gap-3 border-b pb-3">
+                        <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold" x-text="item.name"></p><p class="text-xs text-slate-500" x-text="'Rp '+item.price.toLocaleString('id-ID')"></p></div>
+                        <button type="button" @click="item.quantity--; if(item.quantity<1) cart.splice(index,1)" class="h-7 w-7 rounded bg-slate-100">-</button>
+                        <span class="w-6 text-center text-sm" x-text="item.quantity"></span>
+                        <button type="button" @click="item.quantity++" class="h-7 w-7 rounded bg-slate-100">+</button>
+                        <input type="hidden" :name="`items[${index}][product_id]`" :value="item.product_id"><input type="hidden" :name="`items[${index}][quantity]`" :value="item.quantity">
+                    </div>
+                </template>
+            </div>
+            <input type="number" name="discount" x-model.number="discount" min="0" placeholder="Diskon" class="mt-4 w-full rounded-lg border-slate-300">
+            <select name="payment_method" x-model="payment" class="mt-3 w-full rounded-lg border-slate-300"><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="card">Kartu</option><option value="mixed">Campuran</option></select>
+            <input type="number" name="paid_amount" x-model.number="paid" min="0" required placeholder="Jumlah bayar" class="mt-3 w-full rounded-lg border-slate-300">
+            <div class="mt-5 flex justify-between border-t pt-4"><span class="font-semibold">Total</span><strong x-text="'Rp '+Math.max(0, cart.reduce((s,i)=>s+i.price*i.quantity,0)-discount).toLocaleString('id-ID')"></strong></div>
+            @if($errors->any())<p class="mt-3 text-sm text-red-600">{{ $errors->first() }}</p>@endif
+            <button class="mt-5 w-full rounded-lg bg-emerald-600 px-4 py-3 font-bold text-white" :disabled="cart.length===0">Bayar & Cetak</button>
+        </form>
+    </div>
+</x-app-layout>

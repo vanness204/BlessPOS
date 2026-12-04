@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
 
 class PaymentPage extends StatefulWidget {
   final Map<String, String> outlet;
@@ -45,7 +46,7 @@ class _PaymentPageState extends State<PaymentPage> {
     return 'Rp ${result.toString()}';
   }
 
-  void confirmPayment() {
+  Future<void> confirmPayment() async {
     if (paymentMethod == 'Tunai' && cashReceived < widget.total) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Uang yang diterima masih kurang.')),
@@ -53,9 +54,29 @@ class _PaymentPageState extends State<PaymentPage> {
       return;
     }
 
-    setState(() {
-      paymentCompleted = true;
-    });
+    try {
+      await ApiClient.post('/sales', {
+        'outlet_id': int.parse(widget.outlet['id'] ?? '0'),
+        'employee_id': int.parse(widget.employee['id'] ?? '0'),
+        'items': widget.items.map((item) => {
+          'product_id': item['id'],
+          'variant_id': null,
+          'quantity': item['quantity'],
+          'unit_price': item['price'],
+        }).toList(),
+        'payment_method': paymentMethod,
+        'paid_amount': cashReceived > 0 ? cashReceived : widget.total,
+        'discount_amount': 0,
+        'device_identifier': 'flutter-pos',
+      });
+      if (!mounted) return;
+      setState(() => paymentCompleted = true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString()), backgroundColor: Colors.red),
+      );
+    }
   }
 
   @override

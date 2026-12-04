@@ -1,0 +1,8 @@
+<x-app-layout>
+    <x-slot name="header"><div><p class="text-sm text-slate-500">Transaksi</p><h1 class="text-2xl font-bold text-slate-900">Riwayat Penjualan</h1></div></x-slot>
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table class="w-full text-left text-sm"><thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Invoice</th><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Kasir</th><th class="px-5 py-3">Metode</th><th class="px-5 py-3 text-right">Total</th></tr></thead>
+        <tbody class="divide-y">@forelse($transactions as $transaction)<tr><td class="px-5 py-4 font-semibold">{{ $transaction->invoice_number }}</td><td class="px-5 py-4 text-slate-500">{{ $transaction->created_at->format('d M Y, H:i') }}</td><td class="px-5 py-4">{{ $transaction->cashier->name ?? '-' }}</td><td class="px-5 py-4 uppercase">{{ $transaction->payment_method }}</td><td class="px-5 py-4 text-right font-bold">Rp {{ number_format($transaction->total, 0, ',', '.') }}</td></tr>@empty<tr><td colspan="5" class="px-5 py-10 text-center text-slate-400">Belum ada transaksi.</td></tr>@endforelse</tbody></table>
+        <div class="p-4">{{ $transactions->links() }}</div>
+    </div>
+</x-app-layout>
