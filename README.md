@@ -116,7 +116,7 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">2</td><td>Pilih tenant/outlet</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">3</td><td>Dashboard</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">4</td><td>POS dan riwayat transaksi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
-        <tr><td align="center">5</td><td>Produk dan kategori</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">5</td><td>Produk, foto produk, dan kategori</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">6</td><td>Karyawan, status aktif/nonaktif, dan PIN mobile</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">7</td><td>Supplier</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
@@ -369,7 +369,10 @@ DB_PASSWORD=your_password
 ```powershell
 php artisan migrate
 php artisan db:seed
+php artisan storage:link
 ```
+
+Foto produk diunggah melalui menu **Produk** (JPG, PNG, GIF, atau WEBP, maksimal 2 MB) dan disimpan pada public storage. Jalankan `php artisan storage:link` pada setiap environment agar foto dapat diakses melalui web.
 
 ### 6.4 Menjalankan Website
 
@@ -467,11 +470,15 @@ php artisan migrate --path=database/migrations/2026_12_07_000006_create_subscrip
 php artisan migrate --path=database/migrations/2026_12_07_000007_create_customers_table.php
 
 php artisan migrate --path=database/migrations/2026_12_07_000008_create_purchasing_tables.php
+
+php artisan migrate --path=database/migrations/2026_12_07_000009_add_image_path_to_products_table.php
 ```
 
 Migrasi harus dijalankan menggunakan server PHP dan database yang sama dengan website.
 
 > **Penting:** Jangan menjalankan seluruh migrasi dalam folder `services/api` pada database website.
+
+Jika API dan website diakses melalui alamat berbeda, atur `WEBSITE_URL` di `services/api/.env` ke URL dasar website (misalnya `http://127.0.0.1:8000`). URL ini digunakan API agar aplikasi mobile dapat memuat foto dari public storage website. Untuk deployment, pastikan direktori `storage/app/public` ikut tersedia dan `public/storage` sudah ditautkan pada server website.
 
 ---
 

@@ -4,7 +4,11 @@
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
             @foreach($products as $product)
                 <button type="button" class="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-emerald-400" @click="const found=cart.find(i=>i.product_id==={{ $product->id }}); if(found){found.quantity++}else{cart.push({product_id:{{ $product->id }}, name:@js($product->name), price:{{ $product->selling_price }}, quantity:1})}">
-                    <span class="block h-16 rounded-xl bg-slate-100"></span>
+                    @if($product->image_path)
+                        <img src="{{ asset('storage/'.$product->image_path) }}" alt="{{ $product->name }}" class="h-16 w-full rounded-xl object-cover">
+                    @else
+                        <span class="block h-16 rounded-xl bg-slate-100"></span>
+                    @endif
                     <strong class="mt-3 block text-sm">{{ $product->name }}</strong>
                     <span class="mt-1 block text-sm font-semibold text-emerald-700">Rp {{ number_format($product->selling_price, 0, ',', '.') }}</span>
                     <span class="text-xs text-slate-400">Stok {{ $product->stock }}</span>

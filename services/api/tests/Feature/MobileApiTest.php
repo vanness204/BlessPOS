@@ -20,6 +20,12 @@ class MobileApiTest extends TestCase
 
     public function test_tenant_can_login_and_load_its_outlets_and_products(): void
     {
+        $productId = DB::table('products')->value('id');
+        DB::table('products')->where('id', $productId)->update([
+            'image_path' => 'products/sample.jpg',
+        ]);
+        config(['services.website_url' => 'https://blesspos.example']);
+
         $login = $this->postJson('/api/v1/login', [
             'email' => 'tenant@blesspos.test',
             'password' => 'password',
@@ -34,7 +40,8 @@ class MobileApiTest extends TestCase
 
         $this->getJson('/api/v1/outlets/1/products', $headers)
             ->assertOk()
-            ->assertJsonPath('data.0.stock', 100);
+            ->assertJsonPath('data.0.stock', 100)
+            ->assertJsonPath('data.0.image_url', 'https://blesspos.example/storage/products/sample.jpg');
     }
 
     public function test_tenant_can_select_active_tenants_with_the_same_contact_email(): void

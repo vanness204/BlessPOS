@@ -10,6 +10,7 @@ class Product extends Model
     protected $fillable = [
         'tenant_id', 'category_id', 'name', 'sku', 'barcode',
         'cost_price', 'selling_price', 'stock', 'minimum_stock', 'is_active',
+        'image_path',
     ];
 
     protected function casts(): array

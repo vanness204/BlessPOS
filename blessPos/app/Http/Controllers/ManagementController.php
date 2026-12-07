@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -230,7 +231,15 @@ class ManagementController extends Controller
             'selling_price' => ['required', 'numeric', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('products', 'public');
+            if (! is_string($imagePath)) {
+                throw new \RuntimeException('Foto produk gagal disimpan.');
+            }
+            $data['image_path'] = $imagePath;
+        }
         $data['tenant_id'] = $tenantId;
         $data['is_active'] = true;
         Product::create($data);
@@ -249,8 +258,20 @@ class ManagementController extends Controller
             'selling_price' => ['required', 'numeric', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('products', 'public');
+            if (! is_string($imagePath)) {
+                throw new \RuntimeException('Foto produk gagal disimpan.');
+            }
+            $previousImagePath = $product->image_path;
+            $data['image_path'] = $imagePath;
+        }
         $product->update($data);
+        if (isset($previousImagePath)) {
+            Storage::disk('public')->delete($previousImagePath);
+        }
 
         return back()->with('success', 'Produk berhasil diperbarui.');
     }
@@ -258,7 +279,11 @@ class ManagementController extends Controller
     public function destroyProduct(Product $product): RedirectResponse
     {
         abort_unless(in_array($product->tenant_id, $this->tenantIds(), true), 403);
+        $imagePath = $product->image_path;
         $product->delete();
+        if ($imagePath) {
+            Storage::disk('public')->delete($imagePath);
+        }
 
         return back()->with('success', 'Produk berhasil dihapus.');
     }

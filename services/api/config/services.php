@@ -2,6 +2,8 @@
 
 return [
 
+    'website_url' => env('WEBSITE_URL'),
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

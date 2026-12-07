@@ -34,11 +34,13 @@ class ProductController extends Controller
                     'products.selling_price',
                     'products.cost_price',
                     'products.stock',
+                    'products.image_path',
                 ])
                 ->map(function ($product) {
                     $product->selling_price = (float) $product->selling_price;
                     $product->cost_price = (float) $product->cost_price;
                     $product->stock = (float) $product->stock;
+                    $product->image_url = $this->imageUrl($product->image_path);
 
                     return $product;
                 });
@@ -75,6 +77,7 @@ class ProductController extends Controller
                 'product_variants.sku',
                 'outlet_product_prices.selling_price',
                 'outlet_product_prices.cost_price',
+                'products.image_path',
                 DB::raw(
                     'COALESCE(stock_balances.quantity_on_hand, 0) - '.
                     'COALESCE(stock_balances.quantity_reserved, 0) as stock'
@@ -93,9 +96,21 @@ class ProductController extends Controller
             $product->selling_price = (float) ($product->selling_price ?? 0);
             $product->cost_price = (float) ($product->cost_price ?? 0);
             $product->stock = (float) ($product->stock ?? 0);
+            $product->image_url = $this->imageUrl($product->image_path);
             return $product;
         });
 
         return response()->json(['success' => true, 'data' => $products]);
+    }
+
+    private function imageUrl(?string $imagePath): ?string
+    {
+        if (! $imagePath) {
+            return null;
+        }
+
+        $websiteUrl = rtrim((string) (config('services.website_url') ?: config('app.url')), '/');
+
+        return $websiteUrl.'/storage/'.ltrim($imagePath, '/');
     }
 }

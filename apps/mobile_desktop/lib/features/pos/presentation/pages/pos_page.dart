@@ -16,6 +16,7 @@ class PosProduct {
   final int variantId;
   final int stock;
   final IconData icon;
+  final String? imageUrl;
 
   const PosProduct({
     required this.id,
@@ -25,6 +26,7 @@ class PosProduct {
     required this.variantId,
     required this.stock,
     required this.icon,
+    required this.imageUrl,
   });
 }
 
@@ -76,6 +78,7 @@ class _PosPageState extends State<PosPage> {
           price: (item['selling_price'] as num? ?? 0).round(),
           stock: (item['stock'] as num? ?? 0).floor(),
           icon: Icons.restaurant_menu_rounded,
+          imageUrl: item['image_url']?.toString(),
         );
       }).where((product) => product.stock > 0).toList();
       final savedCart = await _cartStore.load(outletId);
@@ -238,10 +241,21 @@ class _PosPageState extends State<PosPage> {
                     color: const Color(0xFFE6F4F2),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(
-                    product.icon,
-                    size: 32,
-                    color: posTeal,
+                  child: product.imageUrl == null || product.imageUrl!.isEmpty
+                      ? Icon(product.icon, size: 32, color: posTeal)
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(
+                            product.imageUrl!,
+                            width: 62,
+                            height: 62,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              product.icon,
+                              size: 32,
+                              color: posTeal,
+                            ),
+                          ),
                   ),
                 ),
               ),
