@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -41,6 +43,27 @@ class ProfileTest extends TestCase
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
         $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_profile_accepts_gif_avatars_without_converting_them(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $gif = base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', true);
+
+        $this->actingAs($user)
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => UploadedFile::fake()->createWithContent('profile.gif', $gif),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/profile');
+
+        $avatarPath = $user->refresh()->avatar_path;
+        $this->assertSame('gif', pathinfo($avatarPath, PATHINFO_EXTENSION));
+        Storage::disk('public')->assertExists($avatarPath);
+        $this->assertSame($gif, Storage::disk('public')->get($avatarPath));
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void

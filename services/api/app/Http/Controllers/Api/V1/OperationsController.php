@@ -7,6 +7,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -14,12 +15,19 @@ class OperationsController extends Controller
 {
     public function categories(Request $request): JsonResponse
     {
-        $categories = DB::table('categories')
-            ->where('tenant_id', $request->user()->tenant_id)
-            ->whereNull('deleted_at')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get(['id', 'name', 'description', 'is_active']);
+        $query = DB::table('categories')
+            ->where('tenant_id', $request->user()->tenant_id);
+        if (Schema::hasColumn('categories', 'deleted_at')) {
+            $query->whereNull('deleted_at');
+        }
+        if (Schema::hasColumn('categories', 'sort_order')) {
+            $query->orderBy('sort_order');
+        }
+        $categories = $query->orderBy('name')->get(
+            Schema::hasColumn('categories', 'description')
+                ? ['id', 'name', 'description', 'is_active']
+                : ['id', 'name', 'is_active']
+        );
 
         return response()->json(['success' => true, 'data' => $categories]);
     }
@@ -31,15 +39,18 @@ class OperationsController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
         ]);
         $tenantId = $request->user()->tenant_id;
-        $id = DB::table('categories')->insertGetId([
+        $category = [
             'tenant_id' => $tenantId,
             'name' => $validated['name'],
             'slug' => Str::slug($validated['name']).'-'.Str::lower(Str::random(5)),
-            'description' => $validated['description'] ?? null,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+        ];
+        if (Schema::hasColumn('categories', 'description')) {
+            $category['description'] = $validated['description'] ?? null;
+        }
+        $id = DB::table('categories')->insertGetId($category);
 
         return response()->json([
             'success' => true,
@@ -74,6 +85,10 @@ class OperationsController extends Controller
 
     public function storeProduct(Request $request): JsonResponse
     {
+        if (!Schema::hasTable('product_variants')) {
+            return $this->storeWebsiteProduct($request);
+        }
+
         $validated = $request->validate([
             'outlet_id' => ['required', 'integer', 'exists:outlets,id'],
             'category_id' => ['nullable', 'integer'],
@@ -206,6 +221,83 @@ class OperationsController extends Controller
         });
 
         return response()->json(['success' => true, 'data' => $product], 201);
+    }
+
+    private function storeWebsiteProduct(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'outlet_id' => ['required', 'integer'],
+            'category_id' => ['nullable', 'integer'],
+            'name' => ['required', 'string', 'max:180'],
+            'variant_name' => ['nullable', 'string', 'max:150'],
+            'sku' => ['nullable', 'string', 'max:100'],
+            'barcode' => ['nullable', 'string', 'max:100'],
+            'selling_price' => ['required', 'numeric', 'min:0'],
+            'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'opening_stock' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $tenantId = (int) $request->user()->tenant_id;
+        abort_unless(
+            (int) $validated['outlet_id'] === $tenantId,
+            404,
+            'Outlet tidak ditemukan.'
+        );
+
+        if (!empty($validated['category_id'])) {
+            abort_unless(
+                DB::table('categories')
+                    ->where('id', $validated['category_id'])
+                    ->where('tenant_id', $tenantId)
+                    ->exists(),
+                404,
+                'Kategori tidak ditemukan.'
+            );
+        }
+        if (
+            !empty($validated['sku']) &&
+            Schema::hasColumn('products', 'sku') &&
+            DB::table('products')
+                ->where('tenant_id', $tenantId)
+                ->where('sku', $validated['sku'])
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'sku' => 'SKU sudah digunakan tenant ini.',
+            ]);
+        }
+
+        $product = [
+            'tenant_id' => $tenantId,
+            'name' => $validated['name'],
+            'selling_price' => $validated['selling_price'],
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+        foreach ([
+            'category_id' => $validated['category_id'] ?? null,
+            'sku' => $validated['sku'] ?? null,
+            'barcode' => $validated['barcode'] ?? null,
+            'cost_price' => $validated['cost_price'] ?? 0,
+            'stock' => (int) ($validated['opening_stock'] ?? 0),
+        ] as $column => $value) {
+            if (Schema::hasColumn('products', $column)) {
+                $product[$column] = $value;
+            }
+        }
+        if (Schema::hasColumn('products', 'minimum_stock')) {
+            $product['minimum_stock'] = 0;
+        }
+        $id = DB::table('products')->insertGetId($product);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('products')
+                ->where('id', $id)
+                ->first([
+                    'id', 'name', 'sku', 'selling_price', 'stock',
+                ]),
+        ], 201);
     }
 
     public function suppliers(Request $request): JsonResponse
@@ -610,6 +702,30 @@ class OperationsController extends Controller
     {
         $validated = $request->validate(['date' => ['nullable', 'date']]);
         $tenantId = $request->user()->tenant_id;
+        if (!Schema::hasColumn('attendances', 'outlet_id')) {
+            abort_unless(
+                $outlet === (int) $tenantId,
+                404,
+                'Outlet tidak ditemukan.'
+            );
+            $date = $validated['date'] ?? now()->toDateString();
+            $rows = DB::table('attendances')
+                ->join('employees', 'employees.id', '=', 'attendances.employee_id')
+                ->where('attendances.tenant_id', $tenantId)
+                ->where('attendances.attendance_date', $date)
+                ->orderBy('employees.name')
+                ->get([
+                    'attendances.id',
+                    'attendances.employee_id',
+                    'employees.name as employee_name',
+                    'attendances.attendance_date',
+                    'attendances.clock_in as check_in_at',
+                    'attendances.clock_out as check_out_at',
+                    'attendances.status',
+                ]);
+
+            return response()->json(['success' => true, 'data' => $rows]);
+        }
         abort_unless(
             DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
             404,
@@ -648,6 +764,55 @@ class OperationsController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
         $tenantId = $request->user()->tenant_id;
+        if (!Schema::hasColumn('attendances', 'outlet_id')) {
+            abort_unless(
+                $outlet === (int) $tenantId,
+                404,
+                'Outlet tidak ditemukan.'
+            );
+            $employee = DB::table('employees')
+                ->where('id', $validated['employee_id'])
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->first();
+            abort_unless($employee, 404, 'Karyawan tidak ditemukan.');
+            $date = $validated['attendance_date'] ?? now()->toDateString();
+            $key = [
+                'tenant_id' => $tenantId,
+                'employee_id' => $employee->id,
+                'attendance_date' => $date,
+            ];
+            $existing = DB::table('attendances')->where($key)->first();
+            $fields = [
+                'clock_in' => isset($validated['check_in_at'])
+                    ? Carbon::parse($validated['check_in_at'])->format('Y-m-d H:i:s')
+                    : $existing?->clock_in,
+                'clock_out' => isset($validated['check_out_at'])
+                    ? Carbon::parse($validated['check_out_at'])->format('Y-m-d H:i:s')
+                    : $existing?->clock_out,
+                'status' => $validated['status'],
+                'updated_at' => now(),
+            ];
+            if (!$existing) {
+                $fields['created_at'] = now();
+            }
+            DB::table('attendances')->updateOrInsert($key, $fields);
+            $attendance = DB::table('attendances')
+                ->where($key)
+                ->first();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'id' => $attendance->id,
+                    'employee_id' => $attendance->employee_id,
+                    'attendance_date' => $attendance->attendance_date,
+                    'check_in_at' => $attendance->clock_in,
+                    'check_out_at' => $attendance->clock_out,
+                    'status' => $attendance->status,
+                ],
+            ], $existing ? 200 : 201);
+        }
         $employee = DB::table('employees')
             ->where('id', $validated['employee_id'])
             ->where('tenant_id', $tenantId)
@@ -973,6 +1138,39 @@ class OperationsController extends Controller
         $tenantId = $request->user()->tenant_id;
         $from = $validated['from'] ?? now()->startOfMonth()->toDateString();
         $to = $validated['to'] ?? now()->toDateString();
+        if (!Schema::hasTable('sales')) {
+            abort_unless(
+                empty($validated['outlet_id']) ||
+                    (int) $validated['outlet_id'] === (int) $tenantId,
+                404,
+                'Outlet tidak ditemukan.'
+            );
+            $query = DB::table('transactions')
+                ->where('tenant_id', $tenantId)
+                ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59'])
+                ->where('status', 'completed');
+            $summary = (clone $query)->selectRaw(
+                'COUNT(*) as transaction_count, COALESCE(SUM(total), 0) as gross_sales, COALESCE(SUM(discount), 0) as discounts'
+            )->first();
+            $byDay = (clone $query)
+                ->selectRaw('DATE(created_at) as date, COUNT(*) as transactions, SUM(total) as sales')
+                ->groupByRaw('DATE(created_at)')
+                ->orderBy('date')
+                ->get();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'from' => $from,
+                    'to' => $to,
+                    'transaction_count' => (int) $summary->transaction_count,
+                    'gross_sales' => (float) $summary->gross_sales,
+                    'discounts' => (float) $summary->discounts,
+                    'by_day' => $byDay,
+                ],
+            ]);
+        }
+
         $query = DB::table('sales')
             ->where('tenant_id', $tenantId)
             ->whereBetween('sold_at', [$from.' 00:00:00', $to.' 23:59:59'])

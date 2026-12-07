@@ -31,6 +31,7 @@
         <p class="mb-2 px-3 text-[9px] font-bold uppercase tracking-widest text-violet-300">Fitur Tambahan</p>
         @if(in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin']))
             <a href="{{ route('tenants.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">F</span>Pengelolaan Tenant</a>
+            <a href="{{ route('subscription-plans.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">P</span>Kelola Paket Langganan</a>
         @endif
         <a href="{{ route('reservations.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">R</span>Reservasi</a>
         <a href="{{ route('loyalty.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">L</span>Program Loyalitas</a>
@@ -50,7 +51,7 @@
     <div class="mt-auto px-3 pb-4">
         <div class="rounded-xl bg-[#4d31b4] p-3">
             <p class="text-xs font-bold">Bless POS <span class="text-amber-300">Langganan</span></p>
-            <p class="mt-2 text-xs font-semibold text-violet-200">Belum ada paket aktif</p>
+            <p class="mt-2 text-xs font-semibold text-violet-200">Pilih paket sesuai kebutuhan</p>
             <a href="{{ route('subscription.index') }}" class="mt-3 block w-full rounded-lg bg-white py-2 text-center text-[10px] font-bold text-[#33208f] hover:bg-violet-50">Lihat Paket →</a>
         </div>
         <div class="mt-3 flex items-center justify-between px-1 text-[9px] text-violet-300">
@@ -82,6 +83,9 @@
             <a href="{{ route('settings.index') }}" class="rounded-lg px-3 py-2">Pengaturan</a>
             <a href="{{ route('transactions.index') }}" class="rounded-lg px-3 py-2">Riwayat Transaksi</a>
             <a href="{{ route('subscription.index') }}" class="rounded-lg px-3 py-2">Paket Langganan</a>
+            @if(in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin']))
+                <a href="{{ route('subscription-plans.index') }}" class="rounded-lg px-3 py-2">Kelola Paket Langganan</a>
+            @endif
             <form method="POST" action="{{ route('logout') }}" class="col-span-2">
                 @csrf
                 <button type="submit" class="w-full rounded-lg bg-red-50 px-3 py-2 text-left text-sm font-bold text-red-600">Keluar dari Akun</button>

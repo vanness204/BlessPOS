@@ -37,6 +37,8 @@ class AuthenticationTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'wrong-password',
+        ])->assertSessionHasErrors([
+            'email' => 'Email atau password yang Anda masukkan salah. Silakan coba lagi.',
         ]);
 
         $this->assertGuest();

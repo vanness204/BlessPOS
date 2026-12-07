@@ -35,7 +35,12 @@ class PendingSaleStore {
     }
 
     final sales = await all();
-    if (sales.any((sale) => sale['local_id'] == localId)) return;
+    if (sales.any(
+      (sale) =>
+          sale['local_id'] == localId && sale['tenant_id'] == tenantId,
+    )) {
+      return;
+    }
     sales.add({
       'tenant_id': tenantId,
       'local_id': localId,

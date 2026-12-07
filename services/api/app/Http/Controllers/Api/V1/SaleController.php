@@ -13,6 +13,59 @@ use Illuminate\Validation\ValidationException;
 
 class SaleController extends Controller
 {
+    public function show(Request $request, int $sale): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        if (!Schema::hasTable('sales')) {
+            $transaction = DB::table('transactions')
+                ->where('id', $sale)
+                ->where('tenant_id', $tenantId)
+                ->first();
+            abort_if(!$transaction, 404, 'Transaksi tidak ditemukan.');
+
+            $data = (array) $transaction;
+            $data['outlet_id'] = $transaction->tenant_id;
+            $data['grand_total'] = $transaction->total;
+            $data['sold_at'] = $transaction->created_at;
+            $data['items'] = DB::table('transaction_items')
+                ->where('transaction_id', $transaction->id)
+                ->orderBy('id')
+                ->get([
+                    'id', 'product_id', 'product_name', 'quantity',
+                    'unit_price', 'subtotal',
+                ]);
+
+            return response()->json(['success' => true, 'data' => $data]);
+        }
+
+        $saleRecord = DB::table('sales')
+            ->where('id', $sale)
+            ->where('tenant_id', $tenantId)
+            ->first();
+        abort_if(!$saleRecord, 404, 'Transaksi tidak ditemukan.');
+
+        $data = (array) $saleRecord;
+        $data['items'] = DB::table('sale_items')
+            ->where('sale_id', $saleRecord->id)
+            ->where('tenant_id', $tenantId)
+            ->orderBy('id')
+            ->get([
+                'id', 'product_id', 'product_variant_id', 'product_name',
+                'variant_name', 'quantity', 'unit_price', 'discount_amount',
+                'tax_amount', 'subtotal', 'total',
+            ]);
+        $data['payments'] = DB::table('sale_payments')
+            ->where('sale_id', $saleRecord->id)
+            ->where('tenant_id', $tenantId)
+            ->orderBy('id')
+            ->get([
+                'id', 'payment_method_name', 'amount', 'reference_number',
+                'status', 'paid_at',
+            ]);
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         if (!Schema::hasTable('sales')) {

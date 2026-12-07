@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\OperationsController;
+use App\Http\Middleware\EnsureTenantIsActive;
 
 Route::prefix('v1')->group(function () {
 
@@ -23,7 +24,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/login', [TenantAuthController::class, 'login'])
         ->middleware('throttle:5,1');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', EnsureTenantIsActive::class])->group(function () {
 
         Route::get('/user', [TenantAuthController::class, 'user']);
 
@@ -37,6 +38,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/products', [ProductController::class, 'index']);
         Route::post('/sales', [SaleController::class, 'store']);
         Route::get('/sales', [SaleController::class, 'index']);
+        Route::get('/sales/{sale}', [SaleController::class, 'show']);
         Route::get('/categories', [OperationsController::class, 'categories']);
         Route::post('/categories', [OperationsController::class, 'storeCategory']);
         Route::get('/warehouses', [OperationsController::class, 'warehouses']);

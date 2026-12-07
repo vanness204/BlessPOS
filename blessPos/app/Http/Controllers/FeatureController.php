@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -148,30 +149,29 @@ class FeatureController extends Controller
 
     public function subscription(): View
     {
-        return view('features.subscription', ['plan' => $this->availablePlan()]);
+        $plans = SubscriptionPlan::where('is_active', true)
+            ->orderBy('price')
+            ->get();
+
+        return view('features.subscription', compact('plans'));
     }
 
-    public function subscriptionCheckout(): View
+    public function subscriptionCheckout(Request $request): View
     {
+        $plans = SubscriptionPlan::where('is_active', true);
+        $planId = $request->query('plan');
+        if ($planId === null) {
+            $plan = $plans->orderBy('price')->firstOrFail();
+        } else {
+            $validated = $request->validate([
+                'plan' => ['required', 'integer', 'min:1'],
+            ]);
+            $plan = $plans->findOrFail($validated['plan']);
+        }
+
         return view('features.subscription-checkout', [
-            'plan' => $this->availablePlan(),
+            'plan' => $plan,
         ]);
-    }
-
-    private function availablePlan(): array
-    {
-        return [
-            'name' => 'Bless POS All in One',
-            'description' => 'Paket lengkap untuk mengelola penjualan dan operasional bisnis.',
-            'price' => 2500000,
-            'billing' => 'per tahun',
-            'features' => [
-                'Kasir dan transaksi POS',
-                'Produk, inventory, dan pembelian',
-                'Karyawan, absensi, dan laporan',
-                'Dukungan untuk operasional multi-outlet',
-            ],
-        ];
     }
 
     private function currentTenantId(): int

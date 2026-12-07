@@ -39,7 +39,7 @@
                                 Hapus foto
                             </label>
                         @endif
-                        <p class="mt-2 text-[11px] text-slate-400">Format JPG, PNG, atau WEBP. Maksimal 2 MB.</p>
+                        <p class="mt-2 text-[11px] text-slate-400">Format JPG, PNG, GIF, atau WEBP. Animasi GIF tetap bergerak. Maksimal 2 MB.</p>
                     </div>
                 </div>
 

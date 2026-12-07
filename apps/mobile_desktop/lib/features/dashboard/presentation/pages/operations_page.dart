@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 
 enum OperationsModule {
@@ -60,7 +61,7 @@ class _OperationsPageState extends State<OperationsPage> {
     OperationsModule.products => '/outlets/$outletId/products',
     OperationsModule.inventory => '/outlets/$outletId/inventory',
     OperationsModule.purchases => '/purchases',
-    OperationsModule.employees => '/outlets/$outletId/employees',
+    OperationsModule.employees => '/outlets/$outletId/employees?manage=true',
     OperationsModule.reports => '/reports',
     OperationsModule.settings => '/outlets/$outletId/settings',
     OperationsModule.suppliers => '/suppliers',
@@ -168,6 +169,34 @@ class _OperationsPageState extends State<OperationsPage> {
       reportTo = selected.end;
     });
     await _load();
+  }
+
+  Future<void> _copyReportCsv() async {
+    final csv = StringBuffer()
+      ..writeln('Periode,${_csvValue(responseData['from'])},${_csvValue(responseData['to'])}')
+      ..writeln('Total Penjualan,${_csvValue(responseData['gross_sales'])}')
+      ..writeln('Jumlah Transaksi,${_csvValue(responseData['transaction_count'])}')
+      ..writeln('Diskon,${_csvValue(responseData['discounts'])}')
+      ..writeln()
+      ..writeln('Tanggal,Jumlah Transaksi,Penjualan');
+    for (final row in rows) {
+      csv.writeln(
+        '${_csvValue(row['date'])},'
+        '${_csvValue(row['transactions'])},'
+        '${_csvValue(row['sales'])}',
+      );
+    }
+
+    await Clipboard.setData(ClipboardData(text: csv.toString()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('CSV laporan disalin ke clipboard.')),
+    );
+  }
+
+  String _csvValue(dynamic value) {
+    final text = value?.toString() ?? '';
+    return '"${text.replaceAll('"', '""')}"';
   }
 
   Future<void> _createRecord() async {
@@ -594,6 +623,12 @@ class _OperationsPageState extends State<OperationsPage> {
                 ),
               if (widget.module == OperationsModule.reports)
                 IconButton(
+                  onPressed: _copyReportCsv,
+                  tooltip: 'Salin laporan sebagai CSV',
+                  icon: const Icon(Icons.copy_outlined),
+                ),
+              if (widget.module == OperationsModule.reports)
+                IconButton(
                   onPressed: _selectReportPeriod,
                   tooltip: 'Pilih periode laporan',
                   icon: const Icon(Icons.date_range),
@@ -720,6 +755,9 @@ class _OperationsPageState extends State<OperationsPage> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(_rowDetails(row)),
+        onTap: widget.module == OperationsModule.transactions
+            ? () => _showTransactionDetails(row)
+            : null,
         trailing: widget.module == OperationsModule.inventory
             ? IconButton(
                 tooltip: 'Penyesuaian stok',
@@ -744,6 +782,86 @@ class _OperationsPageState extends State<OperationsPage> {
             : null,
       ),
     );
+  }
+
+  Future<void> _showTransactionDetails(Map<String, dynamic> row) async {
+    final id = row['id'];
+    if (id == null) return;
+    try {
+      final response = await ApiClient.get('/sales/$id');
+      if (!mounted) return;
+      final sale = response['data'] as Map<String, dynamic>;
+      final items = (sale['items'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${sale['invoice_number'] ?? 'Detail Transaksi'}'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Status: ${sale['status'] ?? sale['payment_status'] ?? '-'}'),
+                  Text('Waktu: ${sale['sold_at'] ?? sale['created_at'] ?? '-'}'),
+                  Text('Pembayaran: ${sale['payment_method'] ?? _paymentName(sale)}'),
+                  const Divider(height: 24),
+                  ...items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item['product_name'] ?? '-'}'
+                              '${item['variant_name'] == null ? '' : ' (${item['variant_name']})'}'
+                              ' x${item['quantity'] ?? 0}',
+                            ),
+                          ),
+                          Text(_money(item['total'] ?? item['subtotal'])),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 24),
+                  Text(
+                    'Total: ${_money(sale['grand_total'] ?? sale['total'])}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text('Dibayar: ${_money(sale['paid_amount'])}'),
+                  Text('Kembalian: ${_money(sale['change_amount'])}'),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
+  String _paymentName(Map<String, dynamic> sale) {
+    final payments = sale['payments'];
+    if (payments is List<dynamic> && payments.isNotEmpty) {
+      final first = payments.first;
+      if (first is Map<String, dynamic>) {
+        return first['payment_method_name']?.toString() ?? '-';
+      }
+    }
+    return '-';
   }
 
   Widget _buildSimpleCard(Map<String, dynamic> row) {
@@ -825,7 +943,8 @@ class _OperationsPageState extends State<OperationsPage> {
       .join(' ');
 
   String _emptyMessage() => switch (widget.module) {
-    OperationsModule.products => 'Belum ada produk untuk outlet ini.',
+    OperationsModule.products =>
+      'Belum ada produk aktif. Tambahkan atau aktifkan produk di website.',
     OperationsModule.inventory => 'Belum ada saldo stok yang tercatat.',
     OperationsModule.purchases => 'Belum ada transaksi pembelian.',
     OperationsModule.employees => 'Belum ada karyawan aktif.',

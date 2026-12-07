@@ -2,21 +2,30 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
 use App\Models\Attendance;
+use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Foodcourt;
 use App\Models\Product;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Transaction;
+use Dompdf\Dompdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ManagementController extends Controller
 {
@@ -43,6 +52,7 @@ class ManagementController extends Controller
     public function foodcourts(): View
     {
         $foodcourts = Foodcourt::withCount('tenants')->latest()->paginate(12);
+
         return view('management.foodcourts', compact('foodcourts'));
     }
 
@@ -59,6 +69,7 @@ class ManagementController extends Controller
         $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
         $data['is_active'] = $request->boolean('is_active');
         Foodcourt::create($data);
+
         return back()->with('success', 'Foodcourt berhasil ditambahkan.');
     }
 
@@ -74,13 +85,23 @@ class ManagementController extends Controller
         ]);
         $data['is_active'] = $request->boolean('is_active');
         $foodcourt->update($data);
+
         return back()->with('success', 'Foodcourt berhasil diperbarui.');
     }
 
     public function tenants(): View
     {
-        $tenants = Tenant::with('foodcourt')->latest()->paginate(12);
-        $foodcourts = Foodcourt::where('is_active', true)->get();
+        $tenantQuery = Tenant::with('foodcourt')->latest();
+        $foodcourtQuery = Foodcourt::where('is_active', true);
+        if (auth()->user()->role?->slug === 'foodcourt-owner-admin') {
+            $foodcourtId = auth()->user()->foodcourt_id;
+            abort_if(! $foodcourtId, 403, 'Akun admin belum ditautkan ke foodcourt.');
+            $tenantQuery->where('foodcourt_id', $foodcourtId);
+            $foodcourtQuery->whereKey($foodcourtId);
+        }
+        $tenants = $tenantQuery->paginate(12);
+        $foodcourts = $foodcourtQuery->get();
+
         return view('management.tenants', compact('tenants', 'foodcourts'));
     }
 
@@ -94,13 +115,22 @@ class ManagementController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
+        if (auth()->user()->role?->slug === 'foodcourt-owner-admin') {
+            abort_unless(
+                (int) $data['foodcourt_id'] === (int) auth()->user()->foodcourt_id,
+                404,
+                'Foodcourt tidak ditemukan.'
+            );
+        }
         $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
         Tenant::create($data);
+
         return back()->with('success', 'Tenant berhasil ditambahkan.');
     }
 
     public function updateTenant(Request $request, Tenant $tenant): RedirectResponse
     {
+        $this->authorizeTenantManagement($tenant);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'owner_name' => ['nullable', 'string', 'max:255'],
@@ -111,7 +141,36 @@ class ManagementController extends Controller
         ]);
         $data['is_active'] = $request->boolean('is_active');
         $tenant->update($data);
+
         return back()->with('success', 'Tenant berhasil diperbarui.');
+    }
+
+    public function updateTenantStatus(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $this->authorizeTenantManagement($tenant);
+        $validated = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $tenant->update(['is_active' => (bool) $validated['is_active']]);
+
+        return back()->with(
+            'success',
+            $tenant->is_active
+                ? 'Tenant berhasil diaktifkan.'
+                : 'Tenant dinonaktifkan. Akun tenant tidak dapat masuk ke web atau API.'
+        );
+    }
+
+    private function authorizeTenantManagement(Tenant $tenant): void
+    {
+        $user = auth()->user();
+        if ($user->role?->slug === 'foodcourt-owner-admin') {
+            abort_unless(
+                (int) $tenant->foodcourt_id === (int) $user->foodcourt_id,
+                404,
+                'Tenant tidak ditemukan.'
+            );
+        }
     }
 
     public function products(): View
@@ -119,6 +178,7 @@ class ManagementController extends Controller
         $tenantIds = $this->tenantIds();
         $products = Product::whereIn('tenant_id', $tenantIds)->with('category')->latest()->paginate(15);
         $categories = Category::whereIn('tenant_id', $tenantIds)->get();
+
         return view('management.products', compact('products', 'categories'));
     }
 
@@ -140,6 +200,7 @@ class ManagementController extends Controller
         $data['tenant_id'] = $tenantId;
         $data['is_active'] = true;
         Product::create($data);
+
         return back()->with('success', 'Produk berhasil ditambahkan.');
     }
 
@@ -156,6 +217,7 @@ class ManagementController extends Controller
             'minimum_stock' => ['required', 'integer', 'min:0'],
         ]);
         $product->update($data);
+
         return back()->with('success', 'Produk berhasil diperbarui.');
     }
 
@@ -163,12 +225,14 @@ class ManagementController extends Controller
     {
         abort_unless(in_array($product->tenant_id, $this->tenantIds(), true), 403);
         $product->delete();
+
         return back()->with('success', 'Produk berhasil dihapus.');
     }
 
     public function suppliers(): View
     {
         $suppliers = Supplier::whereIn('tenant_id', $this->tenantIds())->latest()->paginate(15);
+
         return view('management.suppliers', compact('suppliers'));
     }
 
@@ -185,6 +249,7 @@ class ManagementController extends Controller
         ]);
         $data['tenant_id'] = $tenantId;
         Supplier::create($data);
+
         return back()->with('success', 'Supplier berhasil ditambahkan.');
     }
 
@@ -192,6 +257,7 @@ class ManagementController extends Controller
     {
         abort_unless(in_array($supplier->tenant_id, $this->tenantIds(), true), 403);
         $supplier->delete();
+
         return back()->with('success', 'Supplier berhasil dihapus.');
     }
 
@@ -205,6 +271,7 @@ class ManagementController extends Controller
         $tenants = Tenant::whereIn('id', $tenantIds)->orderBy('name')->get(['id', 'name']);
         $attendance = Attendance::whereIn('tenant_id', $this->tenantIds())
             ->with('employee')->latest()->limit(20)->get();
+
         return view('management.employees', compact('employees', 'attendance', 'tenants'));
     }
 
@@ -280,21 +347,187 @@ class ManagementController extends Controller
                 'status' => $data['status'],
             ]
         );
+
         return back()->with('success', 'Absensi berhasil disimpan.');
     }
 
-    public function reports(): View
+    public function reports(Request $request): View
     {
-        $transactions = Transaction::whereIn('tenant_id', $this->tenantIds())->latest()->paginate(15);
-        $sales = $transactions->sum('total');
+        $query = $this->reportTransactions($request);
+        $sales = (clone $query)->sum('total');
+        $transactionsCount = (clone $query)->count();
+        $transactions = $query->latest()->paginate(15)->withQueryString();
         $cost = Product::whereIn('tenant_id', $this->tenantIds())->sum('cost_price');
-        return view('management.reports', compact('transactions', 'sales', 'cost'));
+        $tenantOptions = Tenant::whereIn('id', $this->tenantIds())->orderBy('name')->get(['id', 'name']);
+        $filters = $request->only(['tenant_id', 'date_from', 'date_to']);
+
+        return view('management.reports', compact(
+            'transactions',
+            'sales',
+            'cost',
+            'transactionsCount',
+            'tenantOptions',
+            'filters'
+        ));
+    }
+
+    public function exportReportsExcel(Request $request): StreamedResponse
+    {
+        $transactions = $this->reportTransactions($request)->latest()->get();
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Penjualan');
+        $sheet->fromArray([
+            'Tenant',
+            'Invoice',
+            'Tanggal',
+            'Kasir',
+            'Metode Pembayaran',
+            'Status',
+            'Subtotal',
+            'Diskon',
+            'Pajak',
+            'Biaya Layanan',
+            'Total',
+            'Dibayar',
+            'Kembalian',
+        ], null, 'A1');
+        $sheet->getStyle('A1:M1')->getFont()->setBold(true);
+        $sheet->freezePane('A2');
+
+        foreach ($transactions as $index => $transaction) {
+            $row = $index + 2;
+            foreach ([
+                'A' => $transaction->tenant?->name ?? '-',
+                'B' => $transaction->invoice_number,
+                'C' => $transaction->created_at?->format('Y-m-d H:i:s') ?? '',
+                'D' => $transaction->cashier?->name ?? '-',
+                'E' => $transaction->payment_method,
+                'F' => $transaction->status,
+            ] as $column => $value) {
+                $sheet->setCellValueExplicit($column.$row, $value, DataType::TYPE_STRING);
+            }
+            foreach ([
+                'G' => $transaction->subtotal,
+                'H' => $transaction->discount,
+                'I' => $transaction->tax,
+                'J' => $transaction->service_fee,
+                'K' => $transaction->total,
+                'L' => $transaction->paid_amount,
+                'M' => $transaction->change_amount,
+            ] as $column => $value) {
+                $sheet->setCellValue($column.$row, (float) $value);
+            }
+        }
+
+        return response()->streamDownload(function () use ($spreadsheet): void {
+            (new Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, 'laporan-penjualan-'.now()->format('Ymd-His').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function exportReportsPdf(Request $request): Response
+    {
+        $transactions = $this->reportTransactions($request)->latest()->get();
+        $pdf = new Dompdf;
+        $pdf->loadHtml(view('management.reports-pdf', [
+            'transactions' => $transactions,
+            'sales' => $transactions->sum('total'),
+            'filters' => $request->only(['tenant_id', 'date_from', 'date_to']),
+        ])->render(), 'UTF-8');
+        $pdf->setPaper('A4', 'landscape');
+        $pdf->render();
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="laporan-penjualan-'.now()->format('Ymd-His').'.pdf"',
+        ]);
+    }
+
+    private function reportTransactions(Request $request): Builder
+    {
+        $tenantIds = $this->tenantIds();
+        $filters = $request->validate([
+            'tenant_id' => ['nullable', 'integer', Rule::in($tenantIds)],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date'],
+        ]);
+
+        if (
+            isset($filters['date_from'], $filters['date_to']) &&
+            $filters['date_to'] < $filters['date_from']
+        ) {
+            throw ValidationException::withMessages([
+                'date_to' => 'Tanggal akhir tidak boleh sebelum tanggal awal.',
+            ]);
+        }
+
+        return Transaction::query()
+            ->with(['tenant:id,name', 'cashier:id,name'])
+            ->whereIn('tenant_id', $tenantIds)
+            ->when(
+                $filters['tenant_id'] ?? null,
+                fn (Builder $query, int|string $tenantId) => $query->where('tenant_id', $tenantId)
+            )
+            ->when(
+                $filters['date_from'] ?? null,
+                fn (Builder $query, string $date) => $query->whereDate('created_at', '>=', $date)
+            )
+            ->when(
+                $filters['date_to'] ?? null,
+                fn (Builder $query, string $date) => $query->whereDate('created_at', '<=', $date)
+            );
     }
 
     public function settings(): View
     {
         $foodcourt = auth()->user()->foodcourt;
         $tenant = auth()->user()->tenant;
+
         return view('management.settings', compact('foodcourt', 'tenant'));
+    }
+
+    public function subscriptionPlans(): View
+    {
+        $plans = SubscriptionPlan::orderBy('name')->paginate(15);
+
+        return view('management.subscription-plans', compact('plans'));
+    }
+
+    public function storeSubscriptionPlan(Request $request): RedirectResponse
+    {
+        SubscriptionPlan::create($this->validatedSubscriptionPlan($request));
+
+        return back()->with('success', 'Paket langganan berhasil ditambahkan.');
+    }
+
+    public function updateSubscriptionPlan(
+        Request $request,
+        SubscriptionPlan $subscriptionPlan
+    ): RedirectResponse {
+        $subscriptionPlan->update($this->validatedSubscriptionPlan($request));
+
+        return back()->with('success', 'Paket langganan berhasil diperbarui.');
+    }
+
+    private function validatedSubscriptionPlan(Request $request): array
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'price' => ['required', 'integer', 'min:0'],
+            'billing_period' => ['required', 'in:monthly,yearly'],
+            'features' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $validated['features'] = array_values(array_filter(
+            array_map('trim', preg_split('/\R/', $validated['features'] ?? '') ?: []),
+            fn (string $feature) => $feature !== ''
+        ));
+        $validated['is_active'] = $request->boolean('is_active');
+
+        return $validated;
     }
 }

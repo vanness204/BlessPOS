@@ -47,10 +47,19 @@ class ApiClient {
 
   static Future<void> saveToken(
     String token, {
-    required String tenantId,
+    String? tenantId,
   }) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_tokenKey, token);
+    if (tenantId == null || tenantId.isEmpty) {
+      await preferences.remove(_tenantIdKey);
+    } else {
+      await preferences.setString(_tenantIdKey, tenantId);
+    }
+  }
+
+  static Future<void> saveSelectedTenant(String tenantId) async {
+    final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_tenantIdKey, tenantId);
   }
 
@@ -262,6 +271,10 @@ class ApiClient {
       final currentToken = await token();
       if (currentToken != null && currentToken.isNotEmpty) {
         headers['Authorization'] = 'Bearer $currentToken';
+      }
+      final tenantId = await _storedTenantId();
+      if (tenantId != null && tenantId.isNotEmpty) {
+        headers['X-Tenant-ID'] = tenantId;
       }
     }
     return headers;

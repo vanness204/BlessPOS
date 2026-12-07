@@ -53,10 +53,12 @@ class _LoginPageState extends State<LoginPage> {
       final result = await ApiClient.login(email: email, password: password);
       final data = result['data'] as Map<String, dynamic>;
       final user = data['user'] as Map<String, dynamic>;
-      final tenant = user['tenant'] as Map<String, dynamic>;
+      final tenant = user['tenant'];
       await ApiClient.saveToken(
         data['token'] as String,
-        tenantId: tenant['id'].toString(),
+        tenantId: tenant is Map<String, dynamic>
+            ? tenant['id']?.toString()
+            : null,
       );
     } catch (error) {
       if (mounted) Navigator.pop(context);

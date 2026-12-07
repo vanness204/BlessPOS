@@ -72,34 +72,55 @@ class EmployeeController extends Controller
     public function index(Request $request, int $outlet): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
+        $managementView = $request->boolean('manage');
 
         if (!Schema::hasColumn('employees', 'outlet_id')) {
             $this->assertWebsiteOutlet($outlet, $tenantId);
-            $employees = DB::table('employees')
+            $query = DB::table('employees')
                 ->where('tenant_id', $tenantId)
-                ->where('is_active', true)
-                ->whereNotNull('pin_hash')
-                ->orderBy('name')
-                ->get(['id', 'name', 'position'])
+                ->orderBy('name');
+            if (!$managementView) {
+                $query->where('is_active', true)->whereNotNull('pin_hash');
+            }
+            $employees = $query
+                ->get([
+                    'id', 'name', 'position', 'phone', 'hire_date',
+                    'is_active', 'pin_hash',
+                ])
                 ->map(fn ($employee) => [
                     'id' => $employee->id,
                     'name' => $employee->name,
                     'position' => $employee->position,
+                    'phone' => $employee->phone,
+                    'hire_date' => $employee->hire_date,
+                    'is_active' => (bool) $employee->is_active,
+                    'mobile_pin_enabled' => $employee->pin_hash !== null,
                 ]);
 
             return response()->json(['success' => true, 'data' => $employees]);
         }
 
-        $employees = DB::table('employees')
+        $query = DB::table('employees')
             ->where('tenant_id', $tenantId)
             ->where('outlet_id', $outlet)
-            ->where('status', 'active')
-            ->get(['id', 'employee_code', 'name', 'job_title', 'status'])
+            ->orderBy('name');
+        if (!$managementView) {
+            $query->where('status', 'active')->whereNotNull('pin_hash');
+        }
+        $employees = $query
+            ->get([
+                'id', 'employee_code', 'name', 'job_title', 'phone', 'email',
+                'status', 'pin_hash',
+            ])
             ->map(fn ($employee) => [
                 'id' => $employee->id,
                 'code' => $employee->employee_code,
                 'name' => $employee->name,
                 'position' => $employee->job_title,
+                'phone' => $employee->phone,
+                'email' => $employee->email,
+                'is_active' => $employee->status === 'active',
+                'mobile_pin_enabled' => $employee->pin_hash !== null,
             ]);
 
         return response()->json(['success' => true, 'data' => $employees]);

@@ -36,6 +36,7 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
           final item = row as Map<String, dynamic>;
           return <String, String>{
             'id': item['id'].toString(),
+            'tenant_id': (item['tenant_id'] ?? item['id']).toString(),
             'name': item['name']?.toString() ?? '-',
             'address': item['address']?.toString() ??
                 item['city']?.toString() ??
@@ -56,13 +57,15 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
     }
   }
 
-  void continueSelection() {
+  Future<void> continueSelection() async {
     if (selectedOutlet == null) return;
 
     final outlet = outlets.firstWhere(
           (item) => item['id'] == selectedOutlet,
     );
 
+    await ApiClient.saveSelectedTenant(outlet['tenant_id']!);
+    if (!mounted) return;
     Navigator.pop(context, outlet);
   }
 

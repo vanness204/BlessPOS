@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class LoginRequest extends FormRequest
 {
@@ -46,8 +48,34 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => 'Email atau password yang Anda masukkan salah. Silakan coba lagi.',
             ]);
+        }
+
+        $user = Auth::user();
+        if ($user && $user->tenant_id && Schema::hasTable('tenants')) {
+            $tenantQuery = DB::table('tenants')->where('id', $user->tenant_id);
+
+            if (Schema::hasColumn('tenants', 'deleted_at')) {
+                $tenantQuery->whereNull('deleted_at');
+            }
+
+            $tenant = $tenantQuery->first();
+            $tenantActive = $tenant
+                ? (
+                    Schema::hasColumn('tenants', 'is_active')
+                        ? (bool) ($tenant->is_active ?? false)
+                        : (($tenant->status ?? 'active') === 'active')
+                )
+                : false;
+
+            if (!$tenantActive) {
+                Auth::logout();
+
+                throw ValidationException::withMessages([
+                    'email' => 'Akun atau tenant Anda tidak aktif.',
+                ]);
+            }
         }
 
         RateLimiter::clear($this->throttleKey());

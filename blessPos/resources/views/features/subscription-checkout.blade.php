@@ -13,13 +13,13 @@
             <div class="mt-6 flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
                 <div>
                     <p class="font-bold text-slate-800">{{ $plan['name'] }}</p>
-                    <p class="mt-1 text-sm text-slate-500">Langganan {{ $plan['billing'] }}</p>
+                    <p class="mt-1 text-sm text-slate-500">Langganan {{ $plan->billing_label }}</p>
                 </div>
-                <p class="shrink-0 text-right text-lg font-black text-slate-900">Rp {{ number_format($plan['price'], 0, ',', '.') }}</p>
+                <p class="shrink-0 text-right text-lg font-black text-slate-900">Rp {{ number_format($plan->price, 0, ',', '.') }}</p>
             </div>
             <div class="mt-5 flex justify-between gap-4 text-sm">
                 <span class="font-bold text-slate-700">Total pembayaran</span>
-                <span class="font-black text-violet-700">Rp {{ number_format($plan['price'], 0, ',', '.') }}</span>
+                <span class="font-black text-violet-700">Rp {{ number_format($plan->price, 0, ',', '.') }}</span>
             </div>
 
             <div class="mt-7 rounded-xl border border-amber-200 bg-amber-50 p-4">

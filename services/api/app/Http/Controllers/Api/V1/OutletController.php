@@ -13,25 +13,33 @@ class OutletController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $tenantId = $request->user()->tenant_id;
+        $user = $request->user();
+        $tenantIds = $this->accessibleTenantIds($user);
 
         if (!Schema::hasTable('outlets')) {
-            $tenant = DB::table('tenants')
-                ->where('id', $tenantId)
-                ->whereNull('deleted_at')
-                ->first();
+            $tenantQuery = DB::table('tenants')
+                ->whereNull('deleted_at');
 
-            abort_unless(
-                $tenant && (bool) ($tenant->is_active ?? ($tenant->status === 'active')),
-                403,
-                'Tenant tidak aktif.'
-            );
-            $businessType = $tenant->business_type ?? null;
+            if ($tenantIds !== null) {
+                $tenantQuery->whereIn('id', $tenantIds);
+            }
 
-            return response()->json([
-                'success' => true,
-                'data' => [[
+            if (DB::getSchemaBuilder()->hasColumn('tenants', 'is_active')) {
+                $tenantQuery->where('is_active', true);
+            } elseif (DB::getSchemaBuilder()->hasColumn('tenants', 'status')) {
+                $tenantQuery->where('status', 'active');
+            }
+
+            $tenants = $tenantQuery->orderBy('name')->get();
+
+            $outlets = $tenants->map(function ($tenant) {
+                $businessType = $tenant->business_type
+                    ?? $tenant->category
+                    ?? 'Outlet';
+
+                return [
                     'id' => $tenant->id,
+                    'tenant_id' => $tenant->id,
                     'name' => $tenant->name,
                     'code' => $tenant->slug,
                     'type' => $businessType ?: 'Outlet',
@@ -39,14 +47,99 @@ class OutletController extends Controller
                     'address' => $tenant->address ?? null,
                     'city' => $tenant->city ?? null,
                     'status' => 'active',
-                ]],
-            ]);
+                ];
+            })->all();
+
+            return response()->json(['success' => true, 'data' => $outlets]);
         }
 
-        $outlets = Outlet::where('tenant_id', $tenantId)
+        $outletQuery = Outlet::query()
             ->where('status', 'active')
-            ->get(['id', 'name', 'code', 'type', 'category', 'address', 'city', 'status']);
+            ->select(['id', 'tenant_id', 'name', 'code', 'type', 'category', 'address', 'city', 'status']);
+
+        if ($tenantIds !== null) {
+            $outletQuery->whereIn('tenant_id', $tenantIds);
+        }
+
+        $outlets = $outletQuery
+            ->orderBy('name')
+            ->get();
 
         return response()->json(['success' => true, 'data' => $outlets]);
+    }
+
+    private function accessibleTenantIds($user): ?array
+    {
+        if ($this->isSuperAdmin($user)) {
+            return null;
+        }
+
+        if ($this->isFoodcourtManager($user) && $user->foodcourt_id) {
+            return DB::table('tenants')
+                ->where('foodcourt_id', $user->foodcourt_id)
+                ->whereNull('deleted_at')
+                ->when(
+                    DB::getSchemaBuilder()->hasColumn('tenants', 'is_active'),
+                    fn ($query) => $query->where('is_active', true)
+                )
+                ->when(
+                    !DB::getSchemaBuilder()->hasColumn('tenants', 'is_active')
+                        && DB::getSchemaBuilder()->hasColumn('tenants', 'status'),
+                    fn ($query) => $query->where('status', 'active')
+                )
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        if ($user->tenant_id) {
+            return [(int) $user->tenant_id];
+        }
+
+        if ($user->foodcourt_id && Schema::hasTable('tenants')) {
+            $query = DB::table('tenants')
+                ->where('foodcourt_id', $user->foodcourt_id)
+                ->whereNull('deleted_at');
+
+            if (DB::getSchemaBuilder()->hasColumn('tenants', 'is_active')) {
+                $query->where('is_active', true);
+            } elseif (DB::getSchemaBuilder()->hasColumn('tenants', 'status')) {
+                $query->where('status', 'active');
+            }
+
+            return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return null;
+    }
+
+    private function isFoodcourtManager($user): bool
+    {
+        if (($user->account_type ?? null) === 'foodcourt_admin') {
+            return true;
+        }
+
+        return $user->role_id
+            && Schema::hasTable('roles')
+            && DB::table('roles')
+                ->where('id', $user->role_id)
+                ->where('slug', 'foodcourt-owner-admin')
+                ->exists();
+    }
+
+    private function isSuperAdmin($user): bool
+    {
+        if (($user->account_type ?? null) === 'super_admin') {
+            return true;
+        }
+
+        if (!$user->role_id || !Schema::hasTable('roles')) {
+            return false;
+        }
+
+        return DB::table('roles')
+            ->where('id', $user->role_id)
+            ->where('slug', 'bless-pos-super-admin')
+            ->exists();
     }
 }

@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class TenantAuthController extends Controller
 {
@@ -26,14 +28,60 @@ class TenantAuthController extends Controller
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Email atau password tidak valid.',
+                'message' => 'Email atau password yang Anda masukkan salah. Silakan coba lagi.',
             ], 401);
         }
 
-        if (!$this->isActive($user) || !$user->tenant || !$this->isActive($user->tenant)) {
+        if (!$this->isActive($user)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akun atau tenant tidak aktif.',
+            ], 403);
+        }
+
+        if ($this->isSuperAdmin($user)) {
+            // Super admin dapat memilih seluruh tenant/outlet.
+        } elseif ($user->tenant_id) {
+            $tenant = $user->tenant;
+            if (!$tenant || !$this->isActive($tenant)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun atau tenant tidak aktif.',
+                ], 403);
+            }
+        } elseif ($user->foodcourt_id) {
+            if (!Schema::hasTable('foodcourts')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun foodcourt tidak memiliki data tenant.',
+                ], 403);
+            }
+
+            $foodcourtActive = DB::table('foodcourts')
+                ->where('id', $user->foodcourt_id)
+                ->first();
+
+            if (!$foodcourtActive) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun atau tenant tidak aktif.',
+                ], 403);
+            }
+
+            $isActive = isset($foodcourtActive->is_active)
+                ? (bool) $foodcourtActive->is_active
+                : (($foodcourtActive->status ?? 'active') === 'active');
+
+            if (!$isActive) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun atau tenant tidak aktif.',
+                ], 403);
+            }
+        } elseif (!$this->isSuperAdmin($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun belum ditautkan ke tenant atau foodcourt.',
             ], 403);
         }
 
@@ -83,6 +131,22 @@ class TenantAuthController extends Controller
         }
 
         return (bool) $model->getAttribute('is_active');
+    }
+
+    private function isSuperAdmin(User $user): bool
+    {
+        if (($user->account_type ?? null) === 'super_admin') {
+            return true;
+        }
+
+        if (!$user->role_id || !Schema::hasTable('roles')) {
+            return false;
+        }
+
+        return DB::table('roles')
+            ->where('id', $user->role_id)
+            ->where('slug', 'bless-pos-super-admin')
+            ->exists();
     }
 
     private function userData(User $user): array
