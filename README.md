@@ -858,6 +858,14 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
     </td>
     <td align="center">🔴</td>
 </tr>
+        <tr>
+            <td align="center">22</td>
+            <td>Menambahkan Foto pada Produk</td>
+            <td>
+                tambahkan kolom untuk menampilkan gambar menu
+            </td>
+            <td align="center">🟢</td>
+        </tr>
     </tbody>
 </table>
 
