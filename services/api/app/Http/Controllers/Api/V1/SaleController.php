@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -14,6 +15,28 @@ class SaleController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        if (!Schema::hasTable('sales')) {
+            $sales = DB::table('transactions')
+                ->where('tenant_id', $request->user()->tenant_id)
+                ->orderByDesc('created_at')
+                ->limit(100)
+                ->get([
+                    'id', 'tenant_id', 'employee_id', 'invoice_number', 'status',
+                    'total', 'paid_amount', 'change_amount', 'payment_method',
+                    'reference_number', 'created_at',
+                ])
+                ->map(function ($sale) {
+                    $sale->outlet_id = $sale->tenant_id;
+                    $sale->payment_status = $sale->status === 'completed' ? 'paid' : 'unpaid';
+                    $sale->grand_total = $sale->total;
+                    $sale->sold_at = $sale->created_at;
+
+                    return $sale;
+                });
+
+            return response()->json(['success' => true, 'data' => $sales]);
+        }
+
         $sales = DB::table('sales')
             ->where('tenant_id', $request->user()->tenant_id)
             ->orderByDesc('sold_at')
@@ -29,6 +52,10 @@ class SaleController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if (!Schema::hasTable('sales')) {
+            return $this->storeWebsiteTransaction($request);
+        }
+
         $validated = $request->validate([
             'outlet_id' => ['required', 'integer', 'exists:outlets,id'],
             'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
@@ -240,6 +267,155 @@ class SaleController extends Controller
             'success' => true,
             'message' => 'Transaksi berhasil disimpan.',
             'data' => $sale,
+        ], 201);
+    }
+
+    private function storeWebsiteTransaction(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'outlet_id' => ['required', 'integer'],
+            'employee_id' => ['nullable', 'integer'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.variant_id' => ['nullable', 'integer'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'payment_method' => ['required', 'string', 'max:50'],
+            'paid_amount' => ['required', 'numeric', 'min:0'],
+            'reference_number' => [
+                'nullable',
+                'string',
+                'max:150',
+                Rule::requiredIf(fn () => $request->input('payment_method') !== 'Tunai'),
+            ],
+            'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'local_id' => ['nullable', 'string', 'max:100'],
+            'device_identifier' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $tenantId = (int) $request->user()->tenant_id;
+        abort_unless((int) $validated['outlet_id'] === $tenantId, 403, 'Outlet tidak termasuk tenant ini.');
+
+        if (!empty($validated['employee_id'])) {
+            abort_unless(
+                DB::table('employees')
+                    ->where('id', $validated['employee_id'])
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true)
+                    ->exists(),
+                422,
+                'Karyawan tidak terdaftar pada outlet ini.'
+            );
+        }
+
+        if (!empty($validated['local_id'])) {
+            $existing = DB::table('transactions')
+                ->where('tenant_id', $tenantId)
+                ->where('local_id', $validated['local_id'])
+                ->first();
+
+            if ($existing) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Transaksi sudah tersinkronisasi.',
+                    'data' => $existing,
+                ]);
+            }
+        }
+
+        $transaction = DB::transaction(function () use ($validated, $tenantId, $request) {
+            $pricedItems = [];
+            $subtotal = 0.0;
+            $requestedQuantities = [];
+
+            foreach ($validated['items'] as $item) {
+                $product = DB::table('products')
+                    ->where('id', $item['product_id'])
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$product) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Produk tidak ditemukan atau tidak aktif.',
+                    ]);
+                }
+
+                $alreadyRequested = $requestedQuantities[$product->id] ?? 0;
+                if ($product->stock - $alreadyRequested < $item['quantity']) {
+                    throw ValidationException::withMessages([
+                        'items' => "Stok {$product->name} tidak mencukupi.",
+                    ]);
+                }
+                $requestedQuantities[$product->id] = $alreadyRequested + $item['quantity'];
+
+                $unitPrice = (float) $product->selling_price;
+                $lineSubtotal = $unitPrice * $item['quantity'];
+                $subtotal += $lineSubtotal;
+                $pricedItems[] = [
+                    'product' => $product,
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $unitPrice,
+                    'subtotal' => $lineSubtotal,
+                ];
+            }
+
+            $discount = (float) ($validated['discount_amount'] ?? 0);
+            $total = max(0, $subtotal - $discount);
+            $paidAmount = (float) $validated['paid_amount'];
+            if ($paidAmount < $total) {
+                throw ValidationException::withMessages([
+                    'paid_amount' => 'Jumlah pembayaran kurang dari total transaksi.',
+                ]);
+            }
+
+            $invoice = 'INV-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+            $transactionId = DB::table('transactions')->insertGetId([
+                'tenant_id' => $tenantId,
+                'cashier_id' => $request->user()->id,
+                'employee_id' => $validated['employee_id'] ?? null,
+                'invoice_number' => $invoice,
+                'local_id' => $validated['local_id'] ?? null,
+                'device_identifier' => $validated['device_identifier'] ?? null,
+                'reference_number' => $validated['reference_number'] ?? null,
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'tax' => 0,
+                'service_fee' => 0,
+                'total' => $total,
+                'paid_amount' => $paidAmount,
+                'change_amount' => $paidAmount - $total,
+                'payment_method' => $validated['payment_method'],
+                'status' => 'completed',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            foreach ($pricedItems as $item) {
+                $product = $item['product'];
+                DB::table('transaction_items')->insert([
+                    'transaction_id' => $transactionId,
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                    'subtotal' => $item['subtotal'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('products')
+                    ->where('id', $product->id)
+                    ->decrement('stock', $item['quantity']);
+            }
+
+            return DB::table('transactions')->where('id', $transactionId)->first();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Transaksi berhasil disimpan.',
+            'data' => $transaction,
         ], 201);
     }
 }

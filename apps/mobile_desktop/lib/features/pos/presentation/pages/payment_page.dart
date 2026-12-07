@@ -26,6 +26,7 @@ class _PaymentPageState extends State<PaymentPage> {
   final TextEditingController cashController = TextEditingController();
   final TextEditingController referenceController = TextEditingController();
   bool paymentCompleted = false;
+  bool pendingSync = false;
   bool submitting = false;
   late final String localId = _newLocalId();
 
@@ -82,7 +83,7 @@ class _PaymentPageState extends State<PaymentPage> {
 
     setState(() => submitting = true);
     try {
-      await ApiClient.post('/sales', {
+      final synced = await ApiClient.submitSale({
         'outlet_id': int.parse(widget.outlet['id'] ?? '0'),
         'employee_id': int.parse(widget.employee['id'] ?? '0'),
         'items': widget.items
@@ -103,7 +104,10 @@ class _PaymentPageState extends State<PaymentPage> {
         'device_identifier': 'flutter-pos',
       });
       if (!mounted) return;
-      setState(() => paymentCompleted = true);
+      setState(() {
+        paymentCompleted = true;
+        pendingSync = !synced;
+      });
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -126,7 +130,13 @@ class _PaymentPageState extends State<PaymentPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FA),
       appBar: AppBar(
-        title: Text(paymentCompleted ? 'Transaksi Berhasil' : 'Pembayaran'),
+        title: Text(
+          paymentCompleted
+              ? pendingSync
+                    ? 'Menunggu Sinkronisasi'
+                    : 'Transaksi Berhasil'
+              : 'Pembayaran',
+        ),
         backgroundColor: Colors.white,
         foregroundColor: const Color(0xFF142D4E),
         elevation: 0,
@@ -139,17 +149,30 @@ class _PaymentPageState extends State<PaymentPage> {
             padding: const EdgeInsets.all(20),
             children: [
               if (paymentCompleted) ...[
-                const Icon(
-                  Icons.check_circle,
-                  color: Color(0xFF0D9488),
+                Icon(
+                  pendingSync ? Icons.cloud_off : Icons.check_circle,
+                  color: pendingSync
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFF0D9488),
                   size: 76,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Pembayaran Berhasil Dicatat',
+                Text(
+                  pendingSync
+                      ? 'Transaksi Disimpan Offline'
+                      : 'Pembayaran Berhasil Dicatat',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
                 ),
+                if (pendingSync) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Transaksi tunai tersimpan di perangkat dan akan dikirim '
+                    'ketika koneksi kembali.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFF92400E)),
+                  ),
+                ],
                 const SizedBox(height: 20),
               ],
               _section(
@@ -287,7 +310,8 @@ class _PaymentPageState extends State<PaymentPage> {
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context, true),
+                    onPressed: () =>
+                        Navigator.pop(context, pendingSync ? 'pending' : 'synced'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0D9488),
                       foregroundColor: Colors.white,

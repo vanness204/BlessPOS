@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:mobile_desktop/core/api/api_config.dart';
+import 'package:mobile_desktop/core/offline/pending_sale_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,8 +17,23 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class PendingSalesSyncResult {
+  final int syncedCount;
+  final int pendingCount;
+  final String? error;
+
+  const PendingSalesSyncResult({
+    required this.syncedCount,
+    required this.pendingCount,
+    this.error,
+  });
+}
+
 class ApiClient {
   static const String _tokenKey = 'blesspos_token';
+  static const String _tenantIdKey = 'blesspos_tenant_id';
+  static const Duration _requestTimeout = Duration(seconds: 20);
+  static final PendingSaleStore _pendingSales = PendingSaleStore();
 
   static String get baseUrl {
     final configured = ApiConfig.overrideBaseUrl.trim();
@@ -27,14 +45,19 @@ class ApiClient {
     return preferences.getString(_tokenKey);
   }
 
-  static Future<void> saveToken(String token) async {
+  static Future<void> saveToken(
+    String token, {
+    required String tenantId,
+  }) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_tokenKey, token);
+    await preferences.setString(_tenantIdKey, tenantId);
   }
 
   static Future<void> clearSession() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_tokenKey);
+    await preferences.remove(_tenantIdKey);
   }
 
   static Future<Map<String, dynamic>> login({
@@ -48,11 +71,27 @@ class ApiClient {
   }
 
   static Future<Map<String, dynamic>> get(String path) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl$path'),
-      headers: await _headers(),
-    );
-    return _decode(response);
+    final tenantId = await _storedTenantId();
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl$path'), headers: await _headers())
+          .timeout(_requestTimeout);
+      final body = await _decode(response);
+      if (tenantId != null && _isCacheableGet(path)) {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(
+          _cacheKey(tenantId, path),
+          jsonEncode(body),
+        );
+      }
+      return body;
+    } on SocketException catch (error, stackTrace) {
+      return _cachedOrRethrow(path, tenantId, error, stackTrace);
+    } on TimeoutException catch (error, stackTrace) {
+      return _cachedOrRethrow(path, tenantId, error, stackTrace);
+    } on http.ClientException catch (error, stackTrace) {
+      return _cachedOrRethrow(path, tenantId, error, stackTrace);
+    }
   }
 
   static Future<Map<String, dynamic>> post(
@@ -60,24 +99,156 @@ class ApiClient {
     Map<String, dynamic> body, {
     bool authenticated = true,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: await _headers(authenticated: authenticated),
-      body: jsonEncode(body),
-    );
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: await _headers(authenticated: authenticated),
+          body: jsonEncode(body),
+        )
+        .timeout(_requestTimeout);
     return _decode(response);
+  }
+
+  static Future<bool> submitSale(Map<String, dynamic> payload) async {
+    if (payload['payment_method'] != 'Tunai') {
+      await post('/sales', payload);
+      return true;
+    }
+    final tenantId = await _storedTenantId();
+    try {
+      await post('/sales', payload);
+      return true;
+    } on SocketException {
+      if (tenantId == null) rethrow;
+      await _pendingSales.enqueue(payload, tenantId: tenantId);
+      return false;
+    } on TimeoutException {
+      if (tenantId == null) rethrow;
+      await _pendingSales.enqueue(payload, tenantId: tenantId);
+      return false;
+    } on http.ClientException {
+      if (tenantId == null) rethrow;
+      await _pendingSales.enqueue(payload, tenantId: tenantId);
+      return false;
+    }
+  }
+
+  static Future<PendingSalesSyncResult> syncPendingSales() async {
+    final tenantId = await _storedTenantId();
+    if (tenantId == null) {
+      return const PendingSalesSyncResult(syncedCount: 0, pendingCount: 0);
+    }
+    var syncedCount = 0;
+    String? error;
+    final sales = await _pendingSales.all(tenantId: tenantId);
+
+    for (final sale in sales) {
+      final localId = sale['local_id']?.toString();
+      final payload = sale['payload'];
+      if (localId == null || payload is! Map<String, dynamic>) {
+        throw const FormatException('Data transaksi offline tidak valid.');
+      }
+
+      try {
+        await post('/sales', payload);
+        await _pendingSales.remove(localId, tenantId: tenantId);
+        syncedCount++;
+      } on SocketException {
+        break;
+      } on TimeoutException {
+        break;
+      } on http.ClientException {
+        break;
+      } on ApiException catch (exception) {
+        error = exception.message;
+        break;
+      }
+    }
+
+    return PendingSalesSyncResult(
+      syncedCount: syncedCount,
+      pendingCount: await _pendingSales.count(tenantId: tenantId),
+      error: error,
+    );
+  }
+
+  static Future<int> pendingSalesCount() async {
+    final tenantId = await _storedTenantId();
+    if (tenantId == null) return 0;
+    return _pendingSales.count(tenantId: tenantId);
   }
 
   static Future<Map<String, dynamic>> patch(
     String path,
     Map<String, dynamic> body,
   ) async {
-    final response = await http.patch(
-      Uri.parse('$baseUrl$path'),
-      headers: await _headers(),
-      body: jsonEncode(body),
-    );
+    final response = await http
+        .patch(
+          Uri.parse('$baseUrl$path'),
+          headers: await _headers(),
+          body: jsonEncode(body),
+        )
+        .timeout(_requestTimeout);
     return _decode(response);
+  }
+
+  static String _cacheKey(String tenantId, String path) =>
+      'blesspos_api_cache_${tenantId}_${Uri.encodeComponent(path)}';
+
+  static bool _isCacheableGet(String path) {
+    final normalizedPath = path.split('?').first;
+    return normalizedPath == '/dashboard' ||
+        normalizedPath == '/products' ||
+        RegExp(r'^/outlets/\d+/products$').hasMatch(normalizedPath);
+  }
+
+  static Future<Map<String, dynamic>> _cachedOrRethrow(
+    String path,
+    String? tenantId,
+    Object error,
+    StackTrace stackTrace,
+  ) async {
+    if (tenantId == null || !_isCacheableGet(path)) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(_cacheKey(tenantId, path));
+    if (raw == null) Error.throwWithStackTrace(error, stackTrace);
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Cache API tidak valid.');
+    }
+    final cached = Map<String, dynamic>.from(decoded)
+      ..['_offline_cache'] = true;
+    if (_isProductList(path) && cached['data'] is List<dynamic>) {
+      final quantities = await _pendingSales.pendingQuantitiesByProduct(
+        tenantId: tenantId,
+      );
+      cached['data'] = (cached['data'] as List<dynamic>).map((row) {
+        if (row is! Map<String, dynamic>) return row;
+        final product = Map<String, dynamic>.from(row);
+        final productId = int.tryParse(product['id']?.toString() ?? '');
+        final reserved = productId == null ? 0 : quantities[productId] ?? 0;
+        if (reserved > 0) {
+          final stock = (product['stock'] as num? ?? 0).floor();
+          product['stock'] = (stock - reserved).clamp(0, stock);
+        }
+        return product;
+      }).toList();
+    }
+    return cached;
+  }
+
+  static Future<String?> _storedTenantId() async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getString(_tenantIdKey);
+  }
+
+  static bool _isProductList(String path) {
+    final normalizedPath = path.split('?').first;
+    return normalizedPath == '/products' ||
+        RegExp(r'^/outlets/\d+/products$').hasMatch(normalizedPath);
   }
 
   static Future<Map<String, String>> _headers({

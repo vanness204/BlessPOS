@@ -12,6 +12,8 @@ use App\Models\Tenant;
 use App\Models\Transaction;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -210,6 +212,14 @@ class ManagementController extends Controller
     {
         $user = auth()->user();
         $tenantIds = $this->tenantIds();
+        if ($user->tenant_id && ! Tenant::query()->whereKey($user->tenant_id)->exists()) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'tenant_id' => 'Tenant pada akun ini tidak ditemukan. Hubungi administrator untuk memperbaiki penetapan tenant akun.',
+                ]);
+        }
+
         if (! $user->tenant_id && $tenantIds === []) {
             return back()
                 ->withInput()
@@ -224,11 +234,31 @@ class ManagementController extends Controller
             'position' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'hire_date' => ['nullable', 'date'],
+            'mobile_pin' => ['nullable', 'digits:6'],
         ]);
+        $mobilePin = $data['mobile_pin'] ?? null;
+        unset($data['mobile_pin']);
         $data['tenant_id'] = $user->tenant_id ?: (int) $data['tenant_id'];
         $data['is_active'] = true;
-        Employee::create($data);
+        $employee = Employee::create($data);
+        if ($mobilePin) {
+            $employee->forceFill(['pin_hash' => Hash::make($mobilePin)])->save();
+        }
+
         return back()->with('success', 'Karyawan berhasil ditambahkan.');
+    }
+
+    public function updateEmployeeMobilePin(Request $request, Employee $employee): RedirectResponse
+    {
+        $validated = $request->validate(['mobile_pin' => ['required', 'digits:6']]);
+        abort_unless(in_array($employee->tenant_id, $this->tenantIds(), true), 403);
+
+        DB::table('employees')->where('id', $employee->id)->update([
+            'pin_hash' => Hash::make($validated['mobile_pin']),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'PIN mobile karyawan berhasil diperbarui.');
     }
 
     public function storeAttendance(Request $request): RedirectResponse

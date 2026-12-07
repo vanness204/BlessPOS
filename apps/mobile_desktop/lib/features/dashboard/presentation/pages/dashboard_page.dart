@@ -19,6 +19,9 @@ class _DashboardPageState extends State<DashboardPage> {
   Map<String, dynamic> data = {};
   bool loading = true;
   String? error;
+  bool usingCachedData = false;
+  int pendingSales = 0;
+  String? syncError;
 
   @override
   void initState() {
@@ -28,10 +31,15 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _load() async {
     try {
+      final syncResult = await ApiClient.syncPendingSales();
       final response = await ApiClient.get('/dashboard');
+      final pendingCount = await ApiClient.pendingSalesCount();
       if (!mounted) return;
       setState(() {
         data = response['data'] as Map<String, dynamic>;
+        usingCachedData = response['_offline_cache'] == true;
+        pendingSales = pendingCount;
+        syncError = syncResult.error;
         loading = false;
         error = null;
       });
@@ -93,6 +101,34 @@ class _DashboardPageState extends State<DashboardPage> {
             widget.outlet['name'] ?? 'Outlet',
             style: const TextStyle(color: Color(0xFF64748B)),
           ),
+          if (usingCachedData || pendingSales > 0 || syncError != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: const Color(0xFFFFF7ED),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.cloud_off, color: Color(0xFFC2410C)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        syncError != null
+                            ? 'Sinkronisasi gagal: $syncError'
+                            : pendingSales > 0
+                                ? '$pendingSales transaksi tunai menunggu koneksi '
+                                    'untuk disinkronkan.'
+                                : 'Menampilkan data terakhir yang tersimpan di '
+                                    'perangkat. Tarik layar ke bawah untuk mencoba lagi.',
+                        style: const TextStyle(color: Color(0xFF9A3412)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 12,

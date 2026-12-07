@@ -27,6 +27,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/employees', [ManagementController::class, 'employees'])->name('employees.index');
     Route::post('/employees', [ManagementController::class, 'storeEmployee'])->name('employees.store');
+    Route::put('/employees/{employee}/mobile-pin', [ManagementController::class, 'updateEmployeeMobilePin'])->name('employees.mobile-pin');
     Route::post('/attendances', [ManagementController::class, 'storeAttendance'])->name('attendances.store');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class DashboardActionsTest extends TestCase
@@ -172,6 +173,47 @@ class DashboardActionsTest extends TestCase
             'position' => 'Kasir',
         ]);
         $this->get('/employees')->assertOk()->assertSee('Karyawan Admin');
+    }
+
+    public function test_employee_mobile_pin_is_hashed_and_can_be_set_for_an_existing_employee(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $employee = \App\Models\Employee::create([
+            'tenant_id' => $user->tenant_id,
+            'name' => 'Karyawan PIN',
+            'position' => 'Kasir',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('employees.mobile-pin', $employee), ['mobile_pin' => '482615'])
+            ->assertRedirect();
+
+        $storedHash = DB::table('employees')->where('id', $employee->id)->value('pin_hash');
+        $this->assertNotSame('482615', $storedHash);
+        $this->assertTrue(Hash::check('482615', $storedHash));
+    }
+
+    public function test_employee_creation_reports_a_missing_tenant_for_the_current_user(): void
+    {
+        $this->seed();
+        $user = User::factory()->make(['tenant_id' => 999999]);
+
+        $this->actingAs($user)
+            ->from('/employees')
+            ->post('/employees', [
+                'name' => 'Karyawan Tanpa Tenant',
+                'position' => 'Kasir',
+            ])
+            ->assertRedirect('/employees')
+            ->assertSessionHasErrors([
+                'tenant_id' => 'Tenant pada akun ini tidak ditemukan. Hubungi administrator untuk memperbaiki penetapan tenant akun.',
+            ]);
+
+        $this->assertDatabaseMissing('employees', [
+            'name' => 'Karyawan Tanpa Tenant',
+        ]);
     }
 
     public function test_subscription_checkout_does_not_offer_or_accept_simulated_payments(): void

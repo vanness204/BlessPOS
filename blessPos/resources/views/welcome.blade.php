@@ -3,12 +3,13 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>BLESS POS | Point of Sale & Business Management</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/blesspos-logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-slate-950 text-white">
     <nav class="border-b border-white/10">
         <div class="mx-auto flex h-20 max-w-7xl items-center px-6">
-            <a href="/" class="flex items-center gap-3"><span class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500 text-xl font-black text-slate-950">B</span><span class="text-xl font-bold">BLESS POS</span></a>
+            <a href="/" class="flex items-center gap-3"><x-application-logo class="h-11 w-11 rounded-xl object-contain" /><span class="text-xl font-bold">BLESS POS</span></a>
             <div class="ml-auto">
                 @auth
                     <a href="{{ route('dashboard') }}" class="rounded-xl bg-emerald-500 px-5 py-3 font-bold text-slate-950">Buka Dashboard</a>

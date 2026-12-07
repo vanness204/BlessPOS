@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/login_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/operations_page.dart';
@@ -102,6 +103,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       ),
       child: Row(
         children: [
+          const BlessPosLogo(size: 36),
+          const SizedBox(width: 10),
           const Text(
             'BLESS POS',
             style: TextStyle(

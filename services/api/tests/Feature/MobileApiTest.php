@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class MobileApiTest extends TestCase
@@ -33,6 +35,28 @@ class MobileApiTest extends TestCase
         $this->getJson('/api/v1/outlets/1/products', $headers)
             ->assertOk()
             ->assertJsonPath('data.0.stock', 100);
+    }
+
+    public function test_web_users_and_tenants_can_login_using_is_active_flags(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->boolean('is_active')->default(true);
+        });
+        Schema::table('tenants', function (Blueprint $table) {
+            $table->boolean('is_active')->default(true);
+        });
+        DB::table('users')->where('email', 'tenant@blesspos.test')->update(['is_active' => true]);
+        DB::table('tenants')->where('slug', 'bless-demo')->update(['is_active' => true]);
+        Schema::table('users', fn (Blueprint $table) => $table->dropColumn('status'));
+        Schema::table('tenants', fn (Blueprint $table) => $table->dropColumn('status'));
+
+        $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.status', 'active')
+            ->assertJsonPath('data.user.tenant.status', 'active');
     }
 
     public function test_sale_uses_server_price_and_decrements_inventory_once(): void
@@ -69,6 +93,145 @@ class MobileApiTest extends TestCase
 
         $this->assertSame($sale->json('data.id'), $again->json('data.id'));
         $this->assertSame(1, DB::table('sales')->count());
+    }
+
+    public function test_shared_website_schema_saves_mobile_sales_as_web_transactions(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tenantId = DB::table('users')->where('email', 'tenant@blesspos.test')->value('tenant_id');
+        $productId = DB::table('products')->where('tenant_id', $tenantId)->value('id');
+
+        Schema::disableForeignKeyConstraints();
+        Schema::dropIfExists('sales');
+        Schema::enableForeignKeyConstraints();
+        Schema::table('products', function (Blueprint $table) {
+            $table->decimal('selling_price', 15, 2)->default(0);
+            $table->integer('stock')->default(0);
+        });
+        DB::table('products')->where('id', $productId)->update([
+            'selling_price' => 100,
+            'stock' => 10,
+        ]);
+        Schema::create('transactions', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->unsignedBigInteger('cashier_id')->nullable();
+            $table->unsignedBigInteger('employee_id')->nullable();
+            $table->string('invoice_number')->unique();
+            $table->string('local_id', 100)->nullable();
+            $table->string('device_identifier', 100)->nullable();
+            $table->string('reference_number', 150)->nullable();
+            $table->decimal('subtotal', 15, 2);
+            $table->decimal('discount', 15, 2)->default(0);
+            $table->decimal('tax', 15, 2)->default(0);
+            $table->decimal('service_fee', 15, 2)->default(0);
+            $table->decimal('total', 15, 2);
+            $table->decimal('paid_amount', 15, 2);
+            $table->decimal('change_amount', 15, 2)->default(0);
+            $table->string('payment_method');
+            $table->string('status');
+            $table->timestamps();
+            $table->unique(['tenant_id', 'local_id']);
+        });
+        Schema::create('transaction_items', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->unsignedBigInteger('product_id')->nullable();
+            $table->string('product_name');
+            $table->integer('quantity');
+            $table->decimal('unit_price', 15, 2);
+            $table->decimal('subtotal', 15, 2);
+            $table->timestamps();
+        });
+
+        $payload = [
+            'outlet_id' => $tenantId,
+            'items' => [[
+                'product_id' => $productId,
+                'variant_id' => $productId,
+                'quantity' => 2,
+            ]],
+            'payment_method' => 'Tunai',
+            'paid_amount' => 250,
+            'local_id' => 'shared-web-sale-1',
+        ];
+
+        $sale = $this->postJson('/api/v1/sales', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.total', 200);
+        $this->assertSame(8, (int) DB::table('products')->where('id', $productId)->value('stock'));
+
+        Schema::shouldReceive('hasTable')->with('sales')->andReturn(false);
+        $this->getJson('/api/v1/dashboard', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.transactions_today', 1)
+            ->assertJsonPath('data.outlet_count', 1);
+        $this->getJson('/api/v1/sales', $headers)
+            ->assertOk()
+            ->assertJsonFragment([
+                'invoice_number' => $sale->json('data.invoice_number'),
+                'grand_total' => 200,
+            ]);
+
+        $this->postJson('/api/v1/sales', $payload, $headers)
+            ->assertOk()
+            ->assertJsonPath('message', 'Transaksi sudah tersinkronisasi.');
+        $this->assertSame(1, DB::table('transactions')->count());
+        $this->assertSame(1, DB::table('transaction_items')->count());
+
+        $oversell = $payload;
+        $oversell['local_id'] = 'shared-web-sale-oversell';
+        $oversell['items'] = [
+            ['product_id' => $productId, 'quantity' => 5],
+            ['product_id' => $productId, 'quantity' => 5],
+        ];
+        $this->postJson('/api/v1/sales', $oversell, $headers)
+            ->assertUnprocessable();
+        $this->assertSame(8, (int) DB::table('products')->where('id', $productId)->value('stock'));
+        $this->assertSame(1, DB::table('transactions')->count());
+    }
+
+    public function test_shared_website_schema_uses_tenant_as_outlet_and_reads_website_products(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tenantId = DB::table('users')->where('email', 'tenant@blesspos.test')->value('tenant_id');
+        $productId = DB::table('products')->where('tenant_id', $tenantId)->value('id');
+
+        Schema::table('products', function (Blueprint $table) {
+            $table->decimal('selling_price', 15, 2)->default(0);
+            $table->decimal('cost_price', 15, 2)->default(0);
+            $table->integer('stock')->default(0);
+            $table->string('sku')->nullable();
+        });
+        DB::table('products')->where('id', $productId)->update([
+            'selling_price' => 12500,
+            'cost_price' => 8000,
+            'stock' => 6,
+        ]);
+        Schema::shouldReceive('hasTable')->with('outlets')->andReturn(false);
+        Schema::shouldReceive('hasTable')->with('product_variants')->andReturn(false);
+
+        $this->getJson('/api/v1/outlets', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $tenantId)
+            ->assertJsonPath('data.0.name', 'Bless Demo');
+
+        $this->getJson("/api/v1/outlets/{$tenantId}/products", $headers)
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $productId,
+                'variant_id' => $productId,
+                'selling_price' => 12500,
+                'stock' => 6,
+            ]);
     }
 
     public function test_employee_pin_is_checked_by_api(): void

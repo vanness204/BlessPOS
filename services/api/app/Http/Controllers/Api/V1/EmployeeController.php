@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -22,6 +23,27 @@ class EmployeeController extends Controller
             'pin' => ['required', 'digits:6'],
         ]);
         $tenantId = $request->user()->tenant_id;
+
+        if (!Schema::hasColumn('employees', 'outlet_id')) {
+            $this->assertWebsiteOutlet($outlet, $tenantId);
+            $id = DB::table('employees')->insertGetId([
+                'tenant_id' => $tenantId,
+                'name' => $validated['name'],
+                'position' => $validated['job_title'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'hire_date' => now()->toDateString(),
+                'pin_hash' => Hash::make($validated['pin']),
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'data' => DB::table('employees')->where('id', $id)->first(['id', 'name', 'position']),
+            ], 201);
+        }
+
         abort_unless(
             DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
             404,
@@ -50,6 +72,24 @@ class EmployeeController extends Controller
     public function index(Request $request, int $outlet): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
+
+        if (!Schema::hasColumn('employees', 'outlet_id')) {
+            $this->assertWebsiteOutlet($outlet, $tenantId);
+            $employees = DB::table('employees')
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->whereNotNull('pin_hash')
+                ->orderBy('name')
+                ->get(['id', 'name', 'position'])
+                ->map(fn ($employee) => [
+                    'id' => $employee->id,
+                    'name' => $employee->name,
+                    'position' => $employee->position,
+                ]);
+
+            return response()->json(['success' => true, 'data' => $employees]);
+        }
+
         $employees = DB::table('employees')
             ->where('tenant_id', $tenantId)
             ->where('outlet_id', $outlet)
@@ -68,6 +108,29 @@ class EmployeeController extends Controller
     public function verifyPin(Request $request, int $outlet, int $employee): JsonResponse
     {
         $validated = $request->validate(['pin' => ['required', 'digits:6']]);
+
+        if (!Schema::hasColumn('employees', 'outlet_id')) {
+            $this->assertWebsiteOutlet($outlet, $request->user()->tenant_id);
+            $employeeRow = DB::table('employees')
+                ->where('id', $employee)
+                ->where('tenant_id', $request->user()->tenant_id)
+                ->where('is_active', true)
+                ->first();
+
+            if (!$employeeRow || !$employeeRow->pin_hash || !Hash::check($validated['pin'], $employeeRow->pin_hash)) {
+                throw ValidationException::withMessages(['pin' => 'PIN karyawan tidak valid.']);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'id' => $employeeRow->id,
+                    'name' => $employeeRow->name,
+                    'position' => $employeeRow->position,
+                ],
+            ]);
+        }
+
         $employeeRow = DB::table('employees')
             ->where('id', $employee)
             ->where('outlet_id', $outlet)
@@ -87,5 +150,10 @@ class EmployeeController extends Controller
                 'position' => $employeeRow->job_title,
             ],
         ]);
+    }
+
+    private function assertWebsiteOutlet(int $outlet, int $tenantId): void
+    {
+        abort_unless($outlet === $tenantId, 404, 'Outlet tidak ditemukan.');
     }
 }

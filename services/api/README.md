@@ -38,6 +38,57 @@ for another environment with
 The local demo seeder creates `tenant@blesspos.test` / `password` and the
 employee PIN `123456`. Run the API test suite with `php artisan test`.
 
+## Website database compatibility
+
+The website's existing MySQL schema uses `is_active` flags and has no `outlets`
+table. The API accepts those activity flags, exposes each active tenant as its
+single outlet, and reads products from the website's `products` table.
+
+The Sanctum token table and the mobile employee/transaction fields are added by
+website migrations in `blessPos`. On a fresh shared website database, run these
+from `blessPos`:
+
+```bash
+php artisan migrate --path=database/migrations/2026_12_07_000004_create_personal_access_tokens_table.php
+php artisan migrate --path=database/migrations/2026_12_07_000005_add_mobile_employee_and_transaction_fields.php
+```
+
+Do not run all `services/api` migrations against the website database: several
+API tables have names that collide with the website's existing tables but use
+different columns. Mobile/web sharing currently covers login, the tenant-as-outlet mapping,
+product reads, employee/PIN records, dashboard totals, and POS sales/transaction history.
+Configure each employee's six-digit mobile PIN from the website's Employees
+page before signing that employee into the mobile app. Attendance, inventory,
+purchases, customer/CRM, and reporting still need schema integration.
+
+### First-time mobile login with the website account
+
+1. Open the BlessPOS website and sign in with the account you want to use on
+   mobile. Open **Karyawan** (`/employees`) and set a six-digit **PIN Mobile**
+   for each employee who will use the POS. Existing employees without a PIN
+   won't appear in the mobile employee list. Also open **Produk** (`/products`)
+   and add at least one active product with a selling price and stock above
+   zero. The website demo seeder does not create employees or products.
+2. In CMD, start or restart the API from the repository folder:
+
+   ```cmd
+   cd /d D:\github\BlessPOS\services\api
+   php artisan serve --host 0.0.0.0 --port 8010
+   ```
+
+   If it is already running, press `Ctrl+C` in that CMD window before starting
+   it again. The shared database support migrations are already applied in the
+   current local database; do not run the full API migrations or API seeder
+   against it.
+3. Open the mobile app and sign in with the website account's email and
+   password. Select the tenant (shown as its single outlet), select an employee
+   with a configured PIN, then enter that PIN. The POS catalog will show the
+   active website products that have stock available.
+
+On an Android emulator the API address is `http://10.0.2.2:8010/api/v1`. On a
+physical phone use the computer's LAN IP and make sure the phone can reach
+`/api/v1/health`.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

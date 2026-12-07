@@ -1,6 +1,6 @@
 <aside class="fixed inset-y-0 left-0 z-40 hidden w-[220px] flex-col bg-[#33208f] text-white lg:flex" x-data="{ extra:false }">
     <a href="{{ route('dashboard') }}" class="flex h-[68px] items-center gap-3 px-5">
-        <span class="grid h-9 w-9 place-items-center rounded-lg border border-white/20 bg-violet-700 text-lg font-black">B</span>
+        <x-application-logo class="h-9 w-9 rounded-lg object-contain" />
         <div><p class="text-base font-black leading-none">Bless POS</p><p class="mt-1 text-[9px] font-semibold text-violet-200">ALL IN ONE SOLUTION</p></div>
     </a>
 
@@ -64,7 +64,10 @@
 </aside>
 
 <nav class="sticky top-0 z-40 flex h-14 items-center border-b bg-white px-4 lg:hidden" x-data="{ open:false }">
-    <a href="{{ route('dashboard') }}" class="font-black text-violet-800">Bless POS</a>
+    <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-black text-violet-800">
+        <x-application-logo class="h-8 w-8 rounded-md object-contain" />
+        Bless POS
+    </a>
     <button @click="open=!open" class="ml-auto rounded-lg border px-3 py-2">☰</button>
     <div x-show="open" class="absolute left-0 right-0 top-14 border-b bg-white p-3 shadow-lg">
         <div class="grid grid-cols-2 gap-2 text-sm">

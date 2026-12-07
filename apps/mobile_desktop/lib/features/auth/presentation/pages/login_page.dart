@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_desktop/features/outlets/presentation/pages/outlet_selection_page.dart';
 import 'package:mobile_desktop/features/employees/presentation/pages/employee_selection_page.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 
 const navy = Color(0xFF142D4E);
 const teal = Color(0xFF0D9488);
@@ -51,7 +52,12 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final result = await ApiClient.login(email: email, password: password);
       final data = result['data'] as Map<String, dynamic>;
-      await ApiClient.saveToken(data['token'] as String);
+      final user = data['user'] as Map<String, dynamic>;
+      final tenant = user['tenant'] as Map<String, dynamic>;
+      await ApiClient.saveToken(
+        data['token'] as String,
+        tenantId: tenant['id'].toString(),
+      );
     } catch (error) {
       if (mounted) Navigator.pop(context);
       if (!mounted) return;
@@ -235,19 +241,7 @@ class _LoginPageState extends State<LoginPage> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 55,
-          height: 55,
-          decoration: BoxDecoration(
-            color: teal,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: const Icon(
-            Icons.point_of_sale_rounded,
-            color: Colors.white,
-            size: 32,
-          ),
-        ),
+        const BlessPosLogo(size: 55),
         const SizedBox(width: 15),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,19 +320,7 @@ class _LoginPageState extends State<LoginPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: Container(
-                  width: 75,
-                  height: 75,
-                  decoration: BoxDecoration(
-                    color: navy,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Icon(
-                    Icons.point_of_sale_rounded,
-                    color: Colors.white,
-                    size: 43,
-                  ),
-                ),
+                child: const BlessPosLogo(size: 75),
               ),
               const SizedBox(height: 18),
               const Text(

@@ -6,12 +6,46 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ProductController extends Controller
 {
     public function index(Request $request, ?int $outlet = null): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
+
+        if (!Schema::hasTable('product_variants')) {
+            if ($outlet !== null) {
+                abort_unless((int) $outlet === (int) $tenantId, 404, 'Outlet tidak ditemukan.');
+            }
+
+            $products = DB::table('products')
+                ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+                ->where('products.tenant_id', $tenantId)
+                ->where('products.is_active', true)
+                ->orderBy('products.name')
+                ->get([
+                    'products.id',
+                    'products.name',
+                    'categories.name as category',
+                    'products.id as variant_id',
+                    'products.name as variant_name',
+                    'products.sku',
+                    'products.selling_price',
+                    'products.cost_price',
+                    'products.stock',
+                ])
+                ->map(function ($product) {
+                    $product->selling_price = (float) $product->selling_price;
+                    $product->cost_price = (float) $product->cost_price;
+                    $product->stock = (float) $product->stock;
+
+                    return $product;
+                });
+
+            return response()->json(['success' => true, 'data' => $products]);
+        }
+
         $query = DB::table('products')
             ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
             ->leftJoin('product_variants', 'product_variants.product_id', '=', 'products.id')

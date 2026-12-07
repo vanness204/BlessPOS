@@ -1,5 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/offline/pos_cart_store.dart';
+import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'payment_page.dart';
 
 const Color posNavy = Color(0xFF142D4E);
@@ -44,6 +46,7 @@ class _PosPageState extends State<PosPage> {
   String selectedCategory = 'Semua';
 
   final Map<int, int> cart = {};
+  final PosCartStore _cartStore = PosCartStore();
   List<PosProduct> products = [];
   bool loadingProducts = true;
   String? productsError;
@@ -63,20 +66,33 @@ class _PosPageState extends State<PosPage> {
       final outletId = widget.outlet['id'] ?? '0';
       final response = await ApiClient.get('/outlets/$outletId/products');
       final rows = response['data'] as List<dynamic>;
+      final loadedProducts = rows.map((row) {
+        final item = row as Map<String, dynamic>;
+        return PosProduct(
+          id: int.parse(item['id'].toString()),
+          variantId: int.parse(item['variant_id'].toString()),
+          name: item['name']?.toString() ?? '-',
+          category: item['category']?.toString() ?? 'Lainnya',
+          price: (item['selling_price'] as num? ?? 0).round(),
+          stock: (item['stock'] as num? ?? 0).floor(),
+          icon: Icons.restaurant_menu_rounded,
+        );
+      }).where((product) => product.stock > 0).toList();
+      final savedCart = await _cartStore.load(outletId);
+      final restoredCart = <int, int>{};
+      for (final entry in savedCart.entries) {
+        final matching = loadedProducts.where((product) => product.id == entry.key);
+        if (matching.isEmpty) continue;
+        final available = matching.first.stock;
+        restoredCart[entry.key] = entry.value.clamp(1, available).toInt();
+      }
+      await _cartStore.save(outletId, restoredCart);
       if (!mounted) return;
       setState(() {
-        products = rows.map((row) {
-          final item = row as Map<String, dynamic>;
-          return PosProduct(
-            id: int.parse(item['id'].toString()),
-            variantId: int.parse(item['variant_id'].toString()),
-            name: item['name']?.toString() ?? '-',
-            category: item['category']?.toString() ?? 'Lainnya',
-            price: (item['selling_price'] as num? ?? 0).round(),
-            stock: (item['stock'] as num? ?? 0).floor(),
-            icon: Icons.restaurant_menu_rounded,
-          );
-        }).where((product) => product.stock > 0).toList();
+        products = loadedProducts;
+        cart
+          ..clear()
+          ..addAll(restoredCart);
         loadingProducts = false;
       });
     } catch (error) {
@@ -111,13 +127,20 @@ class _PosPageState extends State<PosPage> {
     return 'Rp ${result.toString()}';
   }
 
-  void addProduct(PosProduct product) {
+  Future<void> addProduct(PosProduct product) async {
+    if ((cart[product.id] ?? 0) >= product.stock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stok produk tidak mencukupi.')),
+      );
+      return;
+    }
     setState(() {
       cart[product.id] = (cart[product.id] ?? 0) + 1;
     });
+    await _persistCart();
   }
 
-  void decreaseProduct(PosProduct product) {
+  Future<void> decreaseProduct(PosProduct product) async {
     setState(() {
       final quantity = cart[product.id] ?? 0;
 
@@ -127,6 +150,18 @@ class _PosPageState extends State<PosPage> {
         cart[product.id] = quantity - 1;
       }
     });
+    await _persistCart();
+  }
+
+  Future<void> _persistCart() async {
+    try {
+      await _cartStore.save(widget.outlet['id'] ?? '0', cart);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Keranjang belum tersimpan di perangkat: $error')),
+      );
+    }
   }
 
   Future<void> checkout() async {
@@ -143,7 +178,7 @@ class _PosPageState extends State<PosPage> {
             })
         .toList();
 
-    final result = await Navigator.push<bool>(
+    final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (context) => PaymentPage(
@@ -155,14 +190,24 @@ class _PosPageState extends State<PosPage> {
       ),
     );
 
-    if (result == true && mounted) {
-      setState(() {
-        cart.clear();
-      });
-
+    if (result != null && mounted) {
+      String? clearError;
+      try {
+        await _cartStore.clear(widget.outlet['id'] ?? '0');
+      } catch (error) {
+        clearError = error.toString();
+      }
+      if (!mounted) return;
+      setState(cart.clear);
+      if (clearError == null) await _loadProducts();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Transaksi berhasil diselesaikan.'),
+        SnackBar(
+          content: Text(clearError != null
+              ? 'Transaksi selesai, tetapi keranjang lokal gagal dihapus: $clearError'
+              : result == 'pending'
+                  ? 'Transaksi tersimpan offline dan menunggu sinkronisasi.'
+                  : 'Transaksi berhasil diselesaikan.'),
         ),
       );
     }
@@ -486,18 +531,7 @@ class _PosPageState extends State<PosPage> {
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: posNavy,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.point_of_sale_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
+                      const BlessPosLogo(size: 42),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
