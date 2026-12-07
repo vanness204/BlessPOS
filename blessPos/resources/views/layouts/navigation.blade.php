@@ -81,6 +81,9 @@
             <a href="{{ route('employees.index') }}" class="rounded-lg px-3 py-2">Karyawan</a>
             <a href="{{ route('reports.index') }}" class="rounded-lg px-3 py-2">Laporan</a>
             <a href="{{ route('settings.index') }}" class="rounded-lg px-3 py-2">Pengaturan</a>
+            @if(in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin']))
+                <a href="{{ route('tenants.index') }}" class="rounded-lg px-3 py-2">Pengelolaan Tenant</a>
+            @endif
             <a href="{{ route('transactions.index') }}" class="rounded-lg px-3 py-2">Riwayat Transaksi</a>
             <a href="{{ route('subscription.index') }}" class="rounded-lg px-3 py-2">Paket Langganan</a>
             @if(in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin']))

@@ -126,6 +126,56 @@ class EmployeeController extends Controller
         return response()->json(['success' => true, 'data' => $employees]);
     }
 
+    public function updateStatus(Request $request, int $outlet, int $employee): JsonResponse
+    {
+        $validated = $request->validate(['is_active' => ['required', 'boolean']]);
+        $tenantId = (int) $request->user()->tenant_id;
+        $isActive = (bool) $validated['is_active'];
+
+        if (!Schema::hasColumn('employees', 'outlet_id')) {
+            $this->assertWebsiteOutlet($outlet, $tenantId);
+            abort_unless(
+                Schema::hasColumn('employees', 'is_active'),
+                501,
+                'Status aktif karyawan belum tersedia pada website.'
+            );
+            $employeeExists = DB::table('employees')
+                ->where('id', $employee)
+                ->where('tenant_id', $tenantId)
+                ->exists();
+            abort_unless($employeeExists, 404, 'Karyawan tidak ditemukan.');
+            $updates = ['is_active' => $isActive];
+        } else {
+            abort_unless(
+                DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
+                404,
+                'Outlet tidak ditemukan.'
+            );
+            abort_unless(
+                Schema::hasColumn('employees', 'status'),
+                501,
+                'Status aktif karyawan belum tersedia pada database.'
+            );
+            $employeeExists = DB::table('employees')
+                ->where('id', $employee)
+                ->where('tenant_id', $tenantId)
+                ->where('outlet_id', $outlet)
+                ->exists();
+            abort_unless($employeeExists, 404, 'Karyawan tidak ditemukan.');
+            $updates = ['status' => $isActive ? 'active' : 'inactive'];
+        }
+
+        if (Schema::hasColumn('employees', 'updated_at')) {
+            $updates['updated_at'] = now();
+        }
+        DB::table('employees')->where('id', $employee)->update($updates);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['id' => $employee, 'is_active' => $isActive],
+        ]);
+    }
+
     public function verifyPin(Request $request, int $outlet, int $employee): JsonResponse
     {
         $validated = $request->validate(['pin' => ['required', 'digits:6']]);

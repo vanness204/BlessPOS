@@ -30,9 +30,11 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/logout', [TenantAuthController::class, 'logout']);
         Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/foodcourts', [OutletController::class, 'foodcourts']);
         Route::get('/outlets', [OutletController::class, 'index']);
         Route::get('/outlets/{outlet}/employees', [EmployeeController::class, 'index']);
         Route::post('/outlets/{outlet}/employees', [EmployeeController::class, 'store']);
+        Route::patch('/outlets/{outlet}/employees/{employee}', [EmployeeController::class, 'updateStatus']);
         Route::post('/outlets/{outlet}/employees/{employee}/verify-pin', [EmployeeController::class, 'verifyPin']);
         Route::get('/outlets/{outlet}/products', [ProductController::class, 'index']);
         Route::get('/products', [ProductController::class, 'index']);
@@ -47,6 +49,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/suppliers', [OperationsController::class, 'storeSupplier']);
         Route::get('/customers', [OperationsController::class, 'customers']);
         Route::post('/customers', [OperationsController::class, 'storeCustomer']);
+        Route::patch('/customers/{customer}/status', [OperationsController::class, 'updateCustomerStatus']);
         Route::get('/outlets/{outlet}/reservations', [OperationsController::class, 'reservations']);
         Route::post('/outlets/{outlet}/reservations', [OperationsController::class, 'storeReservation']);
         Route::get('/loyalty/programs', [OperationsController::class, 'loyaltyPrograms']);

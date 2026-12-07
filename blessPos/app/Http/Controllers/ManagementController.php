@@ -7,10 +7,12 @@ use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Foodcourt;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Transaction;
+use App\Models\User;
 use Dompdf\Dompdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -91,7 +93,10 @@ class ManagementController extends Controller
 
     public function tenants(): View
     {
-        $tenantQuery = Tenant::with('foodcourt')->latest();
+        $tenantQuery = Tenant::with([
+            'foodcourt',
+            'users:id,tenant_id,name,email,is_active',
+        ])->latest();
         $foodcourtQuery = Foodcourt::where('is_active', true);
         if (auth()->user()->role?->slug === 'foodcourt-owner-admin') {
             $foodcourtId = auth()->user()->foodcourt_id;
@@ -126,6 +131,35 @@ class ManagementController extends Controller
         Tenant::create($data);
 
         return back()->with('success', 'Tenant berhasil ditambahkan.');
+    }
+
+    public function storeTenantUser(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $this->authorizeTenantManagement($tenant);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $tenantRoleId = Role::query()->where('slug', 'tenant-owner')->value('id');
+        if (! $tenantRoleId) {
+            throw ValidationException::withMessages([
+                'role' => 'Role Tenant Owner belum tersedia. Hubungi administrator.',
+            ]);
+        }
+
+        $tenant->users()->create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'role_id' => $tenantRoleId,
+            'foodcourt_id' => $tenant->foodcourt_id,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Akun login berhasil ditambahkan ke tenant.');
     }
 
     public function updateTenant(Request $request, Tenant $tenant): RedirectResponse
@@ -268,11 +302,15 @@ class ManagementController extends Controller
             ->with('tenant')
             ->latest()
             ->paginate(15);
+        $activeEmployees = Employee::whereIn('tenant_id', $tenantIds)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name']);
         $tenants = Tenant::whereIn('id', $tenantIds)->orderBy('name')->get(['id', 'name']);
         $attendance = Attendance::whereIn('tenant_id', $this->tenantIds())
             ->with('employee')->latest()->limit(20)->get();
 
-        return view('management.employees', compact('employees', 'attendance', 'tenants'));
+        return view('management.employees', compact('employees', 'activeEmployees', 'attendance', 'tenants'));
     }
 
     public function storeEmployee(Request $request): RedirectResponse
@@ -315,6 +353,23 @@ class ManagementController extends Controller
         return back()->with('success', 'Karyawan berhasil ditambahkan.');
     }
 
+    public function updateEmployeeStatus(Request $request, Employee $employee): RedirectResponse
+    {
+        $validated = $request->validate(['is_active' => ['required', 'boolean']]);
+        abort_unless(
+            in_array((int) $employee->tenant_id, array_map('intval', $this->tenantIds()), true),
+            403
+        );
+
+        $isActive = (bool) $validated['is_active'];
+        $employee->update(['is_active' => $isActive]);
+
+        return back()->with(
+            'success',
+            $isActive ? 'Karyawan berhasil diaktifkan.' : 'Karyawan dinonaktifkan.'
+        );
+    }
+
     public function updateEmployeeMobilePin(Request $request, Employee $employee): RedirectResponse
     {
         $validated = $request->validate(['mobile_pin' => ['required', 'digits:6']]);
@@ -339,6 +394,7 @@ class ManagementController extends Controller
         ]);
         $employee = Employee::findOrFail($data['employee_id']);
         abort_unless(in_array($employee->tenant_id, $this->tenantIds(), true), 403);
+        abort_unless($employee->is_active, 422, 'Karyawan nonaktif tidak dapat dicatat absensinya.');
         Attendance::updateOrCreate(
             ['tenant_id' => $employee->tenant_id, 'employee_id' => $employee->id, 'attendance_date' => $data['attendance_date']],
             [

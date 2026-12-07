@@ -150,7 +150,19 @@ class EnsureTenantIsActive
             return $query->exists();
         }
 
-        if ((int) $user->tenant_id !== $tenantId) {
+        $belongsToUser = (int) $user->tenant_id === $tenantId;
+        if (
+            !$belongsToUser
+            && $user->email
+            && DB::getSchemaBuilder()->hasColumn('tenants', 'email')
+        ) {
+            $belongsToUser = DB::table('tenants')
+                ->where('id', $tenantId)
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($user->email))])
+                ->exists();
+        }
+
+        if (! $belongsToUser) {
             return false;
         }
 

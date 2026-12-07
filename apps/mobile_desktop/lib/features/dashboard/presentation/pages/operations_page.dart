@@ -71,7 +71,7 @@ class _OperationsPageState extends State<OperationsPage> {
     OperationsModule.reservations => '/outlets/$outletId/reservations',
     OperationsModule.loyalty => '/loyalty/programs',
     OperationsModule.giftCards => '/outlets/$outletId/gift-cards',
-    OperationsModule.foodcourt => '',
+    OperationsModule.foodcourt => '/foodcourts',
   };
 
   bool get canCreate => const {
@@ -97,16 +97,6 @@ class _OperationsPageState extends State<OperationsPage> {
       loading = true;
       error = null;
     });
-    if (widget.module == OperationsModule.foodcourt) {
-      if (!mounted) return;
-      setState(() {
-        responseData = {};
-        rows = [];
-        loading = false;
-        error = null;
-      });
-      return;
-    }
     try {
       final requestEndpoint = widget.module == OperationsModule.reports
           ? '$endpoint?from=${_dateOnly(reportFrom)}&to=${_dateOnly(reportTo)}'
@@ -382,6 +372,84 @@ class _OperationsPageState extends State<OperationsPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  Future<void> _toggleEmployeeStatus(Map<String, dynamic> employee) async {
+    final employeeId = employee['id'];
+    if (employeeId == null) return;
+    await _toggleActiveRecord(
+      endpoint: '/outlets/$outletId/employees/$employeeId',
+      isActive: employee['is_active'] == true,
+      recordName: 'karyawan',
+      inactiveDescription:
+          'Karyawan ini tidak dapat masuk dengan PIN atau mencatat transaksi.',
+      activeDescription:
+          'Karyawan ini dapat kembali masuk dengan PIN dan mencatat transaksi.',
+    );
+  }
+
+  Future<void> _toggleCustomerStatus(Map<String, dynamic> customer) async {
+    final customerId = customer['id'];
+    if (customerId == null) return;
+    await _toggleActiveRecord(
+      endpoint: '/customers/$customerId/status',
+      isActive: customer['is_active'] == true,
+      recordName: 'pelanggan',
+      inactiveDescription: 'Pelanggan ini akan ditandai nonaktif.',
+      activeDescription: 'Pelanggan ini akan ditandai aktif kembali.',
+    );
+  }
+
+  Future<void> _toggleActiveRecord({
+    required String endpoint,
+    required bool isActive,
+    required String recordName,
+    required String inactiveDescription,
+    required String activeDescription,
+  }) async {
+    final shouldUpdate = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          isActive ? 'Nonaktifkan $recordName?' : 'Aktifkan $recordName?',
+        ),
+        content: Text(
+          isActive ? inactiveDescription : activeDescription,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(isActive ? 'Nonaktifkan' : 'Aktifkan'),
+          ),
+        ],
+      ),
+    );
+    if (shouldUpdate != true) return;
+
+    try {
+      await ApiClient.patch(endpoint, {'is_active': !isActive});
+      if (!mounted) return;
+      final recordTitle = recordName == 'karyawan' ? 'Karyawan' : 'Pelanggan';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isActive
+                ? '$recordTitle dinonaktifkan.'
+                : '$recordTitle berhasil diaktifkan.',
+          ),
+        ),
+      );
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(exception.toString())));
     }
   }
 
@@ -765,10 +833,40 @@ class _OperationsPageState extends State<OperationsPage> {
                 icon: const Icon(Icons.tune),
               )
             : widget.module == OperationsModule.employees
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: row['is_active'] == true
+                          ? 'Nonaktifkan karyawan'
+                          : 'Aktifkan karyawan',
+                      onPressed: () => _toggleEmployeeStatus(row),
+                      icon: Icon(
+                        row['is_active'] == true
+                            ? Icons.pause_circle_outline
+                            : Icons.play_circle_outline,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Catat masuk atau pulang',
+                      onPressed: row['is_active'] == true
+                          ? () => _recordAttendance(row)
+                          : null,
+                      icon: const Icon(Icons.access_time),
+                    ),
+                  ],
+              )
+            : widget.module == OperationsModule.customers
             ? IconButton(
-                tooltip: 'Catat masuk atau pulang',
-                onPressed: () => _recordAttendance(row),
-                icon: const Icon(Icons.access_time),
+                tooltip: row['is_active'] == true
+                    ? 'Nonaktifkan pelanggan'
+                    : 'Aktifkan pelanggan',
+                onPressed: () => _toggleCustomerStatus(row),
+                icon: Icon(
+                  row['is_active'] == true
+                      ? Icons.pause_circle_outline
+                      : Icons.play_circle_outline,
+                ),
               )
             : widget.module == OperationsModule.purchases
             ? IconButton(
@@ -922,11 +1020,24 @@ class _OperationsPageState extends State<OperationsPage> {
             'reservation_at',
             'created_at',
             'updated_at',
+            'is_active',
+            'mobile_pin_enabled',
           }.contains(entry.key),
         )
         .where((entry) => entry.value != null)
         .map((entry) => '${_label(entry.key)}: ${entry.value}')
         .toList();
+    if (widget.module == OperationsModule.employees) {
+      entries
+        ..add('Status: ${row['is_active'] == true ? 'Aktif' : 'Nonaktif'}')
+        ..add(
+          row['mobile_pin_enabled'] == true
+              ? 'PIN mobile tersedia'
+              : 'PIN mobile belum diatur',
+        );
+    } else if (widget.module == OperationsModule.customers) {
+      entries.add('Status: ${row['is_active'] == true ? 'Aktif' : 'Nonaktif'}');
+    }
     return entries.isEmpty
         ? 'Tidak ada informasi tambahan.'
         : entries.join(' • ');

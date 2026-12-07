@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class TenantManagementTest extends TestCase
@@ -48,6 +49,44 @@ class TenantManagementTest extends TestCase
             1,
             substr_count($employeePage->getContent(), 'Karyawan berhasil ditambahkan.')
         );
+    }
+
+    public function test_tenant_can_activate_and_deactivate_its_employees(): void
+    {
+        $this->seed();
+        $tenantUser = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $employee = Employee::create([
+            'tenant_id' => $tenantUser->tenant_id,
+            'name' => 'Status Karyawan',
+            'is_active' => true,
+        ]);
+        $this->actingAs($tenantUser);
+
+        $this->get('/employees')
+            ->assertOk()
+            ->assertSee('Nonaktifkan');
+        $this->patch(route('employees.status', $employee), ['is_active' => false])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Karyawan dinonaktifkan.');
+        $this->assertDatabaseHas('employees', [
+            'id' => $employee->id,
+            'is_active' => false,
+        ]);
+        $this->get('/employees')->assertOk()->assertSee('Nonaktif');
+
+        $this->post('/attendances', [
+            'employee_id' => $employee->id,
+            'attendance_date' => now()->toDateString(),
+            'status' => 'present',
+        ])->assertStatus(422);
+
+        $this->patch(route('employees.status', $employee), ['is_active' => true])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Karyawan berhasil diaktifkan.');
+        $this->assertDatabaseHas('employees', [
+            'id' => $employee->id,
+            'is_active' => true,
+        ]);
     }
 
     public function test_admin_can_deactivate_tenant_and_block_its_web_access(): void
@@ -92,6 +131,43 @@ class TenantManagementTest extends TestCase
         $this->get('/dashboard')->assertOk();
     }
 
+    public function test_admin_can_create_an_additional_login_account_for_a_tenant(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@blesspos.test')->firstOrFail();
+        $tenant = Tenant::where('slug', 'tenant-demo')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/tenants')
+            ->assertOk()
+            ->assertSee('Akun Login')
+            ->assertSee('Tambah akun login');
+
+        $dashboard = $this->get('/dashboard')->assertOk();
+        $this->assertSame(2, substr_count($dashboard->getContent(), 'Pengelolaan Tenant'));
+
+        $this->post(route('tenants.users.store', $tenant), [
+            'name' => 'Akun Tambahan',
+            'email' => 'tambahan@blesspos.test',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Akun login berhasil ditambahkan ke tenant.');
+
+        $newUser = User::where('email', 'tambahan@blesspos.test')->firstOrFail();
+        $this->assertSame($tenant->id, $newUser->tenant_id);
+        $this->assertSame('tenant-owner', $newUser->role->slug);
+        $this->assertTrue($newUser->is_active);
+        $this->assertTrue(Hash::check('new-password', $newUser->password));
+
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'tambahan@blesspos.test',
+            'password' => 'new-password',
+        ])->assertRedirect(route('dashboard'));
+        $this->get('/dashboard')->assertOk();
+    }
+
     public function test_foodcourt_admin_can_only_manage_tenants_in_its_foodcourt(): void
     {
         $this->seed();
@@ -122,6 +198,13 @@ class TenantManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Tenant Demo')
             ->assertDontSee('Tenant Lain');
+
+        $this->post(route('tenants.users.store', $otherTenant), [
+            'name' => 'Akun Tidak Boleh',
+            'email' => 'outside@blesspos.test',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertNotFound();
 
         $this->patch(route('tenants.status', $otherTenant), ['is_active' => 0])
             ->assertNotFound();

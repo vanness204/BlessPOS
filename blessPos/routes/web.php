@@ -27,6 +27,7 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
 
     Route::get('/employees', [ManagementController::class, 'employees'])->name('employees.index');
     Route::post('/employees', [ManagementController::class, 'storeEmployee'])->name('employees.store');
+    Route::patch('/employees/{employee}/status', [ManagementController::class, 'updateEmployeeStatus'])->name('employees.status');
     Route::put('/employees/{employee}/mobile-pin', [ManagementController::class, 'updateEmployeeMobilePin'])->name('employees.mobile-pin');
     Route::post('/attendances', [ManagementController::class, 'storeAttendance'])->name('attendances.store');
 
@@ -41,7 +42,12 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::get('/master', [FeatureController::class, 'master'])->name('master.index');
     Route::get('/inventory', [FeatureController::class, 'inventory'])->name('inventory.index');
     Route::get('/purchases', [FeatureController::class, 'purchases'])->name('purchases.index');
+    Route::post('/warehouses', [FeatureController::class, 'storeWarehouse'])->name('warehouses.store');
+    Route::post('/purchases', [FeatureController::class, 'storePurchase'])->name('purchases.store');
+    Route::post('/purchases/{purchase}/receive', [FeatureController::class, 'receivePurchase'])->name('purchases.receive');
     Route::get('/crm', [FeatureController::class, 'crm'])->name('crm.index');
+    Route::post('/crm/customers', [FeatureController::class, 'storeCustomer'])->name('crm.customers.store');
+    Route::patch('/crm/customers/{customer}/status', [FeatureController::class, 'updateCustomerStatus'])->name('crm.customers.status');
     Route::get('/reservations', [FeatureController::class, 'reservations'])->name('reservations.index');
     Route::post('/reservations', [FeatureController::class, 'storeReservation'])->name('reservations.store');
     Route::get('/loyalty', [FeatureController::class, 'loyalty'])->name('loyalty.index');
@@ -60,6 +66,7 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
         Route::put('/foodcourts/{foodcourt}', [ManagementController::class, 'updateFoodcourt'])->name('foodcourts.update');
         Route::get('/tenants', [ManagementController::class, 'tenants'])->name('tenants.index');
         Route::post('/tenants', [ManagementController::class, 'storeTenant'])->name('tenants.store');
+        Route::post('/tenants/{tenant}/users', [ManagementController::class, 'storeTenantUser'])->name('tenants.users.store');
         Route::put('/tenants/{tenant}', [ManagementController::class, 'updateTenant'])->name('tenants.update');
         Route::patch('/tenants/{tenant}/status', [ManagementController::class, 'updateTenantStatus'])->name('tenants.status');
     });

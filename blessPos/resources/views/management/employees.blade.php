@@ -26,25 +26,27 @@
                 @csrf
                 <h2 class="mb-4 font-bold">Catat Absensi</h2>
                 <div class="space-y-3">
-                    <select name="employee_id" required class="w-full rounded-lg border-slate-300">@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select>
+                    <select name="employee_id" required class="w-full rounded-lg border-slate-300">@foreach($activeEmployees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select>
+                    @if($activeEmployees->isEmpty())<p class="text-xs text-amber-700">Aktifkan karyawan terlebih dahulu untuk mencatat absensi.</p>@endif
                     <input name="attendance_date" type="date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border-slate-300">
                     <select name="status" class="w-full rounded-lg border-slate-300"><option value="present">Hadir</option><option value="late">Terlambat</option><option value="leave">Izin</option><option value="absent">Tidak hadir</option></select>
                     <div class="grid grid-cols-2 gap-3"><input name="clock_in" type="time" class="rounded-lg border-slate-300"><input name="clock_out" type="time" class="rounded-lg border-slate-300"></div>
                 </div>
-                <button class="mt-4 w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white">Simpan Absensi</button>
+                <button @disabled($activeEmployees->isEmpty()) class="mt-4 w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Simpan Absensi</button>
             </form>
         </div>
         <div class="overflow-x-auto rounded-2xl border bg-white">
             <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50 text-slate-500"><tr>
                     @if(!auth()->user()->tenant_id)<th class="px-5 py-3">Tenant</th>@endif
-                    <th class="px-5 py-3">Nama</th><th class="px-5 py-3">Jabatan</th><th class="px-5 py-3">Mulai</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">PIN Mobile</th>
+                    <th class="px-5 py-3">Nama</th><th class="px-5 py-3">Jabatan</th><th class="px-5 py-3">Mulai</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">PIN Mobile</th><th class="px-5 py-3">Aksi</th>
                 </tr></thead>
                 <tbody class="divide-y">
                     @forelse($employees as $employee)
                         <tr>
                             @if(!auth()->user()->tenant_id)<td class="px-5 py-4">{{ $employee->tenant->name ?? '-' }}</td>@endif
-                            <td class="px-5 py-4 font-semibold">{{ $employee->name }}</td><td class="px-5 py-4">{{ $employee->position ?: '-' }}</td><td class="px-5 py-4">{{ $employee->hire_date?->format('d M Y') ?: '-' }}</td><td class="px-5 py-4"><span class="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700">Aktif</span></td>
+                            <td class="px-5 py-4 font-semibold">{{ $employee->name }}</td><td class="px-5 py-4">{{ $employee->position ?: '-' }}</td><td class="px-5 py-4">{{ $employee->hire_date?->format('d M Y') ?: '-' }}</td>
+                            <td class="px-5 py-4"><span class="rounded-full px-2 py-1 text-xs {{ $employee->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                             <td class="px-5 py-4">
                                 <form method="POST" action="{{ route('employees.mobile-pin', $employee) }}" class="flex min-w-48 gap-2">
                                     @csrf
@@ -53,9 +55,19 @@
                                     <button class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">Atur</button>
                                 </form>
                             </td>
+                            <td class="px-5 py-4">
+                                <form method="POST" action="{{ route('employees.status', $employee) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="is_active" value="{{ $employee->is_active ? 0 : 1 }}">
+                                    <button class="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold {{ $employee->is_active ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }}">
+                                        {{ $employee->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                    </button>
+                                </form>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="{{ auth()->user()->tenant_id ? 5 : 6 }}" class="px-5 py-10 text-center text-slate-400">Belum ada karyawan.</td></tr>
+                        <tr><td colspan="{{ auth()->user()->tenant_id ? 6 : 7 }}" class="px-5 py-10 text-center text-slate-400">Belum ada karyawan.</td></tr>
                     @endforelse
                 </tbody>
             </table>

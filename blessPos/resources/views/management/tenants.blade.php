@@ -41,6 +41,7 @@
                         <th class="px-5 py-3">Tenant</th>
                         <th class="px-5 py-3">Foodcourt</th>
                         <th class="px-5 py-3">Kontak</th>
+                        <th class="px-5 py-3">Akun Login</th>
                         <th class="px-5 py-3">Status</th>
                         <th class="px-5 py-3">Aksi</th>
                     </tr>
@@ -51,6 +52,35 @@
                             <td class="px-5 py-4 font-semibold">{{ $tenant->name }}</td>
                             <td class="px-5 py-4">{{ $tenant->foodcourt->name ?? '-' }}</td>
                             <td class="px-5 py-4">{{ $tenant->phone ?: '-' }}</td>
+                            <td class="px-5 py-4">
+                                <div class="space-y-1">
+                                    @forelse($tenant->users as $tenantUser)
+                                        <p class="text-xs {{ $tenantUser->is_active ? 'text-slate-700' : 'text-red-600' }}">
+                                            {{ $tenantUser->email }}
+                                            @unless($tenantUser->is_active)
+                                                <span>(nonaktif)</span>
+                                            @endunless
+                                        </p>
+                                    @empty
+                                        <p class="text-xs text-slate-400">Belum ada akun</p>
+                                    @endforelse
+                                </div>
+                                <details class="mt-2">
+                                    <summary class="cursor-pointer text-xs font-semibold text-emerald-700">
+                                        Tambah akun login
+                                    </summary>
+                                    <form method="POST" action="{{ route('tenants.users.store', $tenant) }}" class="mt-3 min-w-56 space-y-2">
+                                        @csrf
+                                        <input name="name" required placeholder="Nama pengguna" class="w-full rounded-lg border-slate-300 text-xs">
+                                        <input name="email" type="email" required placeholder="Email login" class="w-full rounded-lg border-slate-300 text-xs">
+                                        <input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password (min. 8 karakter)" class="w-full rounded-lg border-slate-300 text-xs">
+                                        <input name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password" class="w-full rounded-lg border-slate-300 text-xs">
+                                        <button class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">
+                                            Buat akun tenant
+                                        </button>
+                                    </form>
+                                </details>
+                            </td>
                             <td class="px-5 py-4">
                                 <span class="rounded-full {{ $tenant->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }} px-2 py-1 text-xs">
                                     {{ $tenant->is_active ? 'Aktif' : 'Nonaktif' }}
@@ -69,7 +99,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-10 text-center text-slate-400">Belum ada tenant.</td>
+                            <td colspan="6" class="px-5 py-10 text-center text-slate-400">Belum ada tenant.</td>
                         </tr>
                     @endforelse
                 </tbody>

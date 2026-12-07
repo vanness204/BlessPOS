@@ -1,89 +1,327 @@
 # BlessPOS
 
-BlessPOS adalah sistem kasir dan manajemen usaha untuk foodcourt, tenant,
-dan multi-outlet. Repository ini berisi aplikasi web Laravel, REST API Laravel,
-serta aplikasi mobile Flutter untuk Android.
+**BlessPOS** adalah sistem kasir dan manajemen usaha untuk foodcourt, tenant, dan multi-outlet. Repository ini berisi aplikasi web berbasis Laravel, REST API Laravel, serta aplikasi mobile Flutter untuk Android.
 
-## Platform
+---
 
-| Platform | Status |
-|---|---|
-| Web admin Laravel Blade | Tersedia |
-| REST API Laravel | Tersedia |
-| Android Flutter | Tersedia untuk pengembangan dan pengujian |
-| Windows Flutter | Belum dikonfigurasi sebagai target platform |
-| iOS | Belum dikonfigurasi |
+## Daftar Isi
 
-## Teknologi
+1. [Platform dan Teknologi](#1-platform-dan-teknologi)
+2. [Struktur Repository](#2-struktur-repository)
+3. [Status Fitur](#3-status-fitur)
+4. [Integrasi Website dan Mobile](#4-integrasi-website-dan-mobile)
+5. [Hak Akses Berdasarkan Peran](#5-hak-akses-berdasarkan-peran)
+6. [Menyiapkan Website](#6-menyiapkan-website)
+7. [Menyiapkan REST API](#7-menyiapkan-rest-api)
+8. [Menghubungkan API ke Database Website](#8-menghubungkan-api-ke-database-website)
+9. [Menjalankan Aplikasi Flutter](#9-menjalankan-aplikasi-flutter)
+10. [Login Mobile Pertama Kali](#10-login-mobile-pertama-kali)
+11. [Endpoint API Utama](#11-endpoint-api-utama)
+12. [Pengujian](#12-pengujian)
+13. [Backlog](#13-backlog)
 
-- Laravel 13 dan PHP 8.3
-- Laravel Sanctum untuk autentikasi API
-- Blade, Tailwind CSS, Alpine.js, dan Vite
-- Flutter dan Dart
-- MySQL untuk konfigurasi produksi
-- SQLite untuk pengembangan dan pengujian
-- DOMPDF untuk ekspor laporan PDF
-- PhpSpreadsheet untuk ekspor laporan Excel
+---
 
-## Struktur Repository
+## 1. Platform dan Teknologi
+
+### 1.1 Platform
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="left">Platform</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Web Admin (Laravel Blade)</td>
+            <td align="center">🟢 Tersedia</td>
+        </tr>
+        <tr>
+            <td>REST API (Laravel)</td>
+            <td align="center">🟢 Tersedia</td>
+        </tr>
+        <tr>
+            <td>Android (Flutter)</td>
+            <td align="center">🟢 Pengembangan dan pengujian</td>
+        </tr>
+        <tr>
+            <td>Windows (Flutter)</td>
+            <td align="center">🔴 Belum dikonfigurasi</td>
+        </tr>
+        <tr>
+            <td>iOS (Flutter)</td>
+            <td align="center">🔴 Belum dikonfigurasi</td>
+        </tr>
+    </tbody>
+</table>
+
+### 1.2 Teknologi yang Digunakan
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="left">Komponen</th>
+            <th align="left">Teknologi</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td>Backend</td><td>Laravel 13</td></tr>
+        <tr><td>Bahasa Backend</td><td>PHP 8.3</td></tr>
+        <tr><td>Autentikasi API</td><td>Laravel Sanctum</td></tr>
+        <tr><td>Frontend Web</td><td>Blade, Tailwind CSS, Alpine.js</td></tr>
+        <tr><td>Asset Bundler</td><td>Vite</td></tr>
+        <tr><td>Mobile</td><td>Flutter dan Dart</td></tr>
+        <tr><td>Database Produksi</td><td>MySQL</td></tr>
+        <tr><td>Database Development dan Testing</td><td>SQLite</td></tr>
+        <tr><td>Ekspor PDF</td><td>DOMPDF</td></tr>
+        <tr><td>Ekspor Excel</td><td>PhpSpreadsheet</td></tr>
+    </tbody>
+</table>
+
+---
+
+## 2. Struktur Repository
 
 ```text
-blessPos/             Website Laravel dan database bersama
-services/api/         REST API untuk aplikasi mobile
-apps/mobile_desktop/  Aplikasi Flutter Android
+blessPos/
+├── blessPos/              # Website Laravel dan database bersama
+├── services/
+│   └── api/               # REST API Laravel
+└── apps/
+    └── mobile_desktop/    # Aplikasi Flutter Android
 ```
 
-## Status Fitur
+---
 
-Status di bawah membedakan implementasi pada masing-masing aplikasi dari
-integrasi data web-mobile. Fitur yang ada di API belum tentu sudah tersambung
-ke tabel website atau sudah lengkap alur UI-nya.
+## 3. Status Fitur
 
-| Fitur | Web | API | Android | Data web-mobile |
-|---|---|---|---|---|
-| Login dan autentikasi | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai |
-| Pilih tenant/outlet | 🟢 Kelola tenant | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai untuk akun tenant/admin |
-| Dashboard | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Data utama tersambung |
-| POS dan riwayat transaksi | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai |
-| Produk dan kategori | 🟢 Selesai | 🟢 Selesai | 🟡 Tersedia | 🟡 Produk tersambung; kategori perlu verifikasi |
-| Karyawan dan PIN mobile | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai |
-| Supplier dan pembelian | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Inventory dan penyesuaian stok | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Absensi | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Pelanggan/CRM | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Reservasi | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Loyalitas dan gift card | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Laporan | 🟢 Ekspor Excel/PDF tersedia | 🟢 Endpoint tersedia | 🟡 Ringkasan awal | 🟡 Belum terintegrasi penuh |
-| Pengaturan outlet | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
-| Tenant, foodcourt, dan paket subscription | 🟢 Tersedia | 🔴 Administrasi belum tersedia | 🔴 Belum tersedia | 🟢 Web saja |
-| Sinkronisasi penjualan offline | ➖ | 🟢 Idempotensi transaksi | 🟡 Tunai saja | 🟡 Belum diuji end-to-end dengan MySQL |
-| Cetak struk/tiket dapur | 🔴 Belum tersedia | 🔴 Belum tersedia | 🔴 Belum tersedia | 🔴 Belum tersedia |
-| Payment gateway | 🔴 Belum tersedia | 🔴 Belum tersedia | 🔴 Belum tersedia | 🟡 QRIS/transfer masih manual |
-| Aplikasi Windows/iOS | 🔴 Belum tersedia | ➖ | 🔴 Belum tersedia | ➖ |
+Bagian ini menunjukkan status implementasi fitur pada masing-masing platform serta status integrasi data antara website dan aplikasi mobile.
 
-**Legenda:** 🟢 tersedia/selesai · 🟡 parsial/perlu verifikasi · 🔴 belum tersedia ·
-➖ tidak berlaku. Indikator emoji tampil berwarna di GitHub dan sebagian besar
-preview Markdown.
+### 3.1 Status Implementasi Fitur
 
-### Yang sudah terhubung antara website dan mobile
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Fitur</th>
+            <th align="center">Web</th>
+            <th align="center">REST API</th>
+            <th align="center">Android</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Login dan autentikasi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">2</td><td>Pilih tenant/outlet</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">3</td><td>Dashboard</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">4</td><td>POS dan riwayat transaksi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">5</td><td>Produk dan kategori</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">6</td><td>Karyawan, status aktif/nonaktif, dan PIN mobile</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">7</td><td>Supplier</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">9</td><td>Inventory dan penyesuaian stok</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">10</td><td>Absensi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">11</td><td>Pelanggan / CRM</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">12</td><td>Reservasi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">13</td><td>Loyalitas dan gift card</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">14</td><td>Laporan</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">15</td><td>Pengaturan outlet</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟡</td></tr>
+        <tr><td align="center">16</td><td>Tenant, foodcourt, dan paket subscription</td><td align="center">🟢</td><td align="center">🟡</td><td align="center">🟡</td></tr>
+        <tr><td align="center">17</td><td>Sinkronisasi penjualan offline</td><td align="center">➖</td><td align="center">🟢</td><td align="center">🟡</td></tr>
+        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
+        <tr><td align="center">19</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
+        <tr><td align="center">20</td><td>Aplikasi Windows / iOS</td><td align="center">🔴</td><td align="center">➖</td><td align="center">🔴</td></tr>
+    </tbody>
+</table>
 
-- Login tenant dan token Sanctum.
-- Tenant sebagai outlet untuk akun tenant.
-- Admin super admin/foodcourt dapat memilih tenant sesuai hak akses.
-- Produk, PIN karyawan, dashboard utama, dan transaksi POS.
-- Status tenant aktif/nonaktif.
+### 3.2 Status Integrasi Website dan Mobile
 
-### Yang masih perlu diselesaikan
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Fitur</th>
+            <th align="center">Integrasi</th>
+            <th align="left">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Login dan autentikasi</td><td align="center">🟢</td><td>Menggunakan akun website</td></tr>
+        <tr><td align="center">2</td><td>Tenant/outlet</td><td align="center">🟢</td><td>Sesuai cakupan akun tenant/admin</td></tr>
+        <tr><td align="center">3</td><td>Dashboard</td><td align="center">🟢</td><td>Data utama sudah tersambung</td></tr>
+        <tr><td align="center">4</td><td>POS dan transaksi</td><td align="center">🟢</td><td>Transaksi mobile terintegrasi dengan website</td></tr>
+        <tr><td align="center">5</td><td>Produk dan kategori</td><td align="center">🟢</td><td>Menggunakan data produk dan kategori website</td></tr>
+        <tr><td align="center">6</td><td>Karyawan dan PIN</td><td align="center">🟢</td><td>Status aktif/nonaktif tersinkron dan karyawan nonaktif dicegah dari login/absensi</td></tr>
+        <tr><td align="center">7</td><td>Supplier</td><td align="center">🟢</td><td>Memetakan kolom <code>contact_name</code> website</td></tr>
+        <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟢</td><td>Penerimaan barang memperbarui stok produk website</td></tr>
+        <tr><td align="center">9</td><td>Inventory</td><td align="center">🟢</td><td>Memetakan kolom <code>products.stock</code></td></tr>
+        <tr><td align="center">10</td><td>Absensi</td><td align="center">🟢</td><td>Menggunakan kolom absensi website</td></tr>
+        <tr><td align="center">11</td><td>Pelanggan / CRM</td><td align="center">🟢</td><td>Menggunakan tabel pelanggan website</td></tr>
+        <tr><td align="center">12</td><td>Reservasi</td><td align="center">🟢</td><td>Tenant-scoped, tanpa <code>outlet_id</code></td></tr>
+        <tr><td align="center">13</td><td>Loyalitas dan gift card</td><td align="center">🟢</td><td>Menggunakan tabel website</td></tr>
+        <tr><td align="center">14</td><td>Laporan</td><td align="center">🟢</td><td>Membaca data transaksi website</td></tr>
+        <tr><td align="center">15</td><td>Pengaturan outlet</td><td align="center">🟡</td><td>Profil tenant tersedia, pengaturan pajak/layanan belum tersedia</td></tr>
+        <tr><td align="center">16</td><td>Tenant dan foodcourt</td><td align="center">🟡</td><td>Administrasi tetap dilakukan melalui website</td></tr>
+        <tr><td align="center">17</td><td>Penjualan offline</td><td align="center">🟡</td><td>Idempotensi transaksi tersedia, belum diuji end-to-end dengan MySQL</td></tr>
+        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🔴</td><td>Belum tersedia</td></tr>
+        <tr><td align="center">19</td><td>Pembayaran</td><td align="center">🟡</td><td>QRIS dan transfer masih dilakukan secara manual</td></tr>
+    </tbody>
+</table>
 
-- Integrasi inventory, pembelian, absensi, CRM, reservasi, loyalitas, gift card,
-  laporan, serta pengaturan dengan skema website.
-- Alur ubah/hapus data pada modul mobile yang masih list/tambah saja.
-- Pembayaran non-tunai dengan payment gateway.
-- Cetak struk dan tiket dapur.
-- Offline penuh, konflik stok antarperangkat, dan uji sinkronisasi MySQL.
-- Target Windows/iOS dan persiapan build distribusi produksi.
+### 3.3 Keterangan Status
 
-## Menjalankan Website Laravel
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">Indikator</th>
+            <th align="left">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">🟢</td><td>Selesai / tersedia</td></tr>
+        <tr><td align="center">🟡</td><td>Parsial / memerlukan verifikasi</td></tr>
+        <tr><td align="center">🔴</td><td>Belum tersedia</td></tr>
+        <tr><td align="center">➖</td><td>Tidak berlaku pada platform tersebut</td></tr>
+    </tbody>
+</table>
+
+**Catatan:** Status fitur menunjukkan ketersediaan implementasi dasar, bukan jaminan bahwa seluruh skenario penggunaan sudah diuji. Integrasi MySQL produksi dan pengujian end-to-end masih perlu dilakukan.
+
+---
+
+## 4. Integrasi Website dan Mobile
+
+REST API dapat menggunakan database website yang sama apabila konfigurasi koneksi database keduanya diarahkan ke database yang sama.
+
+Adapter API menghubungkan data berikut:
+
+- Produk dan stok.
+- Kategori.
+- Supplier.
+- Karyawan dan absensi.
+- Reservasi.
+- Gift card dan loyalitas.
+- Pelanggan.
+- Pembelian dan gudang.
+- Transaksi penjualan.
+- Laporan.
+- Pengaturan tenant.
+- Daftar foodcourt.
+
+### 4.1 Migrasi Database
+
+Migrasi website berikut menambahkan tabel pelanggan, gudang, pembelian, dan penerimaan barang:
+
+| File Migrasi | Keterangan |
+|---|---|
+| `2026_12_07_000007_create_customers_table.php` | Membuat tabel pelanggan |
+| `2026_12_07_000008_create_purchasing_tables.php` | Membuat tabel pembelian dan gudang |
+
+Migrasi website harus dijalankan sebelum menggunakan modul CRM dan pembelian.
+
+> **Peringatan:**
+>
+> - Pengaturan pajak dan layanan belum tersedia pada skema website.
+> - Sinkronisasi MySQL produksi belum diverifikasi.
+> - Jangan melakukan pengujian dengan menulis data ke database produksi.
+> - Jangan menjalankan seluruh migrasi `services/api` pada database website bersama karena beberapa tabel memiliki nama sama tetapi struktur berbeda.
+
+---
+
+## 5. Hak Akses Berdasarkan Peran
+
+Hak akses ditentukan berdasarkan role akun serta cakupan tenant dan foodcourt yang ditautkan ke akun.
+
+### 5.1 Jenis Role
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="left">Role</th>
+            <th align="left">Nama Role Database</th>
+            <th align="left">Hak Akses</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><strong>Super Admin</strong></td>
+            <td><code>bless-pos-super-admin</code></td>
+            <td>Mengelola seluruh tenant dan foodcourt yang diizinkan</td>
+        </tr>
+        <tr>
+            <td><strong>Admin Foodcourt</strong></td>
+            <td><code>foodcourt-owner-admin</code></td>
+            <td>Mengelola tenant dalam foodcourt yang ditautkan</td>
+        </tr>
+        <tr>
+            <td><strong>Pemilik Tenant</strong></td>
+            <td><code>tenant-owner</code></td>
+            <td>Mengelola operasional tenant sendiri</td>
+        </tr>
+    </tbody>
+</table>
+
+### 5.2 Matriks Hak Akses
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="left">Fitur / Hak Akses</th>
+            <th align="center">Super Admin</th>
+            <th align="center">Admin Foodcourt</th>
+            <th align="center">Pemilik Tenant</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td>Melihat dashboard</td><td align="center">Semua tenant</td><td align="center">Tenant foodcourt</td><td align="center">Tenant sendiri</td></tr>
+        <tr><td>Melihat laporan</td><td align="center">Semua tenant</td><td align="center">Tenant foodcourt</td><td align="center">Tenant sendiri</td></tr>
+        <tr><td>Mengelola POS</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola produk</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola karyawan</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola stok dan inventory</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola CRM</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola pembelian</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola foodcourt</td><td align="center">Ya</td><td align="center">Miliknya</td><td align="center">Tidak</td></tr>
+        <tr><td>Menambah tenant</td><td align="center">Ya</td><td align="center">Foodcourt miliknya</td><td align="center">Tidak</td></tr>
+        <tr><td>Memperbarui status tenant</td><td align="center">Ya</td><td align="center">Foodcourt miliknya</td><td align="center">Tidak</td></tr>
+        <tr><td>Membuat akun pemilik tenant</td><td align="center">Ya</td><td align="center">Foodcourt miliknya</td><td align="center">Tidak</td></tr>
+        <tr><td>Mengelola paket subscription</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Tidak</td></tr>
+        <tr><td>Memilih tenant di mobile</td><td align="center">Semua tenant aktif</td><td align="center">Tenant aktif dalam foodcourt</td><td align="center">Tenant tertaut</td></tr>
+    </tbody>
+</table>
+
+### 5.3 Pengelolaan Akun Pemilik Tenant
+
+Super Admin dan Admin Foodcourt dapat membuat akun pemilik tenant melalui menu **Pengelolaan Tenant**.
+
+Langkah-langkah:
+
+1. Buka menu **Pengelolaan Tenant**.
+2. Pilih tenant yang akan dikelola.
+3. Klik **Tambah akun login**.
+4. Masukkan email yang belum terdaftar.
+5. Masukkan password minimal delapan karakter.
+6. Simpan akun.
+
+Akun baru akan ditautkan melalui kolom `users.tenant_id`.
+
+Admin Foodcourt hanya dapat mengelola tenant yang berada dalam foodcourt miliknya.
+
+### 5.4 Ketentuan Tambahan
+
+- Admin Foodcourt saat ini dapat mengelola paket langganan yang berlaku secara global.
+- Pada web, beberapa halaman operasional untuk admin dengan lebih dari satu tenant menggunakan tenant pertama yang dapat diakses sebagai tenant kerja.
+- Periksa tenant sasaran sebelum menyimpan data.
+- Aplikasi mobile menyediakan pemilih tenant sesuai cakupan role.
+- Pemilik tenant mengikuti `users.tenant_id` untuk akses melalui web.
+- Pada mobile, pemilik tenant juga dapat melihat tenant lain dengan email kontak yang sama dengan email login.
+- Tenant baru harus berstatus aktif.
+- Untuk akun Admin Foodcourt, tenant juga harus memiliki `foodcourt_id` yang sama dengan akun pengelola.
+
+---
+
+## 6. Menyiapkan Website
 
 Masuk ke folder website:
 
@@ -91,81 +329,109 @@ Masuk ke folder website:
 cd blessPos
 ```
 
-Install dependency:
+### 6.1 Instalasi Dependency
 
 ```powershell
 composer install
 npm install
 ```
 
-Buat file environment:
+### 6.2 Konfigurasi Environment
+
+Buat file `.env`:
 
 ```powershell
 Copy-Item .env.example .env
 php artisan key:generate
 ```
 
-Sesuaikan koneksi database pada `.env`, misalnya untuk MySQL:
+Atur koneksi database pada file `.env`:
 
 ```env
 DB_CONNECTION=mysql
-DB_HOST=localhost
-DB_PORT=3307
-DB_DATABASE=POS
-DB_USERNAME=root
-DB_PASSWORD=
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=blesspos
+DB_USERNAME=your_user
+DB_PASSWORD=your_password
 ```
 
-Lakukan migrasi dan seeder:
+### 6.3 Migrasi dan Seeder
 
 ```powershell
 php artisan migrate
 php artisan db:seed
 ```
 
-Jalankan asset Vite dan server Laravel pada terminal terpisah:
+### 6.4 Menjalankan Website
+
+Jalankan Vite pada terminal pertama:
 
 ```powershell
 npm run dev
 ```
 
+Jalankan Laravel pada terminal kedua:
+
 ```powershell
 php artisan serve
 ```
 
-Website dapat dibuka di `http://127.0.0.1:8000`.
+Website dapat diakses melalui:
 
-Untuk setup dan build yang terintegrasi:
+```text
+http://127.0.0.1:8000
+```
+
+### 6.5 Setup Terintegrasi
+
+Untuk menjalankan proses setup yang sudah disediakan:
 
 ```powershell
 composer run setup
 ```
 
-## Menjalankan REST API
+---
 
-API dapat menggunakan database terpisah bila diperlukan. Perintah berikut
-digunakan hanya untuk database API tersendiri:
+## 7. Menyiapkan REST API
+
+API dapat menggunakan database terpisah apabila diperlukan.
+
+Masuk ke folder API:
 
 ```powershell
 cd services/api
+```
+
+Instalasi dependency:
+
+```powershell
 composer install
+```
+
+Jalankan migrasi dan seeder hanya untuk database API tersendiri:
+
+```powershell
 php artisan migrate
 php artisan db:seed
+```
+
+Jalankan server API:
+
+```powershell
 php artisan serve --host 0.0.0.0 --port 8010
 ```
 
-**Peringatan:** Jangan menjalankan migrasi atau seeder API terhadap database
-website. Beberapa tabel API menggunakan nama yang sama dengan tabel website,
-tetapi memiliki struktur kolom yang berbeda.
-
-API tersedia di:
+### 7.1 Alamat API
 
 ```text
 http://localhost:8010/api/v1
 http://localhost:8010/api/v1/health
 ```
 
-Endpoint yang memerlukan autentikasi harus mengirim header:
+### 7.2 Header Autentikasi
+
+Endpoint yang membutuhkan autentikasi harus menyertakan header:
 
 ```http
 Authorization: Bearer <token>
@@ -173,156 +439,211 @@ Accept: application/json
 Content-Type: application/json
 ```
 
-## Menghubungkan API dengan Database Website
+> **Peringatan:** Jangan menjalankan migrasi atau seeder API terhadap database website. Beberapa tabel API memiliki nama yang sama dengan tabel website, tetapi struktur kolomnya berbeda.
 
-Untuk penggunaan database website bersama, jalankan migrasi kompatibilitas dari
-folder `blessPos`:
+---
+
+## 8. Menghubungkan API ke Database Website
+
+Atur konfigurasi database pada `services/api/.env` agar menggunakan database yang sama dengan website.
+
+Setelah itu, dari folder `blessPos`, jalankan migrasi kompatibilitas berikut:
 
 ```powershell
 php artisan migrate --path=database/migrations/2026_12_07_000004_create_personal_access_tokens_table.php
+
 php artisan migrate --path=database/migrations/2026_12_07_000005_add_mobile_employee_and_transaction_fields.php
+
 php artisan migrate --path=database/migrations/2026_12_07_000006_create_subscription_plans_table.php
+
+php artisan migrate --path=database/migrations/2026_12_07_000007_create_customers_table.php
+
+php artisan migrate --path=database/migrations/2026_12_07_000008_create_purchasing_tables.php
 ```
 
-Migrasi harus dijalankan pada server PHP yang sama dan database yang sama dengan
-website. Jangan menjalankan seluruh migrasi folder `services/api` pada database
-website.
+Migrasi harus dijalankan menggunakan server PHP dan database yang sama dengan website.
 
-Integrasi database yang sudah dipetakan meliputi:
+> **Penting:** Jangan menjalankan seluruh migrasi dalam folder `services/api` pada database website.
 
-- Login tenant dan token Sanctum
-- Tenant sebagai outlet tunggal
-- Produk dan kategori website
-- PIN mobile karyawan
-- Dashboard dan transaksi POS
-- Status aktif/nonaktif tenant
+---
 
-Integrasi inventory, pembelian, absensi, pelanggan/CRM, reservasi, loyalitas,
-gift card, laporan lanjutan, dan pengaturan outlet masih bertahap.
+## 9. Menjalankan Aplikasi Flutter
 
-Pemilihan outlet pada aplikasi mobile mengikuti akun yang login:
-
-- Akun pemilik tenant hanya menampilkan tenant/outlet miliknya.
-- Akun pemilik foodcourt menampilkan seluruh tenant aktif dalam foodcourt-nya.
-- Akun super admin dapat menampilkan seluruh tenant/outlet aktif.
-
-Untuk melihat lebih dari satu tenant, login dengan akun super admin atau admin
-foodcourt. Akun `tenant@blesspos.test` adalah pemilik satu tenant dan hanya
-menampilkan tenant yang terhubung melalui `users.tenant_id`. Akun demo super
-admin adalah `admin@blesspos.test` dengan password `password` setelah database
-website di-seed. Email pada data tenant tidak menentukan cakupan login; API
-memeriksa akun pada tabel `users` beserta role dan relasi foodcourt/tenant.
-
-Tenant baru harus aktif. Untuk akun foodcourt admin, tenant juga harus memiliki
-`foodcourt_id` yang sama dengan akun pengelola. Setelah memilih outlet di
-aplikasi, tenant yang dipilih akan dipakai untuk memuat karyawan dan data
-operasional.
-
-## Menjalankan Aplikasi Flutter
-
-Install dependency:
+Masuk ke folder aplikasi Flutter:
 
 ```powershell
 cd apps/mobile_desktop
+```
+
+Instalasi dependency:
+
+```powershell
 flutter pub get
 ```
 
-Jalankan dengan alamat API emulator:
+### 9.1 Menjalankan pada Emulator Android
 
 ```powershell
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8010/api/v1
 ```
 
-Untuk perangkat fisik:
+### 9.2 Menjalankan pada Perangkat Android Fisik
+
+Gunakan alamat IP LAN komputer:
 
 ```powershell
 flutter run --dart-define=API_BASE_URL=http://<IP-LAN-KOMPUTER>:8010/api/v1
 ```
 
-Detail konfigurasi jaringan tersedia di
-[README aplikasi mobile](apps/mobile_desktop/README.md).
-
-Pastikan API dijalankan pada interface jaringan lokal:
+Pastikan API dijalankan dengan interface jaringan lokal:
 
 ```powershell
 cd services/api
 php artisan serve --host 0.0.0.0 --port 8010
 ```
 
-Dari browser HP, uji:
+### 9.3 Pengujian Koneksi
+
+Buka browser pada HP dan akses:
 
 ```text
 http://<IP-LAN-KOMPUTER>:8010/api/v1/health
 ```
 
-Jika Windows Firewall memblokir port 8010, tambahkan aturan sebagai
-Administrator:
+Jika Windows Firewall memblokir koneksi port 8010, tambahkan aturan berikut melalui Command Prompt sebagai Administrator:
 
-```powershell
+```cmd
 netsh advfirewall firewall add rule name="BlessPOS API TCP 8010" dir=in action=allow protocol=TCP localport=8010 profile=private,public enable=yes
 ```
 
-## Login Mobile Pertama Kali
+Detail konfigurasi jaringan tersedia pada:
 
-1. Login mobile dengan akun super admin/admin foodcourt jika perlu memilih di
-   antara beberapa tenant. Gunakan akun tenant untuk akses satu tenant saja.
-2. Buka menu **Karyawan**.
-3. Pastikan setiap karyawan memiliki PIN mobile enam digit.
-4. Buka menu **Produk** dan pastikan produk aktif memiliki harga serta stok.
-5. Login pada aplikasi Flutter menggunakan email dan password akun website.
-6. Pilih tenant/outlet, pilih karyawan, lalu masukkan PIN.
+`apps/mobile_desktop/README.md`
 
-Akun demo berikut hanya tersedia jika seeder API dijalankan pada database API
-terpisah:
+---
 
-- Email: `tenant@blesspos.test`
-- Password: `password`
-- PIN karyawan: `123456`
+## 10. Login Mobile Pertama Kali
 
-## Endpoint API Utama
+1. Buka aplikasi BlessPOS.
+2. Login menggunakan email dan password akun website.
+3. Pilih tenant/outlet sesuai cakupan role akun.
+4. Pastikan produk yang akan dijual memiliki status aktif, harga, dan stok.
+5. Pastikan karyawan berstatus aktif dan sudah memiliki PIN mobile enam digit.
+6. Saat mencatat penjualan, pilih karyawan dan masukkan PIN.
 
-- `GET /api/v1/health`
-- `POST /api/v1/login`
-- `POST /api/v1/logout`
-- `GET /api/v1/user`
-- `GET /api/v1/dashboard`
-- `GET /api/v1/outlets`
-- `GET|POST /api/v1/outlets/{outlet}/employees`
-- `POST /api/v1/outlets/{outlet}/employees/{employee}/verify-pin`
-- `GET|POST /api/v1/sales`
-- `GET /api/v1/sales/{sale}`
-- `GET|POST /api/v1/categories`
-- `GET|POST /api/v1/products`
-- `GET|POST /api/v1/suppliers`
-- `GET|POST /api/v1/customers`
-- `GET|POST /api/v1/purchases`
-- `POST /api/v1/purchases/{purchase}/receive`
-- `GET /api/v1/outlets/{outlet}/inventory`
-- `POST /api/v1/outlets/{outlet}/inventory/adjustments`
-- `GET|POST /api/v1/outlets/{outlet}/attendances`
-- `GET|POST /api/v1/outlets/{outlet}/reservations`
-- `GET|POST /api/v1/loyalty/programs`
-- `GET|POST /api/v1/outlets/{outlet}/gift-cards`
-- `GET|PATCH /api/v1/outlets/{outlet}/settings`
-- `GET /api/v1/reports`
+### 10.1 Akun Demo
 
-## Pengujian
+Akun demo berikut hanya tersedia jika seeder API dijalankan pada database API terpisah.
 
-Jalankan tes website:
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="left">Informasi</th>
+            <th align="left">Data</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td>Email</td><td><code>tenant@blesspos.test</code></td></tr>
+        <tr><td>Password</td><td><code>password</code></td></tr>
+        <tr><td>PIN Karyawan</td><td><code>123456</code></td></tr>
+    </tbody>
+</table>
+
+---
+
+## 11. Endpoint API Utama
+
+Seluruh endpoint berikut menggunakan prefix:
+
+```text
+/api/v1
+```
+
+### 11.1 Autentikasi dan Dashboard
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">Method</th>
+            <th align="left">Endpoint</th>
+            <th align="left">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">GET</td><td><code>/health</code></td><td>Memeriksa status API</td></tr>
+        <tr><td align="center">POST</td><td><code>/login</code></td><td>Login pengguna</td></tr>
+        <tr><td align="center">POST</td><td><code>/logout</code></td><td>Logout pengguna</td></tr>
+        <tr><td align="center">GET</td><td><code>/user</code></td><td>Informasi pengguna</td></tr>
+        <tr><td align="center">GET</td><td><code>/dashboard</code></td><td>Data dashboard</td></tr>
+        <tr><td align="center">GET</td><td><code>/outlets</code></td><td>Daftar tenant/outlet</td></tr>
+    </tbody>
+</table>
+
+### 11.2 POS dan Data Master
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">Method</th>
+            <th align="left">Endpoint</th>
+            <th align="left">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">GET, POST</td><td><code>/sales</code></td><td>Daftar dan membuat transaksi</td></tr>
+        <tr><td align="center">GET</td><td><code>/sales/{sale}</code></td><td>Detail transaksi</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/categories</code></td><td>Daftar dan membuat kategori</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/products</code></td><td>Daftar dan membuat produk</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/suppliers</code></td><td>Daftar dan membuat supplier</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/customers</code></td><td>Daftar dan membuat pelanggan</td></tr>
+    </tbody>
+</table>
+
+### 11.3 Operasional
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">Method</th>
+            <th align="left">Endpoint</th>
+            <th align="left">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">GET, POST</td><td><code>/outlets/{outlet}/employees</code></td><td>Data karyawan</td></tr>
+        <tr><td align="center">POST</td><td><code>/outlets/{outlet}/employees/{employee}/verify-pin</code></td><td>Verifikasi PIN</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/purchases</code></td><td>Data pembelian</td></tr>
+        <tr><td align="center">POST</td><td><code>/purchases/{purchase}/receive</code></td><td>Penerimaan pembelian</td></tr>
+        <tr><td align="center">GET</td><td><code>/outlets/{outlet}/inventory</code></td><td>Data inventory</td></tr>
+        <tr><td align="center">POST</td><td><code>/outlets/{outlet}/inventory/adjustments</code></td><td>Penyesuaian stok</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/outlets/{outlet}/attendances</code></td><td>Data absensi</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/outlets/{outlet}/reservations</code></td><td>Data reservasi</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/loyalty/programs</code></td><td>Program loyalitas</td></tr>
+        <tr><td align="center">GET, POST</td><td><code>/outlets/{outlet}/gift-cards</code></td><td>Gift card</td></tr>
+        <tr><td align="center">GET</td><td><code>/reports</code></td><td>Data laporan</td></tr>
+        <tr><td align="center">GET, PATCH</td><td><code>/outlets/{outlet}/settings</code></td><td>Pengaturan outlet</td></tr>
+    </tbody>
+</table>
+
+---
+
+## 12. Pengujian
+
+### 12.1 Pengujian Website
 
 ```powershell
 cd blessPos
 php artisan test
 ```
 
-Jalankan tes API:
+### 12.2 Pengujian REST API
 
 ```powershell
 cd services/api
 php artisan test
 ```
 
-Jalankan analisis dan tes Flutter:
+### 12.3 Pengujian Flutter
 
 ```powershell
 cd apps/mobile_desktop
@@ -330,25 +651,77 @@ flutter analyze
 flutter test
 ```
 
-Hasil terakhir:
+### 12.4 Hasil Pengujian Terakhir
 
-- REST API: 18 test lulus, 135 assertion
-- Flutter analyze: tidak ada issue
-- Flutter: 3 test lulus
-- Website: 41 test lulus, 171 assertion
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="left">Platform</th>
+            <th align="left">Pengujian</th>
+            <th align="center">Hasil</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td>Website</td><td>47 test, 222 assertion</td><td align="center">🟢 Lulus</td></tr>
+        <tr><td>REST API</td><td>28 test, 218 assertion</td><td align="center">🟢 Lulus</td></tr>
+        <tr><td>Flutter</td><td>Analyze: tidak ada issue</td><td align="center">🟢 Lulus</td></tr>
+        <tr><td>Flutter</td><td>3 test</td><td align="center">🟢 Lulus</td></tr>
+    </tbody>
+</table>
 
-## Backlog
+---
+
+## 13. Backlog
+
+Daftar pengembangan berikut merupakan pekerjaan yang masih perlu diselesaikan.
+
+### 13.1 Sinkronisasi dan Database
 
 - [ ] Lengkapi sinkronisasi offline untuk pembayaran non-tunai.
 - [ ] Tangani konflik stok antarperangkat.
-- [ ] Tambahkan indikator koneksi global dan retry/push antrean offline.
-- [ ] Tambahkan cetak struk dan tiket dapur.
-- [ ] Hubungkan QRIS dan transfer ke payment gateway.
-- [ ] Selesaikan target Windows Flutter, installer, dan alur pembaruan.
-- [ ] Tambahkan ubah/hapus pada modul yang saat ini hanya memiliki list/create.
-- [ ] Selesaikan shift, status reservasi, penukaran poin, penukaran gift card,
-  dan detail transaksi.
-- [ ] Perluas laporan mobile dan fitur ekspor/berbagi.
-- [ ] Verifikasi MySQL, isolasi tenant, hak akses, dan seluruh migrasi produksi.
-- [ ] Siapkan HTTPS, environment production, backup, dan pemulihan database.
-- [ ] Uji build Android rilis dan dokumentasikan distribusi aplikasi.
+- [ ] Tambahkan indikator koneksi global.
+- [ ] Tambahkan mekanisme retry dan push antrean offline.
+- [ ] Verifikasi MySQL dan seluruh migrasi produksi.
+- [ ] Pastikan isolasi tenant dan hak akses berjalan dengan benar.
+
+### 13.2 POS dan Operasional
+
+- [ ] Tambahkan fitur cetak struk.
+- [ ] Tambahkan fitur cetak tiket dapur.
+- [ ] Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create.
+- [ ] Selesaikan fitur shift karyawan.
+- [ ] Selesaikan status reservasi.
+- [ ] Selesaikan penukaran poin loyalitas.
+- [ ] Selesaikan penukaran gift card.
+- [ ] Lengkapi detail transaksi.
+
+### 13.3 Pembayaran
+
+- [ ] Integrasikan QRIS dengan payment gateway.
+- [ ] Integrasikan transfer dengan payment gateway.
+- [ ] Lengkapi sinkronisasi pembayaran non-tunai.
+
+### 13.4 Aplikasi Mobile dan Desktop
+
+- [ ] Perluas laporan mobile.
+- [ ] Tambahkan fitur ekspor dan berbagi laporan.
+- [ ] Selesaikan target Windows Flutter.
+- [ ] Buat installer aplikasi Windows.
+- [ ] Tambahkan mekanisme pembaruan aplikasi.
+- [ ] Uji build Android versi rilis.
+- [ ] Dokumentasikan proses distribusi aplikasi.
+
+### 13.5 Keamanan dan Produksi
+
+- [ ] Siapkan konfigurasi HTTPS.
+- [ ] Siapkan environment production.
+- [ ] Implementasikan backup database otomatis.
+- [ ] Siapkan prosedur pemulihan database.
+- [ ] Lakukan pengujian end-to-end sebelum deployment produksi.
+
+---
+
+<p align="center">
+    <strong>BlessPOS</strong><br>
+    <sub>Integrated Point of Sale and Business Management System</sub>
+</p>

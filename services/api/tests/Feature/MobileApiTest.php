@@ -37,6 +37,51 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.0.stock', 100);
     }
 
+    public function test_tenant_can_select_active_tenants_with_the_same_contact_email(): void
+    {
+        $secondTenantId = DB::table('tenants')->insertGetId([
+            'name' => 'Tenant Serika',
+            'slug' => 'tenant-serika',
+            'email' => 'tenant@blesspos.test',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $secondOutletId = DB::table('outlets')->insertGetId([
+            'tenant_id' => $secondTenantId,
+            'name' => 'Tenant Serika',
+            'code' => 'SERIKA',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tenants')->insert([
+            'name' => 'Tenant Nonaktif',
+            'slug' => 'tenant-nonaktif',
+            'email' => 'tenant@blesspos.test',
+            'status' => 'inactive',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        $this->getJson('/api/v1/outlets', $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['name' => 'Tenant Serika']);
+
+        $this->getJson('/api/v1/outlets/'.$secondOutletId.'/employees', [
+            ...$headers,
+            'X-Tenant-ID' => (string) $secondTenantId,
+        ])->assertOk();
+    }
+
     public function test_foodcourt_admin_can_load_all_tenants_as_outlets(): void
     {
         Schema::table('tenants', function (Blueprint $table) {
@@ -452,7 +497,9 @@ class MobileApiTest extends TestCase
         ])->assertOk();
         $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
 
-        $this->getJson('/api/v1/outlets/1/inventory', $headers)
+        $inventory = $this->getJson('/api/v1/outlets/1/inventory', $headers);
+        $inventory->dump();
+        $inventory
             ->assertOk()
             ->assertJsonPath('data.items.0.quantity_on_hand', 100);
 
@@ -668,5 +715,480 @@ class MobileApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.transaction_count', 0)
             ->assertJsonPath('data.gross_sales', 0);
+    }
+
+    public function test_mobile_reads_website_suppliers_reservations_and_gift_cards(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        if (!Schema::hasColumn('suppliers', 'contact_name')) {
+            Schema::table('suppliers', fn (Blueprint $table) => $table->string('contact_name')->nullable());
+        }
+        DB::table('suppliers')->insert([
+            'tenant_id' => 1,
+            'name' => 'Supplier Website',
+            'contact_name' => 'Kontak Website',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('reservations')->insert([
+            'tenant_id' => 1,
+            'outlet_id' => 1,
+            'customer_name' => 'Reservasi Website',
+            'reservation_at' => now(),
+            'guest_count' => 2,
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('gift_cards')->insert([
+            'tenant_id' => 1,
+            'outlet_id' => 1,
+            'code' => 'WEB-GIFT-1',
+            'initial_balance' => 50000,
+            'balance' => 40000,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'deleted_at')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'code')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'phone')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'email')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'address')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'contact_person')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'contact_name')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'is_active')->andReturn(false);
+        Schema::shouldReceive('hasTable')->with('outlets')->andReturn(false);
+        Schema::shouldReceive('hasTable')->with('reservations')->andReturn(true);
+        Schema::shouldReceive('hasTable')->with('gift_cards')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('reservations', 'outlet_id')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('gift_cards', 'outlet_id')->andReturn(false);
+
+        $this->getJson('/api/v1/suppliers', $headers)
+            ->assertOk()
+            ->assertJsonFragment([
+                'name' => 'Supplier Website',
+                'contact_person' => 'Kontak Website',
+                'is_active' => 1,
+            ]);
+        $this->getJson('/api/v1/outlets/1/reservations', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.customer_name', 'Reservasi Website');
+        $this->getJson('/api/v1/outlets/1/gift-cards', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.code', 'WEB-GIFT-1')
+            ->assertJsonPath('data.0.balance', 40000);
+    }
+
+    public function test_mobile_inventory_and_settings_use_website_product_and_tenant_records(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tenantId = DB::table('users')->where('email', 'tenant@blesspos.test')->value('tenant_id');
+        $productId = DB::table('products')->where('tenant_id', $tenantId)->value('id');
+
+        Schema::table('products', function (Blueprint $table) {
+            if (!Schema::hasColumn('products', 'sku')) {
+                $table->string('sku')->nullable();
+            }
+            if (!Schema::hasColumn('products', 'cost_price')) {
+                $table->decimal('cost_price', 15, 2)->default(0);
+            }
+            if (!Schema::hasColumn('products', 'stock')) {
+                $table->integer('stock')->default(0);
+            }
+            if (!Schema::hasColumn('products', 'minimum_stock')) {
+                $table->integer('minimum_stock')->default(0);
+            }
+        });
+        DB::table('products')->where('id', $productId)->update([
+            'sku' => 'WEB-1',
+            'cost_price' => 100,
+            'stock' => 12,
+            'minimum_stock' => 2,
+        ]);
+
+        Schema::shouldReceive('hasTable')->with('outlets')->andReturn(false);
+        Schema::shouldReceive('hasTable')->with('product_variants')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('products', 'stock')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'is_active')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'deleted_at')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('products', 'sku')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'cost_price')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'minimum_stock')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'updated_at')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('tenants', 'updated_at')->andReturn(true);
+
+        $this->getJson('/api/v1/outlets/1/inventory', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.tracking_enabled', true)
+            ->assertJsonFragment([
+                'quantity_on_hand' => 12,
+                'product_id' => $productId,
+                'variant_id' => $productId,
+            ]);
+        $this->postJson('/api/v1/outlets/1/inventory/adjustments', [
+            'variant_id' => $productId,
+            'counted_quantity' => 9,
+            'reason' => 'Stok opname',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.quantity_change', -3);
+        $this->assertSame(9, (int) DB::table('products')->where('id', $productId)->value('stock'));
+
+        $this->patchJson('/api/v1/outlets/1/settings', [
+            'name' => 'Tenant Website Baru',
+            'phone' => '08123456789',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.outlet.name', 'Tenant Website Baru')
+            ->assertJsonPath('data.outlet.phone', '08123456789');
+        $this->assertDatabaseHas('tenants', [
+            'id' => 1,
+            'name' => 'Tenant Website Baru',
+        ]);
+    }
+
+    public function test_mobile_foodcourt_page_reads_active_website_foodcourts(): void
+    {
+        Schema::create('foodcourts', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+            $table->softDeletes();
+        });
+        DB::table('foodcourts')->insert([
+            'id' => 1,
+            'name' => 'Foodcourt Website',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('foodcourts')->insert([
+            'id' => 2,
+            'name' => 'Foodcourt Terhapus',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+            'deleted_at' => now(),
+        ]);
+        DB::table('users')->where('email', 'tenant@blesspos.test')
+            ->update(['account_type' => 'super_admin']);
+
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+
+        $this->getJson('/api/v1/foodcourts', [
+            'Authorization' => 'Bearer '.$login->json('data.token'),
+        ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Foodcourt Website');
+    }
+
+    public function test_mobile_reports_clear_unavailable_website_customer_and_purchase_data(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        Schema::shouldReceive('hasTable')->with('customers')->andReturn(false);
+        Schema::shouldReceive('hasTable')->with('purchases')->andReturn(false);
+
+        $this->getJson('/api/v1/customers', $headers)
+            ->assertStatus(501)
+            ->assertJsonPath('message', 'Data pelanggan belum tersedia di website.');
+        $this->getJson('/api/v1/purchases', $headers)
+            ->assertStatus(501)
+            ->assertJsonPath('message', 'Data pembelian belum tersedia di website.');
+    }
+
+    public function test_employee_status_controls_pin_selection_and_can_be_reactivated(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        $this->patchJson('/api/v1/outlets/1/employees/1', [
+            'is_active' => false,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+        $this->assertDatabaseHas('employees', ['id' => 1, 'status' => 'inactive']);
+        $this->getJson('/api/v1/outlets/1/employees', $headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/outlets/1/employees?manage=true', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.is_active', false);
+        $this->postJson('/api/v1/outlets/1/employees/1/verify-pin', [
+            'pin' => '123456',
+        ], $headers)->assertUnprocessable();
+
+        $this->patchJson('/api/v1/outlets/1/employees/1', [
+            'is_active' => true,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.is_active', true);
+        $this->getJson('/api/v1/outlets/1/employees', $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
+    public function test_employee_status_update_supports_website_is_active_column(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        Schema::table('employees', function (Blueprint $table) {
+            $table->boolean('is_active')->default(true);
+        });
+        Schema::shouldReceive('hasColumn')->with('employees', 'outlet_id')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('employees', 'is_active')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('employees', 'updated_at')->andReturn(true);
+
+        $this->patchJson('/api/v1/outlets/1/employees/1', [
+            'is_active' => false,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+        $this->assertDatabaseHas('employees', ['id' => 1, 'is_active' => false]);
+    }
+
+    public function test_mobile_can_deactivate_and_reactivate_tenant_customers(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $customer = $this->postJson('/api/v1/customers', [
+            'name' => 'Pelanggan Mobile',
+            'phone' => '08123456789',
+            'email' => 'mobile-customer@blesspos.test',
+        ], $headers)
+            ->assertCreated()
+            ->json('data');
+
+        $this->patchJson('/api/v1/customers/'.$customer['id'].'/status', [
+            'is_active' => false,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+        $this->assertDatabaseHas('customers', [
+            'id' => $customer['id'],
+            'tenant_id' => 1,
+            'is_active' => false,
+        ]);
+        $this->patchJson('/api/v1/customers/'.$customer['id'].'/status', [
+            'is_active' => true,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.is_active', true);
+    }
+
+    public function test_website_warehouse_list_does_not_require_outlet_columns(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        Schema::shouldReceive('hasTable')->with('warehouses')->andReturn(true);
+        Schema::shouldReceive('hasTable')->with('outlets')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('warehouses', 'outlet_id')->andReturn(false);
+
+        $response = $this->getJson('/api/v1/warehouses?outlet_id=1', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Gudang Outlet Bless Demo');
+        $this->assertArrayNotHasKey('outlet_id', $response->json('data.0'));
+    }
+
+    public function test_mobile_can_create_and_receive_purchase_with_website_schema(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tenantId = DB::table('users')->where('email', 'tenant@blesspos.test')->value('tenant_id');
+        $productId = DB::table('products')->where('tenant_id', $tenantId)->value('id');
+
+        Schema::table('products', function (Blueprint $table) {
+            if (!Schema::hasColumn('products', 'stock')) {
+                $table->integer('stock')->default(0);
+            }
+        });
+        DB::table('products')->where('id', $productId)->update(['stock' => 4]);
+        $supplierId = DB::table('suppliers')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Supplier Pembelian Website',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Schema::disableForeignKeyConstraints();
+        Schema::dropIfExists('purchase_receipt_items');
+        Schema::dropIfExists('purchase_receipts');
+        Schema::dropIfExists('purchase_payments');
+        Schema::dropIfExists('purchase_items');
+        Schema::dropIfExists('purchases');
+        Schema::enableForeignKeyConstraints();
+        Schema::create('purchases', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->unsignedBigInteger('supplier_id');
+            $table->unsignedBigInteger('warehouse_id');
+            $table->string('purchase_number')->unique();
+            $table->date('purchase_date');
+            $table->string('status')->default('ordered');
+            $table->string('payment_status')->default('unpaid');
+            $table->decimal('total_amount', 18, 2)->default(0);
+            $table->text('notes')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('purchase_items', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('purchase_id');
+            $table->unsignedBigInteger('product_id');
+            $table->string('product_name');
+            $table->unsignedInteger('quantity_ordered');
+            $table->unsignedInteger('quantity_received')->default(0);
+            $table->decimal('unit_cost', 18, 2)->default(0);
+            $table->decimal('subtotal', 18, 2)->default(0);
+            $table->timestamps();
+        });
+
+        Schema::shouldReceive('hasTable')->with('purchases')->andReturn(true);
+        Schema::shouldReceive('hasTable')->with('product_variants')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'deleted_at')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('suppliers', 'is_active')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'is_active')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('products', 'deleted_at')->andReturn(true);
+
+        $purchase = $this->postJson('/api/v1/purchases', [
+            'supplier_id' => $supplierId,
+            'warehouse_id' => 1,
+            'outlet_id' => $tenantId,
+            'purchase_date' => now()->toDateString(),
+            'items' => [[
+                'variant_id' => $productId,
+                'quantity' => 3,
+                'unit_cost' => 1100,
+            ]],
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'ordered');
+
+        $purchaseId = $purchase->json('data.id');
+        $details = $this->getJson('/api/v1/purchases/'.$purchaseId, $headers)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.product_name', DB::table('products')->where('id', $productId)->value('name'));
+        $purchaseItemId = $details->json('data.items.0.id');
+        $this->postJson('/api/v1/purchases/'.$purchaseId.'/receive', [
+            'items' => [['purchase_item_id' => $purchaseItemId, 'quantity' => 3]],
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.purchase_id', $purchaseId);
+        $this->assertSame(7, (int) DB::table('products')->where('id', $productId)->value('stock'));
+        $this->assertDatabaseHas('purchases', [
+            'id' => $purchaseId,
+            'status' => 'received',
+        ]);
+    }
+
+    public function test_mobile_category_endpoints_support_website_category_columns(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        Schema::shouldReceive('hasColumn')->with('categories', 'deleted_at')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('categories', 'sort_order')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('categories', 'description')->andReturn(false);
+
+        $this->getJson('/api/v1/categories', $headers)->assertOk();
+        $this->postJson('/api/v1/categories', [
+            'name' => 'Kategori Website',
+            'description' => 'Deskripsi tidak tersimpan pada skema website.',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Kategori Website');
+    }
+
+    public function test_mobile_attendance_uses_website_employee_and_clock_columns(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        Schema::table('employees', function (Blueprint $table) {
+            if (!Schema::hasColumn('employees', 'position')) {
+                $table->string('position')->nullable();
+            }
+            if (!Schema::hasColumn('employees', 'hire_date')) {
+                $table->date('hire_date')->nullable();
+            }
+            if (!Schema::hasColumn('employees', 'is_active')) {
+                $table->boolean('is_active')->default(true);
+            }
+        });
+        Schema::dropIfExists('attendances');
+        Schema::create('attendances', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->unsignedBigInteger('employee_id');
+            $table->date('attendance_date');
+            $table->dateTime('clock_in')->nullable();
+            $table->dateTime('clock_out')->nullable();
+            $table->string('status');
+            $table->timestamps();
+        });
+        DB::table('employees')->where('id', 1)->update([
+            'position' => 'Kasir Web',
+            'is_active' => true,
+        ]);
+        Schema::shouldReceive('hasColumn')->with('employees', 'outlet_id')->andReturn(false);
+        Schema::shouldReceive('hasColumn')->with('employees', 'is_active')->andReturn(true);
+        Schema::shouldReceive('hasColumn')->with('attendances', 'outlet_id')->andReturn(false);
+
+        $this->getJson('/api/v1/outlets/1/employees?manage=true', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.position', 'Kasir Web')
+            ->assertJsonPath('data.0.is_active', true);
+        $checkIn = now()->startOfSecond()->format('Y-m-d H:i:s');
+        $this->postJson('/api/v1/outlets/1/attendances', [
+            'employee_id' => 1,
+            'attendance_date' => now()->toDateString(),
+            'check_in_at' => $checkIn,
+            'status' => 'present',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.employee_id', 1)
+            ->assertJsonPath('data.check_in_at', $checkIn);
     }
 }

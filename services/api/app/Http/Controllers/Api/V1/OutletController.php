@@ -68,6 +68,51 @@ class OutletController extends Controller
         return response()->json(['success' => true, 'data' => $outlets]);
     }
 
+    public function foodcourts(Request $request): JsonResponse
+    {
+        if (!Schema::hasTable('foodcourts')) {
+            abort(501, 'Data foodcourt belum tersedia pada database website.');
+        }
+
+        $user = $request->user();
+        $query = DB::table('foodcourts');
+        if (Schema::hasColumn('foodcourts', 'deleted_at')) {
+            $query->whereNull('deleted_at');
+        }
+        if (DB::getSchemaBuilder()->hasColumn('foodcourts', 'is_active')) {
+            $query->where('is_active', true);
+        } elseif (DB::getSchemaBuilder()->hasColumn('foodcourts', 'status')) {
+            $query->where('status', 'active');
+        }
+
+        if (!$this->isSuperAdmin($user)) {
+            $foodcourtId = $this->isFoodcourtManager($user)
+                ? $user->foodcourt_id
+                : null;
+
+            if (
+                !$foodcourtId
+                && $user->tenant_id
+                && DB::getSchemaBuilder()->hasColumn('tenants', 'foodcourt_id')
+            ) {
+                $foodcourtId = DB::table('tenants')
+                    ->where('id', $user->tenant_id)
+                    ->value('foodcourt_id');
+            }
+
+            if (!$foodcourtId) {
+                return response()->json(['success' => true, 'data' => []]);
+            }
+
+            $query->where('id', $foodcourtId);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $query->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
     private function accessibleTenantIds($user): ?array
     {
         if ($this->isSuperAdmin($user)) {
@@ -93,7 +138,23 @@ class OutletController extends Controller
         }
 
         if ($user->tenant_id) {
-            return [(int) $user->tenant_id];
+            $query = DB::table('tenants')
+                ->whereNull('deleted_at')
+                ->where(function ($query) use ($user) {
+                    $query->where('id', $user->tenant_id);
+
+                    if ($user->email && DB::getSchemaBuilder()->hasColumn('tenants', 'email')) {
+                        $query->orWhereRaw('LOWER(email) = ?', [mb_strtolower(trim($user->email))]);
+                    }
+                });
+
+            if (DB::getSchemaBuilder()->hasColumn('tenants', 'is_active')) {
+                $query->where('is_active', true);
+            } elseif (DB::getSchemaBuilder()->hasColumn('tenants', 'status')) {
+                $query->where('status', 'active');
+            }
+
+            return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
         }
 
         if ($user->foodcourt_id && Schema::hasTable('tenants')) {
