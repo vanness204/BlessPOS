@@ -346,16 +346,24 @@ php artisan key:generate
 ```
 
 Atur koneksi database pada file `.env`:
-
+env dibawah ini yang dimana memakai laragon atau XAMPP
 ```env
 DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
+DB_HOST=localhost
 DB_PORT=3306
 DB_DATABASE=blesspos
 DB_USERNAME=your_user
 DB_PASSWORD=your_password
 ```
-
+sedangkan env di bawah ini dipakai oleh mariadb
+```
+DB_CONNECTION=mysql
+DB_HOST=localhost
+DB_PORT=3307
+DB_DATABASE=blesspos
+DB_USERNAME=your_user
+DB_PASSWORD=your_password
+```
 ### 6.3 Migrasi dan Seeder
 
 ```powershell
