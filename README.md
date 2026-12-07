@@ -372,7 +372,7 @@ php artisan db:seed
 php artisan storage:link
 ```
 
-Foto produk diunggah melalui menu **Produk** (JPG, PNG, GIF, atau WEBP, maksimal 2 MB) dan disimpan pada public storage. Jalankan `php artisan storage:link` pada setiap environment agar foto dapat diakses melalui web.
+Foto produk dapat ditambahkan saat membuat produk atau diperbarui dari daftar produk (JPG, PNG, GIF, atau WEBP, maksimal 2 MB). File disimpan pada public storage. Jalankan `php artisan storage:link` pada setiap environment agar foto dapat diakses melalui web.
 
 ### 6.4 Menjalankan Website
 

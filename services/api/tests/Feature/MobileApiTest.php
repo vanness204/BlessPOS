@@ -20,7 +20,7 @@ class MobileApiTest extends TestCase
 
     public function test_tenant_can_login_and_load_its_outlets_and_products(): void
     {
-        $productId = DB::table('products')->value('id');
+        $productId = DB::table('products')->orderBy('name')->value('id');
         DB::table('products')->where('id', $productId)->update([
             'image_path' => 'products/sample.jpg',
         ]);

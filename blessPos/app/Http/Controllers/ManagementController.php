@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -234,11 +235,7 @@ class ManagementController extends Controller
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('products', 'public');
-            if (! is_string($imagePath)) {
-                throw new \RuntimeException('Foto produk gagal disimpan.');
-            }
-            $data['image_path'] = $imagePath;
+            $data['image_path'] = $this->storeProductImage($request->file('image'));
         }
         $data['tenant_id'] = $tenantId;
         $data['is_active'] = true;
@@ -261,10 +258,7 @@ class ManagementController extends Controller
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('products', 'public');
-            if (! is_string($imagePath)) {
-                throw new \RuntimeException('Foto produk gagal disimpan.');
-            }
+            $imagePath = $this->storeProductImage($request->file('image'));
             $previousImagePath = $product->image_path;
             $data['image_path'] = $imagePath;
         }
@@ -274,6 +268,23 @@ class ManagementController extends Controller
         }
 
         return back()->with('success', 'Produk berhasil diperbarui.');
+    }
+
+    public function updateProductImage(Request $request, Product $product): RedirectResponse
+    {
+        abort_unless(in_array($product->tenant_id, $this->tenantIds(), true), 403);
+        $validated = $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
+        ]);
+        $imagePath = $this->storeProductImage($validated['image']);
+        $previousImagePath = $product->image_path;
+        $product->update(['image_path' => $imagePath]);
+
+        if ($previousImagePath) {
+            Storage::disk('public')->delete($previousImagePath);
+        }
+
+        return back()->with('success', 'Foto produk berhasil diperbarui.');
     }
 
     public function destroyProduct(Product $product): RedirectResponse
@@ -286,6 +297,16 @@ class ManagementController extends Controller
         }
 
         return back()->with('success', 'Produk berhasil dihapus.');
+    }
+
+    private function storeProductImage(UploadedFile $image): string
+    {
+        $imagePath = $image->store('products', 'public');
+        if (! is_string($imagePath)) {
+            throw new \RuntimeException('Foto produk gagal disimpan.');
+        }
+
+        return $imagePath;
     }
 
     public function suppliers(): View

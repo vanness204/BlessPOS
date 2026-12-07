@@ -256,7 +256,7 @@ class _PosPageState extends State<PosPage> {
                               color: posTeal,
                             ),
                           ),
-                  ),
+                        ),
                 ),
               ),
             ),

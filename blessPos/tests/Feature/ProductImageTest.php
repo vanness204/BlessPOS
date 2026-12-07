@@ -36,6 +36,19 @@ class ProductImageTest extends TestCase
         $product = Product::where('name', 'Produk Berfoto')->firstOrFail();
         $this->assertSame($user->tenant_id, $product->tenant_id);
         $this->assertStringStartsWith('products/', $product->image_path);
+        $originalImagePath = $product->image_path;
+        Storage::disk('public')->assertExists($originalImagePath);
+
+        $this->actingAs($user)
+            ->put('/products/'.$product->id.'/image', [
+                'image' => UploadedFile::fake()->createWithContent('produk-baru.gif', $gif),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $product->refresh();
+        $this->assertNotSame($originalImagePath, $product->image_path);
+        Storage::disk('public')->assertMissing($originalImagePath);
         Storage::disk('public')->assertExists($product->image_path);
 
         $this->actingAs($user)

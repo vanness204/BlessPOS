@@ -19,6 +19,7 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::get('/products', [ManagementController::class, 'products'])->name('products.index');
     Route::post('/products', [ManagementController::class, 'storeProduct'])->name('products.store');
     Route::put('/products/{product}', [ManagementController::class, 'updateProduct'])->name('products.update');
+    Route::put('/products/{product}/image', [ManagementController::class, 'updateProductImage'])->name('products.image.update');
     Route::delete('/products/{product}', [ManagementController::class, 'destroyProduct'])->name('products.destroy');
 
     Route::get('/suppliers', [ManagementController::class, 'suppliers'])->name('suppliers.index');
