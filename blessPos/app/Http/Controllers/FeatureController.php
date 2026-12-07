@@ -8,6 +8,8 @@ use App\Models\Supplier;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class FeatureController extends Controller
@@ -51,29 +53,97 @@ class FeatureController extends Controller
 
     public function reservations(): View
     {
-        return view('features.placeholder', [
-            'title' => 'Reservasi',
-            'description' => 'Kelola meja, jadwal reservasi, tamu, dan status kedatangan.',
-            'stats' => [['Reservasi Hari Ini', '0'], ['Dikonfirmasi', '0'], ['Menunggu', '0']],
+        $reservations = DB::table('reservations')
+            ->whereIn('tenant_id', $this->tenantIds())
+            ->latest('reservation_at')
+            ->paginate(15);
+
+        return view('features.reservations', compact('reservations'));
+    }
+
+    public function storeReservation(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:180'],
+            'customer_phone' => ['nullable', 'string', 'max:30'],
+            'reservation_at' => ['required', 'date'],
+            'guest_count' => ['required', 'integer', 'min:1', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+        $tenantId = $this->currentTenantId();
+        $validated['tenant_id'] = $tenantId;
+        $validated['reservation_at'] = \Illuminate\Support\Carbon::parse($validated['reservation_at'])->format('Y-m-d H:i:s');
+        $validated['status'] = 'pending';
+        $validated['created_at'] = now();
+        $validated['updated_at'] = now();
+        DB::table('reservations')->insert($validated);
+
+        return back()->with('success', 'Reservasi berhasil ditambahkan.');
     }
 
     public function loyalty(): View
     {
-        return view('features.placeholder', [
-            'title' => 'Program Loyalitas',
-            'description' => 'Atur tingkat member, poin, promo, dan reward pelanggan.',
-            'stats' => [['Member Aktif', '0'], ['Poin Terbit', '0'], ['Reward Ditukar', '0']],
+        $programs = DB::table('loyalty_programs')
+            ->whereIn('tenant_id', $this->tenantIds())
+            ->latest()
+            ->paginate(15);
+
+        return view('features.loyalty', compact('programs'));
+    }
+
+    public function storeLoyaltyProgram(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'spend_amount' => ['required', 'integer', 'min:1'],
+            'points_earned' => ['required', 'integer', 'min:1'],
+            'reward_points' => ['required', 'integer', 'min:1'],
+            'reward_amount' => ['required', 'integer', 'min:1'],
         ]);
+        $validated['tenant_id'] = $this->currentTenantId();
+        $validated['is_active'] = true;
+        $validated['created_at'] = now();
+        $validated['updated_at'] = now();
+        DB::table('loyalty_programs')->insert($validated);
+
+        return back()->with('success', 'Program loyalitas berhasil ditambahkan.');
     }
 
     public function giftCards(): View
     {
-        return view('features.placeholder', [
-            'title' => 'Gift Card',
-            'description' => 'Terbitkan voucher, pantau saldo, dan validasi penggunaan gift card.',
-            'stats' => [['Gift Card Aktif', '0'], ['Saldo Aktif', 'Rp 0'], ['Terjual', '0']],
+        $giftCards = DB::table('gift_cards')
+            ->whereIn('tenant_id', $this->tenantIds())
+            ->latest()
+            ->paginate(15);
+
+        return view('features.gift-cards', compact('giftCards'));
+    }
+
+    public function storeGiftCard(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'recipient_name' => ['nullable', 'string', 'max:180'],
+            'initial_balance' => ['required', 'integer', 'min:1'],
+            'expires_at' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
+        $tenantId = $this->currentTenantId();
+        do {
+            $code = 'GC-' . Str::upper(Str::random(10));
+        } while (DB::table('gift_cards')->where('tenant_id', $tenantId)->where('code', $code)->exists());
+
+        DB::table('gift_cards')->insert([
+            'tenant_id' => $tenantId,
+            'code' => $code,
+            'recipient_name' => $validated['recipient_name'] ?? null,
+            'initial_balance' => $validated['initial_balance'],
+            'balance' => $validated['initial_balance'],
+            'expires_at' => $validated['expires_at'] ?? null,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Gift card berhasil diterbitkan.');
     }
 
     public function subscription(): View
@@ -85,27 +155,7 @@ class FeatureController extends Controller
     {
         return view('features.subscription-checkout', [
             'plan' => $this->availablePlan(),
-            'demoPaymentsEnabled' => $this->demoPaymentsEnabled(),
         ]);
-    }
-
-    public function simulateSubscriptionPayment(Request $request): RedirectResponse
-    {
-        abort_unless($this->demoPaymentsEnabled(), 404);
-
-        $validated = $request->validate([
-            'outcome' => ['required', 'in:success,failed'],
-        ]);
-
-        return redirect()
-            ->route('subscription.checkout')
-            ->with('demoPaymentResult', $validated['outcome']);
-    }
-
-    private function demoPaymentsEnabled(): bool
-    {
-        return config('services.blesspos_subscription_payment_mode') === 'demo'
-            && app()->environment(['local', 'testing']);
     }
 
     private function availablePlan(): array
@@ -122,5 +172,13 @@ class FeatureController extends Controller
                 'Dukungan untuk operasional multi-outlet',
             ],
         ];
+    }
+
+    private function currentTenantId(): int
+    {
+        $tenantId = auth()->user()->tenant_id ?? ($this->tenantIds()[0] ?? null);
+        abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
+
+        return (int) $tenantId;
     }
 }

@@ -1,8 +1,57 @@
 <x-app-layout>
     <x-slot name="header"><div><p class="text-sm text-slate-500">SDM dan kehadiran</p><h1 class="text-2xl font-bold text-slate-900">Karyawan</h1></div></x-slot>
+    @if(session('success'))<div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>@endif
+    @if($errors->any())<div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
     <div class="grid gap-6 lg:grid-cols-[360px_1fr]">
-        <div class="space-y-6"><form method="POST" action="{{ route('employees.store') }}" class="rounded-2xl border bg-white p-5">@csrf<h2 class="mb-4 font-bold">Tambah Karyawan</h2><div class="space-y-3"><input name="name" required placeholder="Nama karyawan" class="w-full rounded-lg border-slate-300"><input name="position" placeholder="Jabatan" class="w-full rounded-lg border-slate-300"><input name="phone" placeholder="Telepon" class="w-full rounded-lg border-slate-300"><input name="hire_date" type="date" class="w-full rounded-lg border-slate-300"></div><button class="mt-4 w-full rounded-lg bg-emerald-600 py-2.5 font-semibold text-white">Simpan</button></form>
-        <form method="POST" action="{{ route('attendances.store') }}" class="rounded-2xl border bg-white p-5">@csrf<h2 class="mb-4 font-bold">Catat Absensi</h2><div class="space-y-3"><select name="employee_id" required class="w-full rounded-lg border-slate-300">@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select><input name="attendance_date" type="date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border-slate-300"><select name="status" class="w-full rounded-lg border-slate-300"><option value="present">Hadir</option><option value="late">Terlambat</option><option value="leave">Izin</option><option value="absent">Tidak hadir</option></select><div class="grid grid-cols-2 gap-3"><input name="clock_in" type="time" class="rounded-lg border-slate-300"><input name="clock_out" type="time" class="rounded-lg border-slate-300"></div></div><button class="mt-4 w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white">Simpan Absensi</button></form></div>
-        <div class="overflow-hidden rounded-2xl border bg-white"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Nama</th><th class="px-5 py-3">Jabatan</th><th class="px-5 py-3">Mulai</th><th class="px-5 py-3">Status</th></tr></thead><tbody class="divide-y">@forelse($employees as $employee)<tr><td class="px-5 py-4 font-semibold">{{ $employee->name }}</td><td class="px-5 py-4">{{ $employee->position ?: '-' }}</td><td class="px-5 py-4">{{ $employee->hire_date?->format('d M Y') ?: '-' }}</td><td class="px-5 py-4"><span class="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700">Aktif</span></td></tr>@empty<tr><td colspan="4" class="px-5 py-10 text-center text-slate-400">Belum ada karyawan.</td></tr>@endforelse</tbody></table><div class="p-4">{{ $employees->links() }}</div></div>
+        <div class="space-y-6">
+            <form method="POST" action="{{ route('employees.store') }}" class="rounded-2xl border bg-white p-5">
+                @csrf
+                <h2 class="mb-4 font-bold">Tambah Karyawan</h2>
+                <div class="space-y-3">
+                    @if(!auth()->user()->tenant_id)
+                        <select name="tenant_id" required class="w-full rounded-lg border-slate-300">
+                            <option value="">Pilih tenant</option>
+                            @foreach($tenants as $tenant)<option value="{{ $tenant->id }}" @selected(old('tenant_id') == $tenant->id)>{{ $tenant->name }}</option>@endforeach
+                        </select>
+                        @if($tenants->isEmpty())<p class="text-xs text-amber-700">Belum ada tenant untuk menerima karyawan. Buat tenant terlebih dahulu.</p>@endif
+                    @endif
+                    <input name="name" value="{{ old('name') }}" required placeholder="Nama karyawan" class="w-full rounded-lg border-slate-300">
+                    <input name="position" value="{{ old('position') }}" placeholder="Jabatan" class="w-full rounded-lg border-slate-300">
+                    <input name="phone" value="{{ old('phone') }}" placeholder="Telepon" class="w-full rounded-lg border-slate-300">
+                    <input name="hire_date" type="date" value="{{ old('hire_date') }}" class="w-full rounded-lg border-slate-300">
+                </div>
+                <button @disabled(!auth()->user()->tenant_id && $tenants->isEmpty()) class="mt-4 w-full rounded-lg bg-emerald-600 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Simpan</button>
+            </form>
+            <form method="POST" action="{{ route('attendances.store') }}" class="rounded-2xl border bg-white p-5">
+                @csrf
+                <h2 class="mb-4 font-bold">Catat Absensi</h2>
+                <div class="space-y-3">
+                    <select name="employee_id" required class="w-full rounded-lg border-slate-300">@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select>
+                    <input name="attendance_date" type="date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border-slate-300">
+                    <select name="status" class="w-full rounded-lg border-slate-300"><option value="present">Hadir</option><option value="late">Terlambat</option><option value="leave">Izin</option><option value="absent">Tidak hadir</option></select>
+                    <div class="grid grid-cols-2 gap-3"><input name="clock_in" type="time" class="rounded-lg border-slate-300"><input name="clock_out" type="time" class="rounded-lg border-slate-300"></div>
+                </div>
+                <button class="mt-4 w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white">Simpan Absensi</button>
+            </form>
+        </div>
+        <div class="overflow-x-auto rounded-2xl border bg-white">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500"><tr>
+                    @if(!auth()->user()->tenant_id)<th class="px-5 py-3">Tenant</th>@endif
+                    <th class="px-5 py-3">Nama</th><th class="px-5 py-3">Jabatan</th><th class="px-5 py-3">Mulai</th><th class="px-5 py-3">Status</th>
+                </tr></thead>
+                <tbody class="divide-y">
+                    @forelse($employees as $employee)
+                        <tr>
+                            @if(!auth()->user()->tenant_id)<td class="px-5 py-4">{{ $employee->tenant->name ?? '-' }}</td>@endif
+                            <td class="px-5 py-4 font-semibold">{{ $employee->name }}</td><td class="px-5 py-4">{{ $employee->position ?: '-' }}</td><td class="px-5 py-4">{{ $employee->hire_date?->format('d M Y') ?: '-' }}</td><td class="px-5 py-4"><span class="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700">Aktif</span></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="{{ auth()->user()->tenant_id ? 4 : 5 }}" class="px-5 py-10 text-center text-slate-400">Belum ada karyawan.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+            <div class="p-4">{{ $employees->links() }}</div>
+        </div>
     </div>
 </x-app-layout>

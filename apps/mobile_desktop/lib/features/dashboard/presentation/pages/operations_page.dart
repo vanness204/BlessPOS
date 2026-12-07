@@ -67,9 +67,9 @@ class _OperationsPageState extends State<OperationsPage> {
     OperationsModule.customers => '/customers',
     OperationsModule.categories => '/categories',
     OperationsModule.transactions => '/sales',
-    OperationsModule.reservations ||
-    OperationsModule.loyalty ||
-    OperationsModule.giftCards ||
+    OperationsModule.reservations => '/outlets/$outletId/reservations',
+    OperationsModule.loyalty => '/loyalty/programs',
+    OperationsModule.giftCards => '/outlets/$outletId/gift-cards',
     OperationsModule.foodcourt => '',
   };
 
@@ -80,6 +80,9 @@ class _OperationsPageState extends State<OperationsPage> {
     OperationsModule.suppliers,
     OperationsModule.customers,
     OperationsModule.categories,
+    OperationsModule.reservations,
+    OperationsModule.loyalty,
+    OperationsModule.giftCards,
   }.contains(widget.module);
 
   @override
@@ -93,12 +96,7 @@ class _OperationsPageState extends State<OperationsPage> {
       loading = true;
       error = null;
     });
-    if (const {
-      OperationsModule.reservations,
-      OperationsModule.loyalty,
-      OperationsModule.giftCards,
-      OperationsModule.foodcourt,
-    }.contains(widget.module)) {
+    if (widget.module == OperationsModule.foodcourt) {
       if (!mounted) return;
       setState(() {
         responseData = {};
@@ -215,6 +213,54 @@ class _OperationsPageState extends State<OperationsPage> {
         _FormField('cost_price', 'Harga modal', numeric: true),
         _FormField('opening_stock', 'Stok awal', numeric: true),
       ],
+      OperationsModule.reservations => const [
+        _FormField('customer_name', 'Nama pelanggan', required: true),
+        _FormField('customer_phone', 'Nomor telepon'),
+        _FormField(
+          'reservation_at',
+          'Tanggal & waktu (YYYY-MM-DD HH:MM)',
+          required: true,
+        ),
+        _FormField('guest_count', 'Jumlah tamu', numeric: true, required: true),
+        _FormField('notes', 'Catatan'),
+      ],
+      OperationsModule.loyalty => const [
+        _FormField('name', 'Nama program', required: true),
+        _FormField(
+          'spend_amount',
+          'Belanja untuk mendapatkan poin (Rp)',
+          numeric: true,
+          required: true,
+        ),
+        _FormField(
+          'points_earned',
+          'Poin yang didapat',
+          numeric: true,
+          required: true,
+        ),
+        _FormField(
+          'reward_points',
+          'Poin untuk ditukar',
+          numeric: true,
+          required: true,
+        ),
+        _FormField(
+          'reward_amount',
+          'Nilai reward (Rp)',
+          numeric: true,
+          required: true,
+        ),
+      ],
+      OperationsModule.giftCards => const [
+        _FormField('recipient_name', 'Nama penerima'),
+        _FormField(
+          'initial_balance',
+          'Saldo awal (Rp)',
+          numeric: true,
+          required: true,
+        ),
+        _FormField('expires_at', 'Tanggal kedaluwarsa (YYYY-MM-DD)'),
+      ],
       _ => const <_FormField>[],
     };
     final values = await showDialog<Map<String, String>>(
@@ -236,6 +282,9 @@ class _OperationsPageState extends State<OperationsPage> {
       OperationsModule.customers => '/customers',
       OperationsModule.employees => '/outlets/$outletId/employees',
       OperationsModule.products => '/products',
+      OperationsModule.reservations => '/outlets/$outletId/reservations',
+      OperationsModule.loyalty => '/loyalty/programs',
+      OperationsModule.giftCards => '/outlets/$outletId/gift-cards',
       _ => '',
     };
     if (widget.module == OperationsModule.products) {
@@ -723,11 +772,14 @@ class _OperationsPageState extends State<OperationsPage> {
   String _rowTitle(Map<String, dynamic> row) {
     for (final key in [
       'name',
+      'code',
+      'customer_name',
       'product_name',
       'employee_name',
       'purchase_number',
       'invoice_number',
       'date',
+      'reservation_at',
       'category',
     ]) {
       final value = row[key];
@@ -742,11 +794,14 @@ class _OperationsPageState extends State<OperationsPage> {
           (entry) => !{
             'id',
             'name',
+            'code',
+            'customer_name',
             'product_name',
             'employee_name',
             'purchase_number',
             'invoice_number',
             'date',
+            'reservation_at',
             'created_at',
             'updated_at',
           }.contains(entry.key),
@@ -780,9 +835,9 @@ class _OperationsPageState extends State<OperationsPage> {
     OperationsModule.customers => 'Belum ada pelanggan.',
     OperationsModule.categories => 'Belum ada kategori.',
     OperationsModule.transactions => 'Belum ada transaksi.',
-    OperationsModule.reservations => 'Belum ada data reservasi.',
-    OperationsModule.loyalty => 'Belum ada data loyalitas.',
-    OperationsModule.giftCards => 'Belum ada gift card.',
+    OperationsModule.reservations => 'Belum ada reservasi untuk outlet ini.',
+    OperationsModule.loyalty => 'Belum ada program loyalitas.',
+    OperationsModule.giftCards => 'Belum ada gift card untuk outlet ini.',
     OperationsModule.foodcourt => 'Belum ada tenant foodcourt.',
   };
 

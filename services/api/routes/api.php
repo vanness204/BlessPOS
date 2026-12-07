@@ -45,6 +45,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/suppliers', [OperationsController::class, 'storeSupplier']);
         Route::get('/customers', [OperationsController::class, 'customers']);
         Route::post('/customers', [OperationsController::class, 'storeCustomer']);
+        Route::get('/outlets/{outlet}/reservations', [OperationsController::class, 'reservations']);
+        Route::post('/outlets/{outlet}/reservations', [OperationsController::class, 'storeReservation']);
+        Route::get('/loyalty/programs', [OperationsController::class, 'loyaltyPrograms']);
+        Route::post('/loyalty/programs', [OperationsController::class, 'storeLoyaltyProgram']);
+        Route::get('/outlets/{outlet}/gift-cards', [OperationsController::class, 'giftCards']);
+        Route::post('/outlets/{outlet}/gift-cards', [OperationsController::class, 'storeGiftCard']);
         Route::get('/outlets/{outlet}/inventory', [OperationsController::class, 'inventory']);
         Route::post('/outlets/{outlet}/inventory/adjustments', [OperationsController::class, 'adjustInventory']);
         Route::get('/outlets/{outlet}/settings', [OperationsController::class, 'settings']);

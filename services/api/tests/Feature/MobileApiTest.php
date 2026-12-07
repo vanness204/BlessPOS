@@ -171,6 +171,90 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.0.name', 'Pelanggan API');
     }
 
+    public function test_outlet_can_create_and_list_reservations_gift_cards_and_loyalty_programs(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        $this->postJson('/api/v1/outlets/1/reservations', [
+            'customer_name' => 'Tamu Reservasi',
+            'customer_phone' => '08123456789',
+            'reservation_at' => '2026-12-10 18:30:00',
+            'guest_count' => 4,
+            'notes' => 'Meja dekat jendela',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->postJson('/api/v1/loyalty/programs', [
+            'name' => 'Poin Bless',
+            'spend_amount' => 10000,
+            'points_earned' => 1,
+            'reward_points' => 100,
+            'reward_amount' => 10000,
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Poin Bless');
+
+        $giftCard = $this->postJson('/api/v1/outlets/1/gift-cards', [
+            'recipient_name' => 'Penerima Gift Card',
+            'initial_balance' => 50000,
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.balance', 50000);
+
+        $this->assertStringStartsWith('GC-', $giftCard->json('data.code'));
+        $this->getJson('/api/v1/outlets/1/reservations', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.customer_name', 'Tamu Reservasi');
+        $this->getJson('/api/v1/loyalty/programs', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Poin Bless');
+        $this->getJson('/api/v1/outlets/1/gift-cards', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.code', $giftCard->json('data.code'))
+            ->assertJsonPath('data.0.balance', 50000);
+
+        $this->getJson('/api/v1/outlets/999/reservations', $headers)->assertNotFound();
+        $this->getJson('/api/v1/outlets/999/gift-cards', $headers)->assertNotFound();
+    }
+
+    public function test_non_cash_sale_requires_reference_and_records_manual_confirmation(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $payload = [
+            'outlet_id' => 1,
+            'employee_id' => 1,
+            'items' => [[
+                'product_id' => 1,
+                'variant_id' => 1,
+                'quantity' => 1,
+            ]],
+            'payment_method' => 'Transfer / QRIS Manual',
+            'paid_amount' => 25000,
+            'local_id' => 'manual-payment-test',
+        ];
+
+        $this->postJson('/api/v1/sales', $payload, $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reference_number');
+        $this->assertSame(0, DB::table('sales')->count());
+
+        $payload['reference_number'] = 'REF-TEST-001';
+        $sale = $this->postJson('/api/v1/sales', $payload, $headers)->assertCreated();
+        $payment = DB::table('sale_payments')->where('sale_id', $sale->json('data.id'))->first();
+
+        $this->assertSame('REF-TEST-001', $payment->reference_number);
+        $this->assertSame('cashier_manual', json_decode($payment->metadata, true)['confirmation_source']);
+    }
+
     public function test_manager_can_create_a_product_employee_and_update_outlet_settings(): void
     {
         $login = $this->postJson('/api/v1/login', [

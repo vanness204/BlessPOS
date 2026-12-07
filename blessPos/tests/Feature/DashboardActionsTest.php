@@ -6,6 +6,7 @@ use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -86,10 +87,94 @@ class DashboardActionsTest extends TestCase
             ->assertSee('Pembayaran Paket')
             ->assertSee('Rp 2.500.000')
             ->assertSee('Metode pembayaran belum tersedia')
-            ->assertSee('belum ada transaksi atau tagihan yang diproses');
+            ->assertSee('Pembayaran belum diproses');
     }
 
-    public function test_subscription_checkout_can_simulate_success_and_failure_in_testing_mode(): void
+    public function test_reservations_loyalty_programs_and_gift_cards_can_be_created_from_their_pages(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $this->actingAs($user);
+
+        $this->post('/reservations', [
+            'customer_name' => 'Tamu Web',
+            'customer_phone' => '08123456789',
+            'reservation_at' => '2026-12-10T18:30',
+            'guest_count' => 3,
+            'notes' => 'Meja dekat jendela',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('reservations', [
+            'tenant_id' => $user->tenant_id,
+            'customer_name' => 'Tamu Web',
+            'reservation_at' => '2026-12-10 18:30:00',
+            'guest_count' => 3,
+            'status' => 'pending',
+        ]);
+        $this->get('/reservations')->assertOk()->assertSee('Tamu Web');
+
+        $this->post('/loyalty', [
+            'name' => 'Poin Web',
+            'spend_amount' => 10000,
+            'points_earned' => 2,
+            'reward_points' => 100,
+            'reward_amount' => 10000,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('loyalty_programs', [
+            'tenant_id' => $user->tenant_id,
+            'name' => 'Poin Web',
+            'points_earned' => 2,
+        ]);
+        $this->get('/loyalty')->assertOk()->assertSee('Poin Web');
+
+        $this->post('/gift-cards', [
+            'recipient_name' => 'Penerima Web',
+            'initial_balance' => 50000,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('gift_cards', [
+            'tenant_id' => $user->tenant_id,
+            'recipient_name' => 'Penerima Web',
+            'initial_balance' => 50000,
+            'balance' => 50000,
+            'status' => 'active',
+        ]);
+        $giftCardCode = DB::table('gift_cards')
+            ->where('tenant_id', $user->tenant_id)
+            ->value('code');
+        $this->assertStringStartsWith('GC-', $giftCardCode);
+        $this->get('/gift-cards')->assertOk()->assertSee($giftCardCode);
+    }
+
+    public function test_admin_can_add_an_employee_to_a_selected_tenant(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@blesspos.test')->firstOrFail();
+        $tenantId = DB::table('tenants')
+            ->where('foodcourt_id', $admin->foodcourt_id)
+            ->value('id');
+
+        $this->actingAs($admin)
+            ->get('/employees')
+            ->assertOk()
+            ->assertSee('Pilih tenant')
+            ->assertSee('Tenant Demo');
+
+        $this->post('/employees', [
+            'tenant_id' => $tenantId,
+            'name' => 'Karyawan Admin',
+            'position' => 'Kasir',
+            'phone' => '08123456789',
+            'hire_date' => '2026-12-07',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('employees', [
+            'tenant_id' => $tenantId,
+            'name' => 'Karyawan Admin',
+            'position' => 'Kasir',
+        ]);
+        $this->get('/employees')->assertOk()->assertSee('Karyawan Admin');
+    }
+
+    public function test_subscription_checkout_does_not_offer_or_accept_simulated_payments(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
@@ -98,35 +183,11 @@ class DashboardActionsTest extends TestCase
         $this->actingAs($user)
             ->get('/subscription/checkout')
             ->assertOk()
-            ->assertSee('Mode simulasi pembayaran aktif')
-            ->assertSee('Simulasikan Berhasil')
-            ->assertSee('Simulasikan Gagal');
+            ->assertSee('Metode pembayaran belum tersedia')
+            ->assertDontSee('Simulasikan Berhasil')
+            ->assertDontSee('Simulasikan Gagal');
 
         $this->post('/subscription/checkout/simulate', ['outcome' => 'success'])
-            ->assertRedirect(route('subscription.checkout'));
-        $this->get('/subscription/checkout')
-            ->assertOk()
-            ->assertSee('Simulasi pembayaran berhasil')
-            ->assertSee('langganan tidak diaktifkan');
-
-        $this->post('/subscription/checkout/simulate', ['outcome' => 'failed'])
-            ->assertRedirect(route('subscription.checkout'));
-        $this->get('/subscription/checkout')
-            ->assertOk()
-            ->assertSee('Simulasi pembayaran gagal')
-            ->assertSee('langganan tidak diaktifkan');
-    }
-
-    public function test_demo_subscription_payment_is_unavailable_outside_local_or_testing(): void
-    {
-        $this->seed();
-        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
-        config()->set('services.blesspos_subscription_payment_mode', 'demo');
-        $this->app->detectEnvironment(static fn () => 'production');
-
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
-        $this->actingAs($user)
-            ->post('/subscription/checkout/simulate', ['outcome' => 'success'])
             ->assertNotFound();
     }
 

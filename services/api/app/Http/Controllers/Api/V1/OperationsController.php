@@ -278,6 +278,162 @@ class OperationsController extends Controller
         return response()->json(['success' => true, 'data' => DB::table('customers')->find($id)], 201);
     }
 
+    public function reservations(Request $request, int $outlet): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Outlet tidak ditemukan.'
+        );
+
+        $reservations = DB::table('reservations')
+            ->where('tenant_id', $tenantId)
+            ->where('outlet_id', $outlet)
+            ->orderByDesc('reservation_at')
+            ->limit(100)
+            ->get([
+                'id', 'customer_name', 'customer_phone', 'reservation_at',
+                'guest_count', 'status', 'notes',
+            ]);
+
+        return response()->json(['success' => true, 'data' => $reservations]);
+    }
+
+    public function storeReservation(Request $request, int $outlet): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:180'],
+            'customer_phone' => ['nullable', 'string', 'max:30'],
+            'reservation_at' => ['required', 'date'],
+            'guest_count' => ['required', 'integer', 'min:1', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Outlet tidak ditemukan.'
+        );
+
+        $id = DB::table('reservations')->insertGetId([
+            'tenant_id' => $tenantId,
+            'outlet_id' => $outlet,
+            'customer_name' => $validated['customer_name'],
+            'customer_phone' => $validated['customer_phone'] ?? null,
+            'reservation_at' => $validated['reservation_at'],
+            'guest_count' => $validated['guest_count'],
+            'status' => 'pending',
+            'notes' => $validated['notes'] ?? null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('reservations')->find($id),
+        ], 201);
+    }
+
+    public function loyaltyPrograms(Request $request): JsonResponse
+    {
+        $programs = DB::table('loyalty_programs')
+            ->where('tenant_id', $request->user()->tenant_id)
+            ->orderBy('name')
+            ->get([
+                'id', 'name', 'spend_amount', 'points_earned',
+                'reward_points', 'reward_amount', 'is_active',
+            ]);
+
+        return response()->json(['success' => true, 'data' => $programs]);
+    }
+
+    public function storeLoyaltyProgram(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'spend_amount' => ['required', 'integer', 'min:1'],
+            'points_earned' => ['required', 'integer', 'min:1'],
+            'reward_points' => ['required', 'integer', 'min:1'],
+            'reward_amount' => ['required', 'integer', 'min:1'],
+        ]);
+        $id = DB::table('loyalty_programs')->insertGetId([
+            'tenant_id' => $request->user()->tenant_id,
+            'name' => $validated['name'],
+            'spend_amount' => $validated['spend_amount'],
+            'points_earned' => $validated['points_earned'],
+            'reward_points' => $validated['reward_points'],
+            'reward_amount' => $validated['reward_amount'],
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('loyalty_programs')->find($id),
+        ], 201);
+    }
+
+    public function giftCards(Request $request, int $outlet): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Outlet tidak ditemukan.'
+        );
+
+        $giftCards = DB::table('gift_cards')
+            ->where('tenant_id', $tenantId)
+            ->where('outlet_id', $outlet)
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get([
+                'id', 'code', 'recipient_name', 'initial_balance',
+                'balance', 'expires_at', 'status',
+            ]);
+
+        return response()->json(['success' => true, 'data' => $giftCards]);
+    }
+
+    public function storeGiftCard(Request $request, int $outlet): JsonResponse
+    {
+        $validated = $request->validate([
+            'recipient_name' => ['nullable', 'string', 'max:180'],
+            'initial_balance' => ['required', 'integer', 'min:1'],
+            'expires_at' => ['nullable', 'date', 'after_or_equal:today'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            DB::table('outlets')->where('id', $outlet)->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Outlet tidak ditemukan.'
+        );
+
+        do {
+            $code = 'GC-' . Str::upper(Str::random(10));
+        } while (DB::table('gift_cards')->where('tenant_id', $tenantId)->where('code', $code)->exists());
+
+        $id = DB::table('gift_cards')->insertGetId([
+            'tenant_id' => $tenantId,
+            'outlet_id' => $outlet,
+            'code' => $code,
+            'recipient_name' => $validated['recipient_name'] ?? null,
+            'initial_balance' => $validated['initial_balance'],
+            'balance' => $validated['initial_balance'],
+            'expires_at' => $validated['expires_at'] ?? null,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('gift_cards')->find($id),
+        ], 201);
+    }
+
     public function inventory(Request $request, int $outlet): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;

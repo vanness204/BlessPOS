@@ -24,6 +24,7 @@ class PaymentPage extends StatefulWidget {
 class _PaymentPageState extends State<PaymentPage> {
   String paymentMethod = 'Tunai';
   final TextEditingController cashController = TextEditingController();
+  final TextEditingController referenceController = TextEditingController();
   bool paymentCompleted = false;
   bool submitting = false;
   late final String localId = _newLocalId();
@@ -70,6 +71,14 @@ class _PaymentPageState extends State<PaymentPage> {
       );
       return;
     }
+    if (paymentMethod != 'Tunai' && referenceController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nomor referensi pembayaran wajib diisi.'),
+        ),
+      );
+      return;
+    }
 
     setState(() => submitting = true);
     try {
@@ -87,6 +96,8 @@ class _PaymentPageState extends State<PaymentPage> {
             .toList(),
         'payment_method': paymentMethod,
         'paid_amount': paymentMethod == 'Tunai' ? cashReceived : widget.total,
+        if (paymentMethod != 'Tunai')
+          'reference_number': referenceController.text.trim(),
         'discount_amount': 0,
         'local_id': localId,
         'device_identifier': 'flutter-pos',
@@ -106,6 +117,7 @@ class _PaymentPageState extends State<PaymentPage> {
   @override
   void dispose() {
     cashController.dispose();
+    referenceController.dispose();
     super.dispose();
   }
 
@@ -134,7 +146,7 @@ class _PaymentPageState extends State<PaymentPage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Pembayaran Berhasil!',
+                  'Pembayaran Berhasil Dicatat',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
                 ),
@@ -174,6 +186,12 @@ class _PaymentPageState extends State<PaymentPage> {
                         0,
                         customValue: paymentMethod,
                       ),
+                      if (paymentMethod != 'Tunai')
+                        _amountRow(
+                          'Nomor Referensi',
+                          0,
+                          customValue: referenceController.text.trim(),
+                        ),
                       if (paymentMethod == 'Tunai') ...[
                         _amountRow('Uang Diterima', cashReceived),
                         _amountRow('Kembalian', change, bold: true),
@@ -191,6 +209,25 @@ class _PaymentPageState extends State<PaymentPage> {
                       _methodTile('Tunai', Icons.payments),
                       const SizedBox(height: 8),
                       _methodTile('Transfer / QRIS Manual', Icons.qr_code),
+                      if (paymentMethod != 'Tunai') ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: referenceController,
+                          decoration: const InputDecoration(
+                            labelText: 'Nomor referensi pembayaran',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Pembayaran non-tunai dicatat setelah kasir memeriksa dana masuk. '
+                          'Aplikasi belum terhubung ke bank atau payment gateway.',
+                          style: TextStyle(
+                            color: Color(0xFF92400E),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

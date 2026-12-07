@@ -13,6 +13,7 @@ use App\Models\Transaction;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ManagementController extends Controller
@@ -194,23 +195,37 @@ class ManagementController extends Controller
 
     public function employees(): View
     {
-        $employees = Employee::whereIn('tenant_id', $this->tenantIds())->latest()->paginate(15);
+        $tenantIds = $this->tenantIds();
+        $employees = Employee::whereIn('tenant_id', $tenantIds)
+            ->with('tenant')
+            ->latest()
+            ->paginate(15);
+        $tenants = Tenant::whereIn('id', $tenantIds)->orderBy('name')->get(['id', 'name']);
         $attendance = Attendance::whereIn('tenant_id', $this->tenantIds())
             ->with('employee')->latest()->limit(20)->get();
-        return view('management.employees', compact('employees', 'attendance'));
+        return view('management.employees', compact('employees', 'attendance', 'tenants'));
     }
 
     public function storeEmployee(Request $request): RedirectResponse
     {
-        $tenantId = auth()->user()->tenant_id ?: $this->firstTenantId();
-        abort_if(! $tenantId, 403);
+        $user = auth()->user();
+        $tenantIds = $this->tenantIds();
+        if (! $user->tenant_id && $tenantIds === []) {
+            return back()
+                ->withInput()
+                ->withErrors(['tenant_id' => 'Buat tenant terlebih dahulu sebelum menambahkan karyawan.']);
+        }
+
         $data = $request->validate([
+            'tenant_id' => $user->tenant_id
+                ? ['prohibited']
+                : ['required', 'integer', Rule::in($tenantIds)],
             'name' => ['required', 'string', 'max:255'],
             'position' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'hire_date' => ['nullable', 'date'],
         ]);
-        $data['tenant_id'] = $tenantId;
+        $data['tenant_id'] = $user->tenant_id ?: (int) $data['tenant_id'];
         $data['is_active'] = true;
         Employee::create($data);
         return back()->with('success', 'Karyawan berhasil ditambahkan.');

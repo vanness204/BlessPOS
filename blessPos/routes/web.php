@@ -40,11 +40,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/purchases', [FeatureController::class, 'purchases'])->name('purchases.index');
     Route::get('/crm', [FeatureController::class, 'crm'])->name('crm.index');
     Route::get('/reservations', [FeatureController::class, 'reservations'])->name('reservations.index');
+    Route::post('/reservations', [FeatureController::class, 'storeReservation'])->name('reservations.store');
     Route::get('/loyalty', [FeatureController::class, 'loyalty'])->name('loyalty.index');
+    Route::post('/loyalty', [FeatureController::class, 'storeLoyaltyProgram'])->name('loyalty.store');
     Route::get('/gift-cards', [FeatureController::class, 'giftCards'])->name('gift-cards.index');
+    Route::post('/gift-cards', [FeatureController::class, 'storeGiftCard'])->name('gift-cards.store');
     Route::get('/subscription', [FeatureController::class, 'subscription'])->name('subscription.index');
     Route::get('/subscription/checkout', [FeatureController::class, 'subscriptionCheckout'])->name('subscription.checkout');
-    Route::post('/subscription/checkout/simulate', [FeatureController::class, 'simulateSubscriptionPayment'])->name('subscription.checkout.simulate');
 
     Route::middleware('role:bless-pos-super-admin,foodcourt-owner-admin')->group(function () {
         Route::get('/foodcourts', [ManagementController::class, 'foodcourts'])->name('foodcourts.index');

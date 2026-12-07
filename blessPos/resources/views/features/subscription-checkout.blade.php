@@ -22,33 +22,10 @@
                 <span class="font-black text-violet-700">Rp {{ number_format($plan['price'], 0, ',', '.') }}</span>
             </div>
 
-            @if(session('demoPaymentResult') === 'success')
-                <div role="status" class="mt-7 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                    <h3 class="text-sm font-bold text-emerald-900">Simulasi pembayaran berhasil</h3>
-                    <p class="mt-1 text-sm leading-6 text-emerald-800">Hasil ini hanya untuk pengujian. Tidak ada pembayaran riil dan langganan tidak diaktifkan.</p>
-                </div>
-            @elseif(session('demoPaymentResult') === 'failed')
-                <div role="status" class="mt-7 rounded-xl border border-red-200 bg-red-50 p-4">
-                    <h3 class="text-sm font-bold text-red-900">Simulasi pembayaran gagal</h3>
-                    <p class="mt-1 text-sm leading-6 text-red-800">Hasil ini hanya untuk pengujian. Tidak ada pembayaran riil dan langganan tidak diaktifkan.</p>
-                </div>
-            @elseif($demoPaymentsEnabled)
-                <div class="mt-7 rounded-xl border border-sky-200 bg-sky-50 p-4">
-                    <h3 class="text-sm font-bold text-sky-900">Mode simulasi pembayaran aktif</h3>
-                    <p class="mt-1 text-sm leading-6 text-sky-800">Gunakan tombol di bawah untuk mencoba skenario berhasil atau gagal. Ini tidak menagih uang dan tidak mengaktifkan paket.</p>
-                </div>
-
-                <form method="POST" action="{{ route('subscription.checkout.simulate') }}" class="mt-4 flex flex-wrap gap-3">
-                    @csrf
-                    <button type="submit" name="outcome" value="success" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">Simulasikan Berhasil</button>
-                    <button type="submit" name="outcome" value="failed" class="rounded-lg bg-red-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-red-700">Simulasikan Gagal</button>
-                </form>
-            @else
-                <div class="mt-7 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                    <h3 class="text-sm font-bold text-amber-900">Metode pembayaran belum tersedia</h3>
-                    <p class="mt-1 text-sm leading-6 text-amber-800">Pembayaran belum dikonfigurasi, jadi belum ada transaksi atau tagihan yang diproses. Aktifkan mode simulasi untuk pengujian lokal atau hubungkan payment gateway sebelum menerima pembayaran.</p>
-                </div>
-            @endif
+            <div class="mt-7 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <h3 class="text-sm font-bold text-amber-900">Metode pembayaran belum tersedia</h3>
+                <p class="mt-1 text-sm leading-6 text-amber-800">Belum ada payment gateway yang dikonfigurasi. Pembayaran belum diproses dan langganan belum diaktifkan. Hubungkan gateway resmi sebelum menerima pembayaran.</p>
+            </div>
 
             <div class="mt-6 flex flex-wrap gap-3">
                 <a href="{{ route('subscription.index') }}" class="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Kembali ke Paket</a>

@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class SaleController extends Controller
@@ -37,6 +38,12 @@ class SaleController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
             'payment_method' => ['required', 'string', 'max:50'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
+            'reference_number' => [
+                'nullable',
+                'string',
+                'max:150',
+                Rule::requiredIf(fn () => $request->input('payment_method') !== 'Tunai'),
+            ],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'local_id' => ['nullable', 'string', 'max:100'],
             'device_identifier' => ['nullable', 'string', 'max:100'],
@@ -209,14 +216,19 @@ class SaleController extends Controller
                 }
             }
 
+            $isCash = strtolower($validated['payment_method']) === 'tunai';
             DB::table('sale_payments')->insert([
                 'tenant_id' => $tenantId,
                 'sale_id' => $saleId,
                 'payment_method_name' => $validated['payment_method'],
-                'payment_type' => strtolower($validated['payment_method']) === 'tunai' ? 'cash' : 'digital',
+                'payment_type' => $isCash ? 'cash' : 'digital',
                 'amount' => $grandTotal,
+                'reference_number' => $validated['reference_number'] ?? null,
                 'status' => 'completed',
                 'paid_at' => now(),
+                'metadata' => json_encode([
+                    'confirmation_source' => $isCash ? 'cashier_cash' : 'cashier_manual',
+                ]),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
