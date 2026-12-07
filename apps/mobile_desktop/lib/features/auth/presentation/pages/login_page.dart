@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/features/outlets/presentation/pages/outlet_selection_page.dart';
 import 'package:mobile_desktop/features/employees/presentation/pages/employee_selection_page.dart';
@@ -64,10 +63,7 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) Navigator.pop(context);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString()),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text(error.toString()), backgroundColor: Colors.red),
       );
       return;
     }
@@ -77,9 +73,7 @@ class _LoginPageState extends State<LoginPage> {
 
     final outlet = await Navigator.push<Map<String, String>>(
       context,
-      MaterialPageRoute(
-        builder: (context) => const OutletSelectionPage(),
-      ),
+      MaterialPageRoute(builder: (context) => const OutletSelectionPage()),
     );
 
     if (!mounted || outlet == null) return;
@@ -104,24 +98,15 @@ class _LoginPageState extends State<LoginPage> {
             if (isDesktop) {
               return Row(
                 children: [
-                  Expanded(
-                    flex: 5,
-                    child: _buildBrandPanel(),
-                  ),
-                  Expanded(
-                    flex: 4,
-                    child: _buildLoginPanel(),
-                  ),
+                  Expanded(flex: 5, child: _buildBrandPanel()),
+                  Expanded(flex: 4, child: _buildLoginPanel()),
                 ],
               );
             }
 
             return SingleChildScrollView(
               child: Column(
-                children: [
-                  _buildMobileBrand(),
-                  _buildLoginPanel(),
-                ],
+                children: [_buildMobileBrand(), _buildLoginPanel()],
               ),
             );
           },
@@ -135,17 +120,10 @@ class _LoginPageState extends State<LoginPage> {
     return Container(
       width: double.infinity,
       height: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 55,
-        vertical: 45,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 55, vertical: 45),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF0B2343),
-            Color(0xFF173F69),
-            Color(0xFF102D50),
-          ],
+          colors: [Color(0xFF0B2343), Color(0xFF173F69), Color(0xFF102D50)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -180,10 +158,7 @@ class _LoginPageState extends State<LoginPage> {
           const Spacer(),
           const Text(
             'Solusi kasir dan manajemen bisnis modern.',
-            style: TextStyle(
-              color: Color(0xFFB9CADB),
-              fontSize: 12,
-            ),
+            style: TextStyle(color: Color(0xFFB9CADB), fontSize: 12),
           ),
         ],
       ),
@@ -194,22 +169,14 @@ class _LoginPageState extends State<LoginPage> {
   Widget _buildMobileBrand() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 25,
-        vertical: 35,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 35),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            navy,
-            Color(0xFF20527B),
-          ],
+          colors: [navy, Color(0xFF20527B)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(28),
-        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Column(
         children: [
@@ -228,10 +195,7 @@ class _LoginPageState extends State<LoginPage> {
           const Text(
             'Kasir cepat, laporan akurat, bisnis makin berkembang.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFFDCE7F2),
-              fontSize: 13,
-            ),
+            style: TextStyle(color: Color(0xFFDCE7F2), fontSize: 13),
           ),
         ],
       ),
@@ -260,9 +224,7 @@ class _LoginPageState extends State<LoginPage> {
             Text(
               'Modern Point of Sale',
               style: TextStyle(
-                color: light
-                    ? const Color(0xFFDCE7F2)
-                    : Colors.blueGrey,
+                color: light ? const Color(0xFFDCE7F2) : Colors.blueGrey,
                 fontSize: 12,
               ),
             ),
@@ -285,11 +247,7 @@ class _LoginPageState extends State<LoginPage> {
               color: teal,
               borderRadius: BorderRadius.circular(50),
             ),
-            child: Icon(
-              icon,
-              color: Colors.white,
-              size: 23,
-            ),
+            child: Icon(icon, color: Colors.white, size: 23),
           ),
           const SizedBox(width: 16),
           Text(
@@ -310,10 +268,7 @@ class _LoginPageState extends State<LoginPage> {
     return Container(
       width: double.infinity,
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 35,
-        vertical: 35,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 35, vertical: 35),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
@@ -321,9 +276,7 @@ class _LoginPageState extends State<LoginPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: const BlessPosLogo(size: 75),
-              ),
+              Center(child: const BlessPosLogo(size: 75)),
               const SizedBox(height: 18),
               const Text(
                 'BLESS POS',
@@ -338,10 +291,7 @@ class _LoginPageState extends State<LoginPage> {
               const Text(
                 'Sistem Kasir dan Manajemen Bisnis',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF64748B),
-                  fontSize: 13,
-                ),
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
               ),
               const SizedBox(height: 42),
               const Text(
@@ -355,10 +305,7 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 8),
               const Text(
                 'Silakan masuk ke akun Bless POS Anda.',
-                style: TextStyle(
-                  color: Color(0xFF64748B),
-                  fontSize: 14,
-                ),
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
               ),
               const SizedBox(height: 30),
 
@@ -382,24 +329,25 @@ class _LoginPageState extends State<LoginPage> {
                 controller: passwordController,
                 obscureText: obscurePassword,
                 onSubmitted: (_) => login(),
-                decoration: _inputDecoration(
-                  'Masukkan password',
-                  Icons.lock_outline,
-                ).copyWith(
-                  suffixIcon: IconButton(
-                    onPressed: () {
-                      setState(() {
-                        obscurePassword = !obscurePassword;
-                      });
-                    },
-                    icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: Colors.blueGrey,
+                decoration:
+                    _inputDecoration(
+                      'Masukkan password',
+                      Icons.lock_outline,
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            obscurePassword = !obscurePassword;
+                          });
+                        },
+                        icon: Icon(
+                          obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: Colors.blueGrey,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
               ),
 
               const SizedBox(height: 30),
@@ -418,10 +366,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   child: const Text(
                     'Masuk',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -431,10 +376,7 @@ class _LoginPageState extends State<LoginPage> {
               const Text(
                 'Bless POS Â© 2026',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
               ),
             ],
           ),
@@ -454,42 +396,25 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  InputDecoration _inputDecoration(
-      String hint,
-      IconData icon,
-      ) {
+  InputDecoration _inputDecoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(
-        icon,
-        color: navy,
-      ),
+      prefixIcon: Icon(icon, color: navy),
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 17,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: Color(0xFFD8E0EA),
-        ),
+        borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: Color(0xFFD8E0EA),
-        ),
+        borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: teal,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: teal, width: 1.5),
       ),
     );
   }
 }
-

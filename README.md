@@ -33,50 +33,55 @@ services/api/         REST API untuk aplikasi mobile
 apps/mobile_desktop/  Aplikasi Flutter Android
 ```
 
-## Fitur Tersedia
+## Status Fitur
 
-### Web
+Status di bawah membedakan implementasi pada masing-masing aplikasi dari
+integrasi data web-mobile. Fitur yang ada di API belum tentu sudah tersambung
+ke tabel website atau sudah lengkap alur UI-nya.
 
-- Dashboard dan laporan penjualan
-- Point of Sale (POS)
-- Riwayat transaksi
-- Manajemen produk dan stok
-- Supplier, pembelian, dan penerimaan barang
-- Pelanggan/CRM
-- Reservasi
-- Program loyalitas
-- Gift card
-- Karyawan dan absensi
-- Pengaturan outlet
-- Manajemen tenant dan foodcourt
-- Manajemen paket subscription
-- Ekspor laporan Excel dan PDF
-- Checkout subscription dalam mode demo lokal/testing
-- Brand dan logo BlessPOS pada halaman utama, login, dashboard, dan favicon
+| Fitur | Web | API | Android | Data web-mobile |
+|---|---|---|---|---|
+| Login dan autentikasi | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai |
+| Pilih tenant/outlet | 🟢 Kelola tenant | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai untuk akun tenant/admin |
+| Dashboard | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Data utama tersambung |
+| POS dan riwayat transaksi | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai |
+| Produk dan kategori | 🟢 Selesai | 🟢 Selesai | 🟡 Tersedia | 🟡 Produk tersambung; kategori perlu verifikasi |
+| Karyawan dan PIN mobile | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai | 🟢 Selesai |
+| Supplier dan pembelian | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Inventory dan penyesuaian stok | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Absensi | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Pelanggan/CRM | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Reservasi | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Loyalitas dan gift card | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Laporan | 🟢 Ekspor Excel/PDF tersedia | 🟢 Endpoint tersedia | 🟡 Ringkasan awal | 🟡 Belum terintegrasi penuh |
+| Pengaturan outlet | 🟢 Tersedia | 🟢 Endpoint tersedia | 🟡 Parsial | 🟡 Belum terintegrasi penuh |
+| Tenant, foodcourt, dan paket subscription | 🟢 Tersedia | 🔴 Administrasi belum tersedia | 🔴 Belum tersedia | 🟢 Web saja |
+| Sinkronisasi penjualan offline | ➖ | 🟢 Idempotensi transaksi | 🟡 Tunai saja | 🟡 Belum diuji end-to-end dengan MySQL |
+| Cetak struk/tiket dapur | 🔴 Belum tersedia | 🔴 Belum tersedia | 🔴 Belum tersedia | 🔴 Belum tersedia |
+| Payment gateway | 🔴 Belum tersedia | 🔴 Belum tersedia | 🔴 Belum tersedia | 🟡 QRIS/transfer masih manual |
+| Aplikasi Windows/iOS | 🔴 Belum tersedia | ➖ | 🔴 Belum tersedia | ➖ |
 
-### Mobile
+**Legenda:** 🟢 tersedia/selesai · 🟡 parsial/perlu verifikasi · 🔴 belum tersedia ·
+➖ tidak berlaku. Indikator emoji tampil berwarna di GitHub dan sebagian besar
+preview Markdown.
 
-- Login tenant dengan akun website
-- Pemilihan tenant/outlet
-- PIN karyawan enam digit
-- Dashboard transaksi
-- Katalog produk
-- Keranjang POS per outlet
-- Penjualan tunai dan pencatatan QRIS/transfer
-- Riwayat transaksi
-- Kategori, supplier, pelanggan, reservasi, loyalitas, dan gift card
-- Cache respons API dan antrean penjualan tunai offline
-- Sinkronisasi pending sales saat dashboard dimuat atau direfresh
+### Yang sudah terhubung antara website dan mobile
 
-### API
+- Login tenant dan token Sanctum.
+- Tenant sebagai outlet untuk akun tenant.
+- Admin super admin/foodcourt dapat memilih tenant sesuai hak akses.
+- Produk, PIN karyawan, dashboard utama, dan transaksi POS.
+- Status tenant aktif/nonaktif.
 
-- Autentikasi bearer token melalui Sanctum
-- Middleware pemblokiran tenant yang tidak aktif
-- Dashboard, outlet, produk, kategori, dan karyawan
-- Verifikasi PIN karyawan
-- Penjualan, inventory, pembelian, dan penerimaan barang
-- Pelanggan, supplier, reservasi, loyalitas, dan gift card
-- Absensi, laporan, serta pengaturan outlet
+### Yang masih perlu diselesaikan
+
+- Integrasi inventory, pembelian, absensi, CRM, reservasi, loyalitas, gift card,
+  laporan, serta pengaturan dengan skema website.
+- Alur ubah/hapus data pada modul mobile yang masih list/tambah saja.
+- Pembayaran non-tunai dengan payment gateway.
+- Cetak struk dan tiket dapur.
+- Offline penuh, konflik stok antarperangkat, dan uji sinkronisasi MySQL.
+- Target Windows/iOS dan persiapan build distribusi produksi.
 
 ## Menjalankan Website Laravel
 
@@ -201,10 +206,17 @@ Pemilihan outlet pada aplikasi mobile mengikuti akun yang login:
 - Akun pemilik foodcourt menampilkan seluruh tenant aktif dalam foodcourt-nya.
 - Akun super admin dapat menampilkan seluruh tenant/outlet aktif.
 
-Menambahkan tenant baru melalui menu **Tenant** belum otomatis membuat akun
-login mobile untuk tenant tersebut. Hubungkan akun website ke tenant baru
-melalui `tenant_id`, atau gunakan akun pemilik foodcourt/super admin agar
-tenant baru muncul pada daftar outlet.
+Untuk melihat lebih dari satu tenant, login dengan akun super admin atau admin
+foodcourt. Akun `tenant@blesspos.test` adalah pemilik satu tenant dan hanya
+menampilkan tenant yang terhubung melalui `users.tenant_id`. Akun demo super
+admin adalah `admin@blesspos.test` dengan password `password` setelah database
+website di-seed. Email pada data tenant tidak menentukan cakupan login; API
+memeriksa akun pada tabel `users` beserta role dan relasi foodcourt/tenant.
+
+Tenant baru harus aktif. Untuk akun foodcourt admin, tenant juga harus memiliki
+`foodcourt_id` yang sama dengan akun pengelola. Setelah memilih outlet di
+aplikasi, tenant yang dipilih akan dipakai untuk memuat karyawan dan data
+operasional.
 
 ## Menjalankan Aplikasi Flutter
 
@@ -252,7 +264,8 @@ netsh advfirewall firewall add rule name="BlessPOS API TCP 8010" dir=in action=a
 
 ## Login Mobile Pertama Kali
 
-1. Buka website dan login dengan akun tenant.
+1. Login mobile dengan akun super admin/admin foodcourt jika perlu memilih di
+   antara beberapa tenant. Gunakan akun tenant untuk akses satu tenant saja.
 2. Buka menu **Karyawan**.
 3. Pastikan setiap karyawan memiliki PIN mobile enam digit.
 4. Buka menu **Produk** dan pastikan produk aktif memiliki harga serta stok.
@@ -319,16 +332,13 @@ flutter test
 
 Hasil terakhir:
 
-- REST API: 18 test lulus, 134 assertion
+- REST API: 18 test lulus, 135 assertion
 - Flutter analyze: tidak ada issue
-- Flutter offline store: 2 test lulus
-- Website: 38 test lulus, 3 test gagal
-- Kegagalan website saat ini berasal dari `LoginRequest.php` yang berisi byte NUL
-  dan tidak dapat dimuat oleh autoloader.
+- Flutter: 3 test lulus
+- Website: 41 test lulus, 171 assertion
 
 ## Backlog
 
-- [ ] Perbaiki dan pulihkan `blessPos/app/Http/Requests/Auth/LoginRequest.php`.
 - [ ] Lengkapi sinkronisasi offline untuk pembayaran non-tunai.
 - [ ] Tangani konflik stok antarperangkat.
 - [ ] Tambahkan indikator koneksi global dan retry/push antrean offline.

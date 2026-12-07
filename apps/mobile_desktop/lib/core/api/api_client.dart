@@ -45,10 +45,7 @@ class ApiClient {
     return preferences.getString(_tokenKey);
   }
 
-  static Future<void> saveToken(
-    String token, {
-    String? tenantId,
-  }) async {
+  static Future<void> saveToken(String token, {String? tenantId}) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_tokenKey, token);
     if (tenantId == null || tenantId.isEmpty) {

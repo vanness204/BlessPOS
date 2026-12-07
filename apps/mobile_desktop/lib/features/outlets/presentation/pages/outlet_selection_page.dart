@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 
@@ -10,8 +9,7 @@ class OutletSelectionPage extends StatefulWidget {
   const OutletSelectionPage({super.key});
 
   @override
-  State<OutletSelectionPage> createState() =>
-      _OutletSelectionPageState();
+  State<OutletSelectionPage> createState() => _OutletSelectionPageState();
 }
 
 class _OutletSelectionPageState extends State<OutletSelectionPage> {
@@ -38,10 +36,10 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
             'id': item['id'].toString(),
             'tenant_id': (item['tenant_id'] ?? item['id']).toString(),
             'name': item['name']?.toString() ?? '-',
-            'address': item['address']?.toString() ??
-                item['city']?.toString() ??
-                '-',
-            'type': item['type']?.toString() ??
+            'address':
+                item['address']?.toString() ?? item['city']?.toString() ?? '-',
+            'type':
+                item['type']?.toString() ??
                 item['category']?.toString() ??
                 'Outlet',
           };
@@ -60,9 +58,7 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
   Future<void> continueSelection() async {
     if (selectedOutlet == null) return;
 
-    final outlet = outlets.firstWhere(
-          (item) => item['id'] == selectedOutlet,
-    );
+    final outlet = outlets.firstWhere((item) => item['id'] == selectedOutlet);
 
     await ApiClient.saveSelectedTenant(outlet['tenant_id']!);
     if (!mounted) return;
@@ -83,11 +79,7 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const Icon(
-                    Icons.storefront_rounded,
-                    color: teal,
-                    size: 42,
-                  ),
+                  const Icon(Icons.storefront_rounded, color: teal, size: 42),
                   const SizedBox(height: 24),
                   const Text(
                     'Pilih Outlet',
@@ -100,10 +92,7 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                   const SizedBox(height: 8),
                   const Text(
                     'Pilih outlet yang ingin digunakan untuk memulai operasional.',
-                    style: TextStyle(
-                      color: Colors.black54,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(color: Colors.black54, fontSize: 14),
                   ),
                   const SizedBox(height: 28),
                   const Text(
@@ -120,109 +109,107 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                     child: loading
                         ? const Center(child: CircularProgressIndicator())
                         : loadError != null
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(loadError!, textAlign: TextAlign.center),
-                                    const SizedBox(height: 12),
-                                    OutlinedButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          loading = true;
-                                          loadError = null;
-                                        });
-                                        _loadOutlets();
-                                      },
-                                      child: const Text('Coba Lagi'),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : outlets.isEmpty
-                                ? const Center(child: Text('Belum ada outlet aktif.'))
-                                : ListView.separated(
-                      itemCount: outlets.length,
-                      separatorBuilder: (context, index) =>
-                      const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final outlet = outlets[index];
-                        final isSelected =
-                            selectedOutlet == outlet['id'];
-
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              selectedOutlet = outlet['id'];
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isSelected
-                                    ? teal
-                                    : Colors.grey.shade200,
-                                width: isSelected ? 2 : 1,
-                              ),
-                            ),
-                            child: Row(
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE6F4F2),
-                                    borderRadius:
-                                    BorderRadius.circular(12),
-                                  ),
-                                  child: const Icon(
-                                    Icons.store_rounded,
-                                    color: teal,
-                                  ),
+                                Text(loadError!, textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      loading = true;
+                                      loadError = null;
+                                    });
+                                    _loadOutlets();
+                                  },
+                                  child: const Text('Coba Lagi'),
                                 ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                              ],
+                            ),
+                          )
+                        : outlets.isEmpty
+                        ? const Center(child: Text('Belum ada outlet aktif.'))
+                        : ListView.separated(
+                            itemCount: outlets.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final outlet = outlets[index];
+                              final isSelected = selectedOutlet == outlet['id'];
+
+                              return InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    selectedOutlet = outlet['id'];
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  padding: const EdgeInsets.all(18),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? teal
+                                          : Colors.grey.shade200,
+                                      width: isSelected ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
                                     children: [
-                                      Text(
-                                        outlet['name']!,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: navy,
+                                      Container(
+                                        width: 48,
+                                        height: 48,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE6F4F2),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.store_rounded,
+                                          color: teal,
                                         ),
                                       ),
-                                      const SizedBox(height: 5),
-                                      Text(
-                                        '${outlet['type']} • ${outlet['address']}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.black54,
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              outlet['name']!,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16,
+                                                color: navy,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              '${outlet['type']} • ${outlet['address']}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.black54,
+                                              ),
+                                            ),
+                                          ],
                                         ),
+                                      ),
+                                      Icon(
+                                        isSelected
+                                            ? Icons.check_circle
+                                            : Icons.circle_outlined,
+                                        color: isSelected ? teal : Colors.grey,
                                       ),
                                     ],
                                   ),
                                 ),
-                                Icon(
-                                  isSelected
-                                      ? Icons.check_circle
-                                      : Icons.circle_outlined,
-                                  color: isSelected
-                                      ? teal
-                                      : Colors.grey,
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -235,8 +222,7 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: teal,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                        Colors.grey.shade300,
+                        disabledBackgroundColor: Colors.grey.shade300,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
