@@ -1,0 +1,1059 @@
+import 'package:flutter/material.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
+
+enum OperationsModule {
+  products,
+  inventory,
+  purchases,
+  employees,
+  reports,
+  settings,
+  suppliers,
+  customers,
+  categories,
+  transactions,
+  reservations,
+  loyalty,
+  giftCards,
+  foodcourt,
+}
+
+class OperationsPage extends StatefulWidget {
+  final OperationsModule module;
+  final Map<String, String> outlet;
+
+  const OperationsPage({super.key, required this.module, required this.outlet});
+
+  @override
+  State<OperationsPage> createState() => _OperationsPageState();
+}
+
+class _OperationsPageState extends State<OperationsPage> {
+  bool loading = true;
+  String? error;
+  Map<String, dynamic> responseData = {};
+  List<Map<String, dynamic>> rows = [];
+  List<Map<String, dynamic>> attendanceRows = [];
+  DateTime reportFrom = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime reportTo = DateTime.now();
+
+  int get outletId => int.tryParse(widget.outlet['id'] ?? '') ?? 0;
+
+  String get title => switch (widget.module) {
+    OperationsModule.products => 'Produk',
+    OperationsModule.inventory => 'Inventory',
+    OperationsModule.purchases => 'Pembelian',
+    OperationsModule.employees => 'Karyawan & Absensi',
+    OperationsModule.reports => 'Laporan',
+    OperationsModule.settings => 'Pengaturan Outlet',
+    OperationsModule.suppliers => 'Supplier',
+    OperationsModule.customers => 'Pelanggan',
+    OperationsModule.categories => 'Master Kategori',
+    OperationsModule.transactions => 'Riwayat Transaksi',
+    OperationsModule.reservations => 'Reservasi',
+    OperationsModule.loyalty => 'Program Loyalitas',
+    OperationsModule.giftCards => 'Gift Card',
+    OperationsModule.foodcourt => 'Pengelolaan Foodcourt',
+  };
+
+  String get endpoint => switch (widget.module) {
+    OperationsModule.products => '/outlets/$outletId/products',
+    OperationsModule.inventory => '/outlets/$outletId/inventory',
+    OperationsModule.purchases => '/purchases',
+    OperationsModule.employees => '/outlets/$outletId/employees',
+    OperationsModule.reports => '/reports',
+    OperationsModule.settings => '/outlets/$outletId/settings',
+    OperationsModule.suppliers => '/suppliers',
+    OperationsModule.customers => '/customers',
+    OperationsModule.categories => '/categories',
+    OperationsModule.transactions => '/sales',
+    OperationsModule.reservations ||
+    OperationsModule.loyalty ||
+    OperationsModule.giftCards ||
+    OperationsModule.foodcourt => '',
+  };
+
+  bool get canCreate => const {
+    OperationsModule.products,
+    OperationsModule.purchases,
+    OperationsModule.employees,
+    OperationsModule.suppliers,
+    OperationsModule.customers,
+    OperationsModule.categories,
+  }.contains(widget.module);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    if (const {
+      OperationsModule.reservations,
+      OperationsModule.loyalty,
+      OperationsModule.giftCards,
+      OperationsModule.foodcourt,
+    }.contains(widget.module)) {
+      if (!mounted) return;
+      setState(() {
+        responseData = {};
+        rows = [];
+        loading = false;
+        error = null;
+      });
+      return;
+    }
+    try {
+      final requestEndpoint = widget.module == OperationsModule.reports
+          ? '$endpoint?from=${_dateOnly(reportFrom)}&to=${_dateOnly(reportTo)}'
+          : endpoint;
+      final result = await ApiClient.get(requestEndpoint);
+      List<Map<String, dynamic>> attendance = [];
+      if (widget.module == OperationsModule.employees) {
+        final attendanceResult = await ApiClient.get(
+          '/outlets/$outletId/attendances',
+        );
+        final attendanceData = attendanceResult['data'];
+        if (attendanceData is List<dynamic>) {
+          attendance = attendanceData
+              .whereType<Map<String, dynamic>>()
+              .toList();
+        }
+      }
+      final raw = result['data'];
+      final parsed = raw is Map<String, dynamic> ? raw : <String, dynamic>{};
+      List<Map<String, dynamic>> items;
+      if (raw is List<dynamic>) {
+        items = raw.whereType<Map<String, dynamic>>().toList();
+      } else {
+        final listKey = switch (widget.module) {
+          OperationsModule.inventory => 'items',
+          OperationsModule.reports => 'by_day',
+          _ => '',
+        };
+        final dataList = parsed[listKey];
+        items = dataList is List<dynamic>
+            ? dataList.whereType<Map<String, dynamic>>().toList()
+            : [];
+      }
+      if (!mounted) return;
+      setState(() {
+        responseData = parsed;
+        rows = items;
+        attendanceRows = attendance;
+        loading = false;
+      });
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() {
+        error = exception.toString();
+        loading = false;
+      });
+    }
+  }
+
+  Future<void> _selectReportPeriod() async {
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      initialDateRange: DateTimeRange(start: reportFrom, end: reportTo),
+    );
+    if (selected == null) return;
+    setState(() {
+      reportFrom = selected.start;
+      reportTo = selected.end;
+    });
+    await _load();
+  }
+
+  Future<void> _createRecord() async {
+    if (widget.module == OperationsModule.purchases) {
+      await _createPurchase();
+      return;
+    }
+
+    final fields = switch (widget.module) {
+      OperationsModule.categories => const [
+        _FormField('name', 'Nama kategori', required: true),
+        _FormField('description', 'Deskripsi'),
+      ],
+      OperationsModule.suppliers => const [
+        _FormField('name', 'Nama supplier', required: true),
+        _FormField('contact_person', 'Nama kontak'),
+        _FormField('phone', 'Nomor telepon'),
+        _FormField('email', 'Email'),
+        _FormField('address', 'Alamat'),
+      ],
+      OperationsModule.customers => const [
+        _FormField('name', 'Nama pelanggan', required: true),
+        _FormField('phone', 'Nomor telepon'),
+        _FormField('email', 'Email'),
+        _FormField('address', 'Alamat'),
+      ],
+      OperationsModule.employees => const [
+        _FormField('name', 'Nama karyawan', required: true),
+        _FormField('job_title', 'Jabatan'),
+        _FormField('phone', 'Nomor telepon'),
+        _FormField('email', 'Email'),
+        _FormField('pin', 'PIN 6 digit', numeric: true, required: true),
+      ],
+      OperationsModule.products => const [
+        _FormField('name', 'Nama produk', required: true),
+        _FormField('sku', 'SKU'),
+        _FormField(
+          'selling_price',
+          'Harga jual',
+          numeric: true,
+          required: true,
+        ),
+        _FormField('cost_price', 'Harga modal', numeric: true),
+        _FormField('opening_stock', 'Stok awal', numeric: true),
+      ],
+      _ => const <_FormField>[],
+    };
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) =>
+          _RecordDialog(title: 'Tambah $title', fields: fields),
+    );
+    if (values == null) return;
+
+    final payload = <String, dynamic>{};
+    for (final entry in values.entries) {
+      if (entry.value.trim().isNotEmpty) {
+        payload[entry.key] = entry.value.trim();
+      }
+    }
+    final createEndpoint = switch (widget.module) {
+      OperationsModule.categories => '/categories',
+      OperationsModule.suppliers => '/suppliers',
+      OperationsModule.customers => '/customers',
+      OperationsModule.employees => '/outlets/$outletId/employees',
+      OperationsModule.products => '/products',
+      _ => '',
+    };
+    if (widget.module == OperationsModule.products) {
+      payload['outlet_id'] = outletId;
+      payload['variant_name'] = 'Reguler';
+    }
+
+    try {
+      await ApiClient.post(createEndpoint, payload);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$title berhasil ditambahkan.')));
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  Future<void> _createPurchase() async {
+    try {
+      final results = await Future.wait([
+        ApiClient.get('/suppliers'),
+        ApiClient.get('/warehouses?outlet_id=$outletId'),
+        ApiClient.get('/outlets/$outletId/products'),
+      ]);
+      if (!mounted) return;
+      final suppliers = (results[0]['data'] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final warehouses = (results[1]['data'] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final products = (results[2]['data'] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      if (suppliers.isEmpty || warehouses.isEmpty || products.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Siapkan supplier, gudang, dan produk sebelum membuat pembelian.',
+            ),
+          ),
+        );
+        return;
+      }
+      final payload = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (context) => _PurchaseDialog(
+          suppliers: suppliers,
+          warehouses: warehouses,
+          products: products,
+          outletId: outletId,
+        ),
+      );
+      if (payload == null || !mounted) return;
+      await ApiClient.post('/purchases', payload);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pembelian berhasil dibuat.')),
+      );
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  Future<void> _recordAttendance(Map<String, dynamic> employee) async {
+    final employeeId = employee['id'];
+    if (employeeId == null) return;
+    final existing = attendanceRows.cast<Map<String, dynamic>?>().firstWhere(
+      (row) => row?['employee_id'].toString() == employeeId.toString(),
+      orElse: () => null,
+    );
+    final now = DateTime.now();
+    final date = now.toIso8601String().substring(0, 10);
+    final hasCheckedIn = existing?['check_in_at'] != null;
+    final hasCheckedOut = existing?['check_out_at'] != null;
+    if (hasCheckedIn && hasCheckedOut) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Absensi hari ini sudah lengkap.')),
+      );
+      return;
+    }
+    final checkIn = hasCheckedIn
+        ? existing!['check_in_at']
+        : now.toIso8601String();
+    final checkOut = hasCheckedIn ? now.toIso8601String() : null;
+    try {
+      await ApiClient.post('/outlets/$outletId/attendances', {
+        'employee_id': employeeId,
+        'attendance_date': date,
+        'check_in_at': checkIn,
+        'check_out_at': checkOut,
+        'status': 'present',
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            hasCheckedIn ? 'Jam pulang dicatat.' : 'Jam masuk dicatat.',
+          ),
+        ),
+      );
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  Future<void> _receivePurchase(Map<String, dynamic> row) async {
+    final purchaseId = row['id'];
+    if (purchaseId == null ||
+        const {'received', 'cancelled'}.contains(row['status'])) {
+      return;
+    }
+    try {
+      final response = await ApiClient.get('/purchases/$purchaseId');
+      if (!mounted) return;
+      final data = response['data'] as Map<String, dynamic>;
+      final items = (data['items'] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .where((item) {
+            final ordered = (item['quantity_ordered'] as num? ?? 0).toDouble();
+            final received = (item['quantity_received'] as num? ?? 0)
+                .toDouble();
+            return ordered > received;
+          })
+          .map((item) {
+            final ordered = (item['quantity_ordered'] as num? ?? 0).toDouble();
+            final received = (item['quantity_received'] as num? ?? 0)
+                .toDouble();
+            return {
+              'purchase_item_id': item['id'],
+              'quantity': ordered - received,
+            };
+          })
+          .toList();
+      if (items.isEmpty) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Terima barang'),
+          content: Text(
+            'Terima seluruh sisa barang untuk ${row['purchase_number']}? '
+            'Jumlah stok akan ditambahkan ke gudang pembelian.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Terima'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await ApiClient.post('/purchases/$purchaseId/receive', {'items': items});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Barang diterima dan stok diperbarui.')),
+      );
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  Future<void> _adjustStock(Map<String, dynamic> item) async {
+    final variantId = item['variant_id'];
+    if (variantId == null) return;
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) => _RecordDialog(
+        title: 'Penyesuaian Stok',
+        fields: [
+          _FormField(
+            'counted_quantity',
+            'Stok hasil hitung',
+            numeric: true,
+            required: true,
+            initialValue: '${item['quantity_on_hand'] ?? 0}',
+          ),
+          const _FormField('reason', 'Alasan', required: true),
+          const _FormField('notes', 'Catatan'),
+        ],
+      ),
+    );
+    if (values == null) return;
+    try {
+      await ApiClient.post('/outlets/$outletId/inventory/adjustments', {
+        'variant_id': variantId,
+        'counted_quantity': num.parse(values['counted_quantity']!),
+        'reason': values['reason'],
+        if (values['notes']?.trim().isNotEmpty == true)
+          'notes': values['notes'],
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stok berhasil disesuaikan.')),
+      );
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  Future<void> _updateSettings() async {
+    final outlet = responseData['outlet'] as Map<String, dynamic>? ?? {};
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) => _RecordDialog(
+        title: 'Ubah Pengaturan Outlet',
+        fields: [
+          _FormField(
+            'name',
+            'Nama outlet',
+            required: true,
+            initialValue: '${outlet['name'] ?? ''}',
+          ),
+          _FormField(
+            'phone',
+            'Telepon',
+            initialValue: '${outlet['phone'] ?? ''}',
+          ),
+          _FormField(
+            'email',
+            'Email',
+            initialValue: '${outlet['email'] ?? ''}',
+          ),
+          _FormField(
+            'address',
+            'Alamat',
+            initialValue: '${outlet['address'] ?? ''}',
+          ),
+        ],
+      ),
+    );
+    if (values == null) return;
+    try {
+      await ApiClient.patch('/outlets/$outletId/settings', values);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pengaturan outlet berhasil disimpan.')),
+      );
+      await _load();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: _load, child: const Text('Coba Lagi')),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (canCreate)
+                FilledButton.icon(
+                  onPressed: _createRecord,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah'),
+                ),
+              if (widget.module == OperationsModule.reports)
+                IconButton(
+                  onPressed: _selectReportPeriod,
+                  tooltip: 'Pilih periode laporan',
+                  icon: const Icon(Icons.date_range),
+                ),
+              if (widget.module == OperationsModule.settings)
+                IconButton(
+                  onPressed: _updateSettings,
+                  tooltip: 'Ubah pengaturan',
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${widget.outlet['name'] ?? 'Outlet'} • data dari API',
+            style: const TextStyle(color: Color(0xFF64748B)),
+          ),
+          if (widget.module == OperationsModule.inventory) ...[
+            const SizedBox(height: 10),
+            Text(
+              responseData['tracking_enabled'] == true
+                  ? 'Pelacakan stok aktif'
+                  : 'Pelacakan stok tidak aktif atau gudang belum disetel',
+              style: const TextStyle(color: Color(0xFF64748B)),
+            ),
+          ],
+          if (widget.module == OperationsModule.reports) _reportSummary(),
+          if (widget.module == OperationsModule.settings) _settingsSummary(),
+          const SizedBox(height: 12),
+          if (rows.isEmpty && widget.module != OperationsModule.settings)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(child: Text(_emptyMessage())),
+              ),
+            )
+          else
+            ...rows.map(_buildRow),
+          if (widget.module == OperationsModule.employees) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Absensi hari ini',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            if (attendanceRows.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Text('Belum ada absensi hari ini.'),
+                ),
+              )
+            else
+              ...attendanceRows.map((row) => _buildSimpleCard(row)),
+          ],
+          if (widget.module == OperationsModule.inventory &&
+              (responseData['movements'] as List<dynamic>? ?? [])
+                  .isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Mutasi stok terakhir',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            ...(responseData['movements'] as List<dynamic>)
+                .whereType<Map<String, dynamic>>()
+                .map((row) => _buildSimpleCard(row)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reportSummary() {
+    return Card(
+      margin: const EdgeInsets.only(top: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Wrap(
+          spacing: 28,
+          runSpacing: 12,
+          children: [
+            _summary('Penjualan', _money(responseData['gross_sales'])),
+            _summary('Transaksi', '${responseData['transaction_count'] ?? 0}'),
+            _summary('Diskon', _money(responseData['discounts'])),
+            _summary(
+              'Periode',
+              '${responseData['from'] ?? '-'} — ${responseData['to'] ?? '-'}',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsSummary() {
+    final outlet = responseData['outlet'] as Map<String, dynamic>? ?? {};
+    final settings = responseData['settings'] as Map<String, dynamic>? ?? {};
+    return Card(
+      margin: const EdgeInsets.only(top: 14),
+      child: Column(
+        children: [_buildSimpleCard(outlet), _buildSimpleCard(settings)],
+      ),
+    );
+  }
+
+  Widget _summary(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+        ),
+        const SizedBox(height: 3),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  Widget _buildRow(Map<String, dynamic> row) {
+    return Card(
+      child: ListTile(
+        title: Text(
+          _rowTitle(row),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(_rowDetails(row)),
+        trailing: widget.module == OperationsModule.inventory
+            ? IconButton(
+                tooltip: 'Penyesuaian stok',
+                onPressed: () => _adjustStock(row),
+                icon: const Icon(Icons.tune),
+              )
+            : widget.module == OperationsModule.employees
+            ? IconButton(
+                tooltip: 'Catat masuk atau pulang',
+                onPressed: () => _recordAttendance(row),
+                icon: const Icon(Icons.access_time),
+              )
+            : widget.module == OperationsModule.purchases
+            ? IconButton(
+                tooltip: 'Terima sisa barang',
+                onPressed:
+                    const {'received', 'cancelled'}.contains(row['status'])
+                    ? null
+                    : () => _receivePurchase(row),
+                icon: const Icon(Icons.inventory_rounded),
+              )
+            : null,
+      ),
+    );
+  }
+
+  Widget _buildSimpleCard(Map<String, dynamic> row) {
+    final entries = row.entries
+        .where(
+          (entry) => !{'id', 'created_at', 'updated_at'}.contains(entry.key),
+        )
+        .map((entry) => '${_label(entry.key)}: ${entry.value ?? '-'}')
+        .toList();
+    if (entries.isEmpty) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(14),
+          child: Text('Belum ada pengaturan tersimpan.'),
+        ),
+      );
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(entries.join('\n')),
+      ),
+    );
+  }
+
+  String _rowTitle(Map<String, dynamic> row) {
+    for (final key in [
+      'name',
+      'product_name',
+      'employee_name',
+      'purchase_number',
+      'invoice_number',
+      'date',
+      'category',
+    ]) {
+      final value = row[key];
+      if (value != null && value.toString().isNotEmpty) return value.toString();
+    }
+    return 'Data #${row['id'] ?? ''}';
+  }
+
+  String _rowDetails(Map<String, dynamic> row) {
+    final entries = row.entries
+        .where(
+          (entry) => !{
+            'id',
+            'name',
+            'product_name',
+            'employee_name',
+            'purchase_number',
+            'invoice_number',
+            'date',
+            'created_at',
+            'updated_at',
+          }.contains(entry.key),
+        )
+        .where((entry) => entry.value != null)
+        .map((entry) => '${_label(entry.key)}: ${entry.value}')
+        .toList();
+    return entries.isEmpty
+        ? 'Tidak ada informasi tambahan.'
+        : entries.join(' • ');
+  }
+
+  String _label(String key) => key
+      .replaceAll('_', ' ')
+      .split(' ')
+      .map(
+        (word) => word.isEmpty
+            ? word
+            : '${word[0].toUpperCase()}${word.substring(1)}',
+      )
+      .join(' ');
+
+  String _emptyMessage() => switch (widget.module) {
+    OperationsModule.products => 'Belum ada produk untuk outlet ini.',
+    OperationsModule.inventory => 'Belum ada saldo stok yang tercatat.',
+    OperationsModule.purchases => 'Belum ada transaksi pembelian.',
+    OperationsModule.employees => 'Belum ada karyawan aktif.',
+    OperationsModule.reports => 'Belum ada penjualan pada periode laporan.',
+    OperationsModule.settings => 'Pengaturan belum tersedia.',
+    OperationsModule.suppliers => 'Belum ada supplier.',
+    OperationsModule.customers => 'Belum ada pelanggan.',
+    OperationsModule.categories => 'Belum ada kategori.',
+    OperationsModule.transactions => 'Belum ada transaksi.',
+    OperationsModule.reservations => 'Belum ada data reservasi.',
+    OperationsModule.loyalty => 'Belum ada data loyalitas.',
+    OperationsModule.giftCards => 'Belum ada gift card.',
+    OperationsModule.foodcourt => 'Belum ada tenant foodcourt.',
+  };
+
+  String _money(dynamic raw) {
+    final amount = (raw as num? ?? 0).round().toString();
+    final result = StringBuffer();
+    for (var index = 0; index < amount.length; index++) {
+      result.write(amount[index]);
+      final remaining = amount.length - index - 1;
+      if (remaining > 0 && remaining % 3 == 0) result.write('.');
+    }
+    return 'Rp $result';
+  }
+
+  String _dateOnly(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
+}
+
+class _FormField {
+  final String key;
+  final String label;
+  final bool numeric;
+  final bool required;
+  final String? initialValue;
+
+  const _FormField(
+    this.key,
+    this.label, {
+    this.numeric = false,
+    this.required = false,
+    this.initialValue,
+  });
+}
+
+class _RecordDialog extends StatefulWidget {
+  final String title;
+  final List<_FormField> fields;
+
+  const _RecordDialog({required this.title, required this.fields});
+
+  @override
+  State<_RecordDialog> createState() => _RecordDialogState();
+}
+
+class _RecordDialogState extends State<_RecordDialog> {
+  late final Map<String, TextEditingController> controllers = {
+    for (final field in widget.fields)
+      field.key: TextEditingController(text: field.initialValue ?? ''),
+  };
+
+  @override
+  void dispose() {
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final missing = widget.fields.where(
+      (field) => field.required && controllers[field.key]!.text.trim().isEmpty,
+    );
+    if (missing.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${missing.first.label} wajib diisi.')),
+      );
+      return;
+    }
+    Navigator.pop(context, {
+      for (final entry in controllers.entries) entry.key: entry.value.text,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final field in widget.fields)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextField(
+                    controller: controllers[field.key],
+                    keyboardType: field.numeric
+                        ? const TextInputType.numberWithOptions(decimal: true)
+                        : TextInputType.text,
+                    obscureText: field.key == 'pin',
+                    decoration: InputDecoration(
+                      labelText: field.label,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Simpan')),
+      ],
+    );
+  }
+}
+
+class _PurchaseDialog extends StatefulWidget {
+  final List<Map<String, dynamic>> suppliers;
+  final List<Map<String, dynamic>> warehouses;
+  final List<Map<String, dynamic>> products;
+  final int outletId;
+
+  const _PurchaseDialog({
+    required this.suppliers,
+    required this.warehouses,
+    required this.products,
+    required this.outletId,
+  });
+
+  @override
+  State<_PurchaseDialog> createState() => _PurchaseDialogState();
+}
+
+class _PurchaseDialogState extends State<_PurchaseDialog> {
+  final formKey = GlobalKey<FormState>();
+  final quantityController = TextEditingController(text: '1');
+  late final TextEditingController costController = TextEditingController(
+    text: '${widget.products.first['cost_price'] ?? 0}',
+  );
+  late int? supplierId = int.tryParse(widget.suppliers.first['id'].toString());
+  late int? warehouseId = int.tryParse(
+    widget.warehouses.first['id'].toString(),
+  );
+  late int? variantId = int.tryParse(
+    widget.products.first['variant_id'].toString(),
+  );
+
+  @override
+  void dispose() {
+    quantityController.dispose();
+    costController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!(formKey.currentState?.validate() ?? false) ||
+        supplierId == null ||
+        warehouseId == null ||
+        variantId == null) {
+      return;
+    }
+    Navigator.pop(context, {
+      'supplier_id': supplierId,
+      'warehouse_id': warehouseId,
+      'outlet_id': widget.outletId,
+      'purchase_date': DateTime.now().toIso8601String().substring(0, 10),
+      'items': [
+        {
+          'variant_id': variantId,
+          'quantity': num.parse(quantityController.text),
+          'unit_cost': num.parse(costController.text),
+        },
+      ],
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Buat pembelian'),
+      content: SizedBox(
+        width: 460,
+        child: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<int>(
+                  initialValue: supplierId,
+                  decoration: const InputDecoration(labelText: 'Supplier'),
+                  items: widget.suppliers.map((supplier) {
+                    return DropdownMenuItem(
+                      value: int.parse(supplier['id'].toString()),
+                      child: Text(supplier['name'].toString()),
+                    );
+                  }).toList(),
+                  onChanged: (value) => setState(() => supplierId = value),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: warehouseId,
+                  decoration: const InputDecoration(labelText: 'Gudang tujuan'),
+                  items: widget.warehouses.map((warehouse) {
+                    return DropdownMenuItem(
+                      value: int.parse(warehouse['id'].toString()),
+                      child: Text(warehouse['name'].toString()),
+                    );
+                  }).toList(),
+                  onChanged: (value) => setState(() => warehouseId = value),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: variantId,
+                  decoration: const InputDecoration(labelText: 'Produk'),
+                  items: widget.products.map((product) {
+                    return DropdownMenuItem(
+                      value: int.parse(product['variant_id'].toString()),
+                      child: Text(
+                        '${product['name']} — ${product['variant_name'] ?? 'Reguler'}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      variantId = value;
+                      final selected = widget.products.firstWhere(
+                        (product) =>
+                            product['variant_id'].toString() ==
+                            value.toString(),
+                      );
+                      costController.text = '${selected['cost_price'] ?? 0}';
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: quantityController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(labelText: 'Jumlah'),
+                  validator: (value) => num.tryParse(value ?? '') == null
+                      ? 'Jumlah tidak valid'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: costController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Harga modal/unit',
+                  ),
+                  validator: (value) => num.tryParse(value ?? '') == null
+                      ? 'Harga tidak valid'
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Simpan')),
+      ],
+    );
+  }
+}

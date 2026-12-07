@@ -1,89 +1,170 @@
-
 import 'package:flutter/material.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
 
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
+class DashboardPage extends StatefulWidget {
+  final Map<String, String> outlet;
+  final Map<String, String> employee;
+
+  const DashboardPage({
+    super.key,
+    required this.outlet,
+    required this.employee,
+  });
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  Map<String, dynamic> data = {};
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final response = await ApiClient.get('/dashboard');
+      if (!mounted) return;
+      setState(() {
+        data = response['data'] as Map<String, dynamic>;
+        loading = false;
+        error = null;
+      });
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() {
+        error = exception.toString();
+        loading = false;
+      });
+    }
+  }
+
+  String _money(dynamic raw) {
+    final amount = (raw as num? ?? 0).round().toString();
+    final result = StringBuffer();
+    for (var index = 0; index < amount.length; index++) {
+      result.write(amount[index]);
+      final remaining = amount.length - index - 1;
+      if (remaining > 0 && remaining % 3 == 0) result.write('.');
+    }
+    return 'Rp $result';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'Bless POS',
-          style: TextStyle(
-            color: Color(0xFF1E293B),
-            fontWeight: FontWeight.bold,
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: _load, child: const Text('Coba Lagi')),
+            ],
           ),
         ),
-        actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(
-              Icons.notifications_none,
-              color: Color(0xFF475569),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: CircleAvatar(
-              backgroundColor: Color(0xFF2563EB),
-              child: Icon(Icons.person, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Dashboard',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Selamat datang di Bless POS',
-              style: TextStyle(color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 24),
+      );
+    }
 
-            _buildSummaryCard(
-              title: 'Total Penjualan Hari Ini',
-              value: 'Rp0',
-              icon: Icons.point_of_sale,
-              color: Color(0xFF2563EB),
+    final recent = (data['recent_sales'] as List<dynamic>? ?? []);
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            'Selamat datang, ${widget.employee['name'] ?? 'Pengguna'}',
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF1E293B),
             ),
-            const SizedBox(height: 14),
-            _buildSummaryCard(
-              title: 'Total Transaksi',
-              value: '0',
-              icon: Icons.receipt_long,
-              color: Color(0xFF16A34A),
-            ),
-            const SizedBox(height: 14),
-            _buildSummaryCard(
-              title: 'Produk Terdaftar',
-              value: '0',
-              icon: Icons.inventory_2,
-              color: Color(0xFFF59E0B),
-            ),
-            const SizedBox(height: 14),
-            _buildSummaryCard(
-              title: 'Stok Menipis',
-              value: '0',
-              icon: Icons.warning_amber,
-              color: Color(0xFFDC2626),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            widget.outlet['name'] ?? 'Outlet',
+            style: const TextStyle(color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _buildSummaryCard(
+                title: 'Penjualan Hari Ini',
+                value: _money(data['sales_today']),
+                icon: Icons.point_of_sale_rounded,
+                color: const Color(0xFF6D45D8),
+              ),
+              _buildSummaryCard(
+                title: 'Transaksi Hari Ini',
+                value: '${data['transactions_today'] ?? 0}',
+                icon: Icons.receipt_long_rounded,
+                color: const Color(0xFF168A66),
+              ),
+              _buildSummaryCard(
+                title: 'Produk Terdaftar',
+                value: '${data['product_count'] ?? 0}',
+                icon: Icons.inventory_2_rounded,
+                color: const Color(0xFFD99016),
+              ),
+              _buildSummaryCard(
+                title: 'Karyawan',
+                value: '${data['employee_count'] ?? 0}',
+                icon: Icons.people_alt_rounded,
+                color: const Color(0xFF2563EB),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const Text(
+            'Transaksi Terbaru',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          if (recent.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(22),
+                child: Center(
+                  child: Text(
+                    'Belum ada transaksi.',
+                    style: TextStyle(color: Color(0xFF64748B)),
+                  ),
+                ),
+              ),
+            )
+          else
+            ...recent.map((row) {
+              final sale = row as Map<String, dynamic>;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFF0EBFF),
+                    child: Icon(Icons.receipt_long, color: Color(0xFF6D45D8)),
+                  ),
+                  title: Text(
+                    sale['invoice_number']?.toString() ?? '-',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(sale['payment_status']?.toString() ?? '-'),
+                  trailing: Text(
+                    _money(sale['grand_total']),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              );
+            }),
+        ],
       ),
     );
   }
@@ -94,48 +175,31 @@ class DashboardPage extends StatelessWidget {
     required IconData icon,
     required Color color,
   }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+    final width = (MediaQuery.sizeOf(context).width - 54) / 2;
+    return SizedBox(
+      width: width.clamp(145, 300),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE7EAF0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(height: 12),
+            Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            const SizedBox(height: 5),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
             ),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: Color(0xFF1E293B),
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

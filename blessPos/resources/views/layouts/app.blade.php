@@ -27,10 +27,18 @@
                             <div></div>
                         @endisset
                         <div class="flex items-center gap-3">
-                            <button class="relative grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500" title="Notifikasi">
-                                <span class="text-sm font-bold">N</span>
-                                <span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500"></span>
-                            </button>
+                            <div class="relative" x-data="{ notificationsOpen:false }">
+                                <button type="button" @click="notificationsOpen=!notificationsOpen" :aria-expanded="notificationsOpen.toString()" aria-label="Buka notifikasi" class="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-violet-700">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                                    </svg>
+                                </button>
+                                <div x-show="notificationsOpen" x-cloak @click.outside="notificationsOpen=false" class="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+                                    <p class="text-sm font-black text-slate-800">Notifikasi</p>
+                                    <p class="mt-2 text-xs leading-5 text-slate-500">Pembaruan transaksi dapat dilihat pada riwayat penjualan.</p>
+                                    <a href="{{ route('transactions.index') }}" class="mt-3 inline-block text-xs font-bold text-violet-700 hover:text-violet-900">Buka Riwayat Transaksi →</a>
+                                </div>
+                            </div>
                             <div class="relative" x-data="{ profileMenu:false }">
                                 <button type="button" @click="profileMenu=!profileMenu" class="flex items-center gap-2 border-l pl-3">
                                     @if(auth()->user()->avatar_path)

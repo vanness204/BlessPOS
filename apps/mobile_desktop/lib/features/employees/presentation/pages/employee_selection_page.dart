@@ -25,6 +25,7 @@ class _EmployeeSelectionPageState
   String? selectedEmployee;
   List<Map<String, String>> employees = [];
   bool loading = true;
+  String? loadError;
 
   @override
   void initState() {
@@ -48,10 +49,14 @@ class _EmployeeSelectionPageState
           };
         }).toList();
         loading = false;
+        loadError = null;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => loading = false);
+      setState(() {
+        loading = false;
+        loadError = error.toString();
+      });
     }
   }
 
@@ -121,7 +126,31 @@ class _EmployeeSelectionPageState
                   ),
                   const SizedBox(height: 14),
                   Expanded(
-                    child: ListView.separated(
+                    child: loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : loadError != null
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(loadError!, textAlign: TextAlign.center),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          loading = true;
+                                          loadError = null;
+                                        });
+                                        _loadEmployees();
+                                      },
+                                      child: const Text('Coba Lagi'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                        : employees.isEmpty
+                            ? const Center(child: Text('Belum ada karyawan aktif di outlet ini.'))
+                            : ListView.separated(
                       itemCount: employees.length,
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: 12),

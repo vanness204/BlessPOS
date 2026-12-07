@@ -19,7 +19,17 @@ class DashboardController extends Controller
         $tenantId = $user->tenant_id;
         $foodcourtId = $user->foodcourt_id;
 
-        $today = now()->toDateString();
+        $filters = request()->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'period' => ['nullable', 'integer', 'in:7,30,90,365'],
+        ]);
+        $dateFrom = isset($filters['from'])
+            ? \Illuminate\Support\Carbon::parse($filters['from'])->startOfDay()
+            : now()->startOfDay();
+        $dateTo = isset($filters['to'])
+            ? \Illuminate\Support\Carbon::parse($filters['to'])->endOfDay()
+            : (isset($filters['from']) ? $dateFrom->copy()->endOfDay() : now()->endOfDay());
         $query = Transaction::query();
         if ($tenantId) {
             $query->where('tenant_id', $tenantId);
@@ -27,12 +37,24 @@ class DashboardController extends Controller
             $query->whereHas('tenant', fn ($q) => $q->where('foodcourt_id', $foodcourtId));
         }
 
-        $todayTransactions = (clone $query)->whereDate('created_at', $today);
-        $salesToday = (clone $todayTransactions)->sum('total');
-        $transactionCount = (clone $todayTransactions)->count();
-        $productSoldToday = (clone $todayTransactions)->with('items')->get()
+        $rangeTransactions = (clone $query)->whereBetween('created_at', [$dateFrom, $dateTo]);
+        $salesToday = (clone $rangeTransactions)->sum('total');
+        $transactionCount = (clone $rangeTransactions)->count();
+        $productSoldToday = (clone $rangeTransactions)->with('items')->get()
             ->flatMap(fn ($transaction) => $transaction->items)
             ->sum('quantity');
+        $rangeDays = (int) $dateFrom->copy()->startOfDay()->diffInDays($dateTo->copy()->startOfDay()) + 1;
+        $previousFrom = $dateFrom->copy()->startOfDay()->subDays($rangeDays);
+        $previousTo = $dateFrom->copy()->subDay()->endOfDay();
+        $previousTransactions = (clone $query)->whereBetween('created_at', [$previousFrom, $previousTo]);
+        $previousSales = (clone $previousTransactions)->sum('total');
+        $previousTransactionCount = (clone $previousTransactions)->count();
+        $salesChange = $previousSales > 0
+            ? (($salesToday - $previousSales) / $previousSales) * 100
+            : null;
+        $transactionChange = $previousTransactionCount > 0
+            ? (($transactionCount - $previousTransactionCount) / $previousTransactionCount) * 100
+            : null;
 
         $products = $tenantId
             ? Product::where('tenant_id', $tenantId)
@@ -47,6 +69,7 @@ class DashboardController extends Controller
             $topProducts = TransactionItem::query()
                 ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
                 ->where('transactions.tenant_id', $tenantId)
+                ->whereBetween('transactions.created_at', [$dateFrom, $dateTo])
                 ->selectRaw('transaction_items.product_name, SUM(transaction_items.quantity) as sold_quantity')
                 ->groupBy('transaction_items.product_name')
                 ->orderByDesc('sold_quantity')
@@ -54,7 +77,7 @@ class DashboardController extends Controller
                 ->get();
         }
 
-        $period = (int) request('period', 7);
+        $period = (int) ($filters['period'] ?? 7);
         $period = in_array($period, [7, 30, 90, 365], true) ? $period : 7;
         $chartStart = now()->subDays($period - 1)->startOfDay();
         $chartRows = (clone $query)
@@ -97,8 +120,12 @@ class DashboardController extends Controller
             'employeeCount' => $tenantId ? Employee::where('tenant_id', $tenantId)->count() : 0,
             'supplierCount' => $tenantId ? Supplier::where('tenant_id', $tenantId)->count() : 0,
             'topProducts' => $topProducts,
-            'recentTransactions' => $query->latest()->limit(8)->get(),
+            'recentTransactions' => $rangeTransactions->latest()->limit(8)->get(),
             'period' => $period,
+            'dateFrom' => $dateFrom->toDateString(),
+            'dateTo' => $dateTo->toDateString(),
+            'salesChange' => $salesChange,
+            'transactionChange' => $transactionChange,
             'chartLabels' => $chartLabels,
             'chartValues' => $chartValues,
         ]);

@@ -1,8 +1,11 @@
 <x-app-layout>
     <x-slot name="header">
-        <div>
-            <p class="text-sm text-slate-500">Konfigurasi akun dan bisnis</p>
-            <h1 class="text-2xl font-black text-slate-900">Pengaturan</h1>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="text-sm text-slate-500">Konfigurasi akun dan bisnis</p>
+                <h1 class="text-2xl font-black text-slate-900">Pengaturan</h1>
+            </div>
+            <a href="{{ route('dashboard') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">← Kembali ke Dashboard</a>
         </div>
     </x-slot>
 

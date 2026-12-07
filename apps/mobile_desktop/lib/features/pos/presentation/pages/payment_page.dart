@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 
 class PaymentPage extends StatefulWidget {
@@ -23,6 +25,8 @@ class _PaymentPageState extends State<PaymentPage> {
   String paymentMethod = 'Tunai';
   final TextEditingController cashController = TextEditingController();
   bool paymentCompleted = false;
+  bool submitting = false;
+  late final String localId = _newLocalId();
 
   int get cashReceived {
     final digits = cashController.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -30,6 +34,18 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   int get change => cashReceived - widget.total;
+
+  String _newLocalId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
 
   String formatRupiah(int value) {
     final digits = value.toString();
@@ -47,6 +63,7 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   Future<void> confirmPayment() async {
+    if (submitting) return;
     if (paymentMethod == 'Tunai' && cashReceived < widget.total) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Uang yang diterima masih kurang.')),
@@ -54,19 +71,24 @@ class _PaymentPageState extends State<PaymentPage> {
       return;
     }
 
+    setState(() => submitting = true);
     try {
       await ApiClient.post('/sales', {
         'outlet_id': int.parse(widget.outlet['id'] ?? '0'),
         'employee_id': int.parse(widget.employee['id'] ?? '0'),
-        'items': widget.items.map((item) => {
-          'product_id': item['id'],
-          'variant_id': null,
-          'quantity': item['quantity'],
-          'unit_price': item['price'],
-        }).toList(),
+        'items': widget.items
+            .map(
+              (item) => {
+                'product_id': item['id'],
+                'variant_id': item['variant_id'],
+                'quantity': item['quantity'],
+              },
+            )
+            .toList(),
         'payment_method': paymentMethod,
-        'paid_amount': cashReceived > 0 ? cashReceived : widget.total,
+        'paid_amount': paymentMethod == 'Tunai' ? cashReceived : widget.total,
         'discount_amount': 0,
+        'local_id': localId,
         'device_identifier': 'flutter-pos',
       });
       if (!mounted) return;
@@ -76,6 +98,8 @@ class _PaymentPageState extends State<PaymentPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString()), backgroundColor: Colors.red),
       );
+    } finally {
+      if (mounted) setState(() => submitting = false);
     }
   }
 
@@ -117,7 +141,9 @@ class _PaymentPageState extends State<PaymentPage> {
                 const SizedBox(height: 20),
               ],
               _section(
-                title: paymentCompleted ? 'Struk Transaksi' : 'Ringkasan Pesanan',
+                title: paymentCompleted
+                    ? 'Struk Transaksi'
+                    : 'Ringkasan Pesanan',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -133,9 +159,7 @@ class _PaymentPageState extends State<PaymentPage> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
-                            Expanded(
-                              child: Text('$name x$quantity'),
-                            ),
+                            Expanded(child: Text('$name x$quantity')),
                             Text(formatRupiah(price * quantity)),
                           ],
                         ),
@@ -204,15 +228,21 @@ class _PaymentPageState extends State<PaymentPage> {
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: confirmPayment,
+                    onPressed: submitting ? null : confirmPayment,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0D9488),
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text(
-                      'Konfirmasi Pembayaran',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                    child: submitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(
+                            'Konfirmasi Pembayaran',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                   ),
                 ),
               ] else ...[

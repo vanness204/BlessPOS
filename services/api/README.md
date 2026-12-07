@@ -7,6 +7,37 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## BlessPOS API
+
+The mobile app uses the versioned API under `/api/v1`. Except for `GET /health`
+and `POST /login`, requests require a Sanctum bearer token:
+
+```http
+Authorization: Bearer <token>
+Accept: application/json
+Content-Type: application/json
+```
+
+Core routes include:
+
+- `GET /dashboard`, `GET /outlets`, `GET /sales`, `POST /sales`
+- `GET|POST /outlets/{outlet}/employees`, `POST /outlets/{outlet}/employees/{employee}/verify-pin`
+- `GET|POST /outlets/{outlet}/attendances`
+- `GET /outlets/{outlet}/products`, `POST /products`, `GET|POST /categories`
+- `GET /outlets/{outlet}/inventory`, `POST /outlets/{outlet}/inventory/adjustments`
+- `GET /warehouses`, `GET|POST /suppliers`, `GET|POST /customers`
+- `GET|POST /purchases`, `GET /purchases/{purchase}`, `POST /purchases/{purchase}/receive`
+- `GET /reports?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- `GET|PATCH /outlets/{outlet}/settings`
+
+Start the API locally with `php artisan serve --host 0.0.0.0 --port 8010`.
+The Flutter Android emulator uses `http://10.0.2.2:8010/api/v1`; override this
+for another environment with
+`--dart-define=API_BASE_URL=https://your-api.example/api/v1`.
+
+The local demo seeder creates `tenant@blesspos.test` / `password` and the
+employee PIN `123456`. Run the API test suite with `php artisan test`.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

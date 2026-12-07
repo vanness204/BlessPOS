@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:mobile_desktop/core/api/api_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,8 +18,8 @@ class ApiClient {
   static const String _tokenKey = 'blesspos_token';
 
   static String get baseUrl {
-    if (Platform.isAndroid) return 'http://10.0.2.2:8010/api/v1';
-    return 'http://127.0.0.1:8010/api/v1';
+    final configured = ApiConfig.overrideBaseUrl.trim();
+    return configured.isNotEmpty ? configured : ApiConfig.defaultBaseUrl;
   }
 
   static Future<String?> token() async {
@@ -47,9 +47,7 @@ class ApiClient {
     }, authenticated: false);
   }
 
-  static Future<Map<String, dynamic>> get(
-    String path,
-  ) async {
+  static Future<Map<String, dynamic>> get(String path) async {
     final response = await http.get(
       Uri.parse('$baseUrl$path'),
       headers: await _headers(),
@@ -65,6 +63,18 @@ class ApiClient {
     final response = await http.post(
       Uri.parse('$baseUrl$path'),
       headers: await _headers(authenticated: authenticated),
+      body: jsonEncode(body),
+    );
+    return _decode(response);
+  }
+
+  static Future<Map<String, dynamic>> patch(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl$path'),
+      headers: await _headers(),
       body: jsonEncode(body),
     );
     return _decode(response);
@@ -86,20 +96,21 @@ class ApiClient {
     return headers;
   }
 
-  static Future<Map<String, dynamic>> _decode(
-    http.Response response,
-  ) async {
+  static Future<Map<String, dynamic>> _decode(http.Response response) async {
     final decoded = jsonDecode(response.body);
     final body = decoded is Map<String, dynamic>
         ? decoded
         : <String, dynamic>{'data': decoded};
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = body['message']?.toString() ??
-          (body['errors'] as Map<String, dynamic>?)
-              ?.values
-              .first
-              .toString() ??
+      final errors = body['errors'];
+      final errorValues = errors is Map<String, dynamic>
+          ? errors.values
+          : const [];
+      final firstError = errorValues.isEmpty ? null : errorValues.first;
+      final message =
+          body['message']?.toString() ??
+          firstError?.toString() ??
           'Permintaan gagal.';
       throw ApiException(message, response.statusCode);
     }

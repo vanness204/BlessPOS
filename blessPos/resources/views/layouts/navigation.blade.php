@@ -36,13 +36,22 @@
         <a href="{{ route('loyalty.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">L</span>Program Loyalitas</a>
         <a href="{{ route('gift-cards.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">G</span>Gift Card</a>
         <button class="mt-1 flex h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10" @click="extra=!extra"><span>••• Lainnya</span><span x-text="extra?'⌃':'⌄'"></span></button>
+        <div x-show="extra" x-cloak class="mt-1 space-y-1 rounded-lg bg-black/10 p-2">
+            <a href="{{ route('products.index') }}" class="block rounded-md px-3 py-2 text-xs text-violet-100 hover:bg-white/10">Produk</a>
+            <a href="{{ route('suppliers.index') }}" class="block rounded-md px-3 py-2 text-xs text-violet-100 hover:bg-white/10">Supplier</a>
+            <a href="{{ route('transactions.index') }}" class="block rounded-md px-3 py-2 text-xs text-violet-100 hover:bg-white/10">Riwayat Transaksi</a>
+            <a href="{{ route('subscription.index') }}" class="block rounded-md px-3 py-2 text-xs text-violet-100 hover:bg-white/10">Paket Langganan</a>
+            @if(in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin']))
+                <a href="{{ route('foodcourts.index') }}" class="block rounded-md px-3 py-2 text-xs text-violet-100 hover:bg-white/10">Foodcourt</a>
+            @endif
+        </div>
     </div>
 
     <div class="mt-auto px-3 pb-4">
         <div class="rounded-xl bg-[#4d31b4] p-3">
             <p class="text-xs font-bold">Bless POS <span class="text-amber-300">Langganan</span></p>
             <p class="mt-2 text-xs font-semibold text-violet-200">Belum ada paket aktif</p>
-            <button class="mt-3 w-full rounded-lg bg-white py-2 text-[10px] font-bold text-[#33208f]">Lihat Paket →</button>
+            <a href="{{ route('subscription.index') }}" class="mt-3 block w-full rounded-lg bg-white py-2 text-center text-[10px] font-bold text-[#33208f] hover:bg-violet-50">Lihat Paket →</a>
         </div>
         <div class="mt-3 flex items-center justify-between px-1 text-[9px] text-violet-300">
             <span>v1.0.0 • 2026 Bless POS</span>
@@ -68,6 +77,8 @@
             <a href="{{ route('employees.index') }}" class="rounded-lg px-3 py-2">Karyawan</a>
             <a href="{{ route('reports.index') }}" class="rounded-lg px-3 py-2">Laporan</a>
             <a href="{{ route('settings.index') }}" class="rounded-lg px-3 py-2">Pengaturan</a>
+            <a href="{{ route('transactions.index') }}" class="rounded-lg px-3 py-2">Riwayat Transaksi</a>
+            <a href="{{ route('subscription.index') }}" class="rounded-lg px-3 py-2">Paket Langganan</a>
             <form method="POST" action="{{ route('logout') }}" class="col-span-2">
                 @csrf
                 <button type="submit" class="w-full rounded-lg bg-red-50 px-3 py-2 text-left text-sm font-bold text-red-600">Keluar dari Akun</button>

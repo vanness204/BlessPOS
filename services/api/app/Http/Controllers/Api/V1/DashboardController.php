@@ -16,11 +16,15 @@ class DashboardController extends Controller
         $salesToday = DB::table('sales')
             ->where('tenant_id', $tenantId)
             ->whereDate('sold_at', now()->toDateString())
+            ->where('status', 'completed')
+            ->where('payment_status', 'paid')
             ->sum('grand_total');
 
         $transactionsToday = DB::table('sales')
             ->where('tenant_id', $tenantId)
             ->whereDate('sold_at', now()->toDateString())
+            ->where('status', 'completed')
+            ->where('payment_status', 'paid')
             ->count();
 
         $outletCount = DB::table('outlets')->where('tenant_id', $tenantId)->where('status', 'active')->count();
@@ -29,6 +33,7 @@ class DashboardController extends Controller
 
         $recentSales = DB::table('sales')
             ->where('tenant_id', $tenantId)
+            ->where('status', 'completed')
             ->orderByDesc('sold_at')
             ->limit(10)
             ->get(['invoice_number', 'grand_total', 'payment_status', 'sold_at']);

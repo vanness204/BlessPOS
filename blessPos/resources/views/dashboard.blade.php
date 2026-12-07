@@ -7,9 +7,16 @@
     </x-slot>
 
     <div class="space-y-5">
-        <div class="flex items-center justify-end">
-            <button class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">22/11/2026 - 22/11/2026 ⌄</button>
-        </div>
+        <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-end justify-end gap-2">
+            <input type="hidden" name="period" value="{{ $period }}">
+            <label class="text-[10px] font-semibold text-slate-500">Dari
+                <input type="date" name="from" value="{{ $dateFrom }}" max="{{ now()->toDateString() }}" required class="mt-1 block rounded-lg border-slate-200 px-2 py-2 text-xs">
+            </label>
+            <label class="text-[10px] font-semibold text-slate-500">Sampai
+                <input type="date" name="to" value="{{ $dateTo }}" max="{{ now()->toDateString() }}" required class="mt-1 block rounded-lg border-slate-200 px-2 py-2 text-xs">
+            </label>
+            <button type="submit" class="rounded-lg bg-violet-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-violet-800">Terapkan</button>
+        </form>
 
         <div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-indigo-100 via-violet-100 to-fuchsia-100 px-7 py-5">
             <div class="relative z-10">
@@ -24,17 +31,21 @@
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             @foreach([
-                ['Total Penjualan', 'Rp '.number_format($salesToday, 0, ',', '.'), '+12.5%', 'chart'],
-                ['Total Transaksi', $transactionCount, '+8.3%', 'receipt'],
-                ['Pelanggan Baru', '0', '0%', 'users'],
-                ['Pendapatan Hari Ini', 'Rp '.number_format($netRevenue, 0, ',', '.'), '+10.1%', 'wallet'],
+                ['Total Penjualan', 'Rp '.number_format($salesToday, 0, ',', '.'), $salesChange, 'chart'],
+                ['Total Transaksi', $transactionCount, $transactionChange, 'receipt'],
+                ['Pelanggan Baru', '0', null, 'users'],
+                ['Pendapatan', 'Rp '.number_format($netRevenue, 0, ',', '.'), $salesChange, 'wallet'],
             ] as [$label, $value, $change, $icon])
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <div class="flex items-start justify-between">
                         <div><p class="text-xs font-semibold text-slate-600">{{ $label }}</p><p class="mt-2 text-xl font-black text-slate-900">{{ $value }}</p></div>
                         <span class="grid h-10 w-10 place-items-center rounded-lg bg-violet-100 text-sm font-black text-violet-700">{{ strtoupper(substr($icon, 0, 1)) }}</span>
                     </div>
-                    <p class="mt-2 text-[10px] font-bold text-emerald-600">{{ $change }} <span class="font-normal text-slate-400">dari periode lalu</span></p>
+                    @if($change !== null)
+                        <p class="mt-2 text-[10px] font-bold {{ $change >= 0 ? 'text-emerald-600' : 'text-red-600' }}">{{ $change > 0 ? '+' : '' }}{{ number_format($change, 1, ',', '.') }}% <span class="font-normal text-slate-400">dibanding periode sebelumnya</span></p>
+                    @else
+                        <p class="mt-2 text-[10px] text-slate-400">Belum ada data pembanding</p>
+                    @endif
                 </div>
             @endforeach
         </div>
@@ -45,7 +56,7 @@
                     <h2 class="text-sm font-black text-slate-800">Grafik Penjualan</h2>
                     <div class="flex gap-1 text-[10px] font-bold">
                         @foreach([7 => '7 Hari', 30 => '30 Hari', 90 => '90 Hari', 365 => '1 Tahun'] as $days => $label)
-                            <a href="{{ route('dashboard', ['period' => $days]) }}" class="rounded-md px-2 py-1.5 {{ $period === $days ? 'bg-violet-600 text-white' : 'bg-slate-100' }}">{{ $label }}</a>
+                            <a href="{{ route('dashboard', ['period' => $days, 'from' => $dateFrom, 'to' => $dateTo]) }}" class="rounded-md px-2 py-1.5 {{ $period === $days ? 'bg-violet-600 text-white' : 'bg-slate-100' }}">{{ $label }}</a>
                         @endforeach
                     </div>
                 </div>
@@ -66,11 +77,11 @@
 
             <div class="space-y-4">
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div class="flex items-center justify-between"><h2 class="text-sm font-black">Status Langganan</h2><span class="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-bold text-emerald-700">Aktif</span></div>
+                    <div class="flex items-center justify-between"><h2 class="text-sm font-black">Status Langganan</h2><span class="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">Belum berlangganan</span></div>
                     <div class="mt-3 rounded-xl bg-slate-800 p-4 text-white">
                         <p class="text-xs font-bold">Belum ada paket aktif</p>
-                        <p class="mt-2 text-sm font-semibold text-slate-300">Informasi langganan belum tersedia</p>
-                        <button class="mt-3 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-slate-800">Lihat Paket →</button>
+                        <p class="mt-2 text-sm font-semibold text-slate-300">Pilih paket untuk melihat opsi berlangganan</p>
+                        <a href="{{ route('subscription.index') }}" class="mt-3 inline-block rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-slate-800 hover:bg-violet-50">Lihat Paket →</a>
                     </div>
                 </div>
             </div>
@@ -94,7 +105,7 @@
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between"><h2 class="text-sm font-black">Aktivitas Terbaru</h2><button class="text-[10px] font-bold text-violet-700">Lihat Semua →</button></div>
+                <div class="flex items-center justify-between"><h2 class="text-sm font-black">Aktivitas Terbaru</h2><a href="{{ route('transactions.index') }}" class="text-[10px] font-bold text-violet-700">Lihat Semua →</a></div>
                 <div class="mt-4 space-y-4">
                     @forelse($recentTransactions as $transaction)
                         <div class="flex gap-3"><span class="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500"></span><div><p class="text-[10px] font-semibold text-slate-700">Transaksi {{ $transaction->invoice_number }} berhasil diproses.</p><p class="mt-1 text-[9px] text-slate-400">{{ $transaction->created_at->diffForHumans() }}</p></div></div>
@@ -110,7 +121,19 @@
                 <p class="mb-3 text-xs font-black text-slate-700"><span class="mr-2 rounded-full bg-emerald-500 px-2 py-1 text-white">✓</span>Kesehatan Sistem</p>
                 <div class="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4"><span class="rounded-lg border px-3 py-2 text-center font-semibold">Server <b class="text-emerald-600">Aktif</b></span><span class="rounded-lg border px-3 py-2 text-center font-semibold">Database <b class="text-emerald-600">Aktif</b></span><span class="rounded-lg border px-3 py-2 text-center font-semibold">API <b class="text-emerald-600">Aktif</b></span><span class="rounded-lg border px-3 py-2 text-center font-semibold">Gateway <b class="text-emerald-600">Aktif</b></span></div>
             </div>
-            <div class="flex items-center justify-between rounded-xl bg-violet-50 px-5"><div><p class="text-xs font-black text-slate-800">Butuh Bantuan?</p><p class="mt-1 text-[10px] text-slate-500">Tim support siap membantu Anda 24/7</p></div><button class="rounded-lg bg-violet-700 px-4 py-2 text-[10px] font-bold text-white">Chat Sekarang →</button></div>
+            <div class="relative flex items-center justify-between rounded-xl bg-violet-50 px-5" x-data="{ helpOpen:false }">
+                <div><p class="text-xs font-black text-slate-800">Butuh Bantuan?</p><p class="mt-1 text-[10px] text-slate-500">Pusat bantuan Bless POS</p></div>
+                <button type="button" @click="helpOpen=!helpOpen" :aria-expanded="helpOpen.toString()" class="rounded-lg bg-violet-700 px-4 py-2 text-[10px] font-bold text-white hover:bg-violet-800">Chat Sekarang →</button>
+                <div x-show="helpOpen" x-cloak @click.outside="helpOpen=false" class="absolute bottom-14 right-3 z-20 w-72 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl">
+                    <p class="text-sm font-black text-slate-800">Pusat Bantuan</p>
+                    @if(config('services.blesspos_support_whatsapp'))
+                        <p class="mt-2 text-xs leading-5 text-slate-500">Hubungi tim support melalui WhatsApp.</p>
+                        <a target="_blank" rel="noopener noreferrer" href="https://wa.me/{{ preg_replace('/\D+/', '', config('services.blesspos_support_whatsapp')) }}?text={{ rawurlencode('Halo Bless POS, saya membutuhkan bantuan.') }}" class="mt-3 inline-block rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Buka WhatsApp</a>
+                    @else
+                        <p class="mt-2 text-xs leading-5 text-slate-500">Nomor WhatsApp support belum dikonfigurasi. Admin dapat mengaturnya melalui variabel BLESSPOS_SUPPORT_WHATSAPP.</p>
+                    @endif
+                </div>
+            </div>
         </div>
     </div>
 </x-app-layout>

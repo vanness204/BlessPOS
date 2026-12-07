@@ -114,7 +114,31 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                   ),
                   const SizedBox(height: 14),
                   Expanded(
-                    child: ListView.separated(
+                    child: loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : loadError != null
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(loadError!, textAlign: TextAlign.center),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          loading = true;
+                                          loadError = null;
+                                        });
+                                        _loadOutlets();
+                                      },
+                                      child: const Text('Coba Lagi'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : outlets.isEmpty
+                                ? const Center(child: Text('Belum ada outlet aktif.'))
+                                : ListView.separated(
                       itemCount: outlets.length,
                       separatorBuilder: (context, index) =>
                       const SizedBox(height: 12),

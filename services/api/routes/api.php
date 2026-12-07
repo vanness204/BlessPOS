@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\OutletController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Controllers\Api\V1\OperationsController;
 
 Route::prefix('v1')->group(function () {
 
@@ -30,10 +31,31 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::get('/outlets', [OutletController::class, 'index']);
         Route::get('/outlets/{outlet}/employees', [EmployeeController::class, 'index']);
+        Route::post('/outlets/{outlet}/employees', [EmployeeController::class, 'store']);
+        Route::post('/outlets/{outlet}/employees/{employee}/verify-pin', [EmployeeController::class, 'verifyPin']);
         Route::get('/outlets/{outlet}/products', [ProductController::class, 'index']);
         Route::get('/products', [ProductController::class, 'index']);
         Route::post('/sales', [SaleController::class, 'store']);
         Route::get('/sales', [SaleController::class, 'index']);
+        Route::get('/categories', [OperationsController::class, 'categories']);
+        Route::post('/categories', [OperationsController::class, 'storeCategory']);
+        Route::get('/warehouses', [OperationsController::class, 'warehouses']);
+        Route::post('/products', [OperationsController::class, 'storeProduct']);
+        Route::get('/suppliers', [OperationsController::class, 'suppliers']);
+        Route::post('/suppliers', [OperationsController::class, 'storeSupplier']);
+        Route::get('/customers', [OperationsController::class, 'customers']);
+        Route::post('/customers', [OperationsController::class, 'storeCustomer']);
+        Route::get('/outlets/{outlet}/inventory', [OperationsController::class, 'inventory']);
+        Route::post('/outlets/{outlet}/inventory/adjustments', [OperationsController::class, 'adjustInventory']);
+        Route::get('/outlets/{outlet}/settings', [OperationsController::class, 'settings']);
+        Route::patch('/outlets/{outlet}/settings', [OperationsController::class, 'updateSettings']);
+        Route::get('/outlets/{outlet}/attendances', [OperationsController::class, 'attendances']);
+        Route::post('/outlets/{outlet}/attendances', [OperationsController::class, 'storeAttendance']);
+        Route::get('/purchases', [OperationsController::class, 'purchases']);
+        Route::get('/purchases/{purchase}', [OperationsController::class, 'showPurchase']);
+        Route::post('/purchases', [OperationsController::class, 'storePurchase']);
+        Route::post('/purchases/{purchase}/receive', [OperationsController::class, 'receivePurchase']);
+        Route::get('/reports', [OperationsController::class, 'reports']);
 
     });
 

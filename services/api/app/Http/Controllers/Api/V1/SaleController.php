@@ -33,9 +33,8 @@ class SaleController extends Controller
             'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'items.*.variant_id' => ['required', 'integer', 'exists:product_variants,id'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'payment_method' => ['required', 'string', 'max:50'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
@@ -47,6 +46,16 @@ class SaleController extends Controller
         $outlet = DB::table('outlets')->where('id', $validated['outlet_id'])->where('tenant_id', $tenantId)->first();
         abort_if(!$outlet, 403, 'Outlet tidak termasuk tenant ini.');
 
+        if (!empty($validated['employee_id'])) {
+            $employeeExists = DB::table('employees')
+                ->where('id', $validated['employee_id'])
+                ->where('tenant_id', $tenantId)
+                ->where('outlet_id', $outlet->id)
+                ->where('status', 'active')
+                ->exists();
+            abort_unless($employeeExists, 422, 'Karyawan tidak terdaftar pada outlet ini.');
+        }
+
         if (!empty($validated['local_id'])) {
             $existing = DB::table('sales')->where('tenant_id', $tenantId)->where('local_id', $validated['local_id'])->first();
             if ($existing) {
@@ -54,9 +63,47 @@ class SaleController extends Controller
             }
         }
 
+        $pricedItems = [];
         $subtotal = 0;
         foreach ($validated['items'] as $item) {
-            $subtotal += (float) $item['unit_price'] * (float) $item['quantity'];
+            $product = DB::table('products')
+                ->where('id', $item['product_id'])
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->first();
+            $variant = DB::table('product_variants')
+                ->where('id', $item['variant_id'])
+                ->where('product_id', $item['product_id'])
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->first();
+            $availableAtOutlet = DB::table('product_outlets')
+                ->where('tenant_id', $tenantId)
+                ->where('outlet_id', $outlet->id)
+                ->where('product_id', $item['product_id'])
+                ->where('is_available', true)
+                ->exists();
+            $price = DB::table('outlet_product_prices')
+                ->where('tenant_id', $tenantId)
+                ->where('outlet_id', $outlet->id)
+                ->where('product_variant_id', $item['variant_id'])
+                ->where('is_active', true)
+                ->first();
+
+            if (!$product || !$variant || !$availableAtOutlet || !$price) {
+                throw ValidationException::withMessages([
+                    'items' => 'Produk tidak tersedia pada outlet atau harga belum diatur.',
+                ]);
+            }
+
+            $item['unit_price'] = (float) $price->selling_price;
+            $item['unit_cost'] = (float) ($price->cost_price ?? 0);
+            $item['product_name'] = $product->name;
+            $item['variant_name'] = $variant->name;
+            $subtotal += $item['unit_price'] * (float) $item['quantity'];
+            $pricedItems[] = $item;
         }
 
         $discount = (float) ($validated['discount_amount'] ?? 0);
@@ -66,7 +113,7 @@ class SaleController extends Controller
             throw ValidationException::withMessages(['paid_amount' => 'Jumlah pembayaran kurang dari total transaksi.']);
         }
 
-        $sale = DB::transaction(function () use ($validated, $tenantId, $subtotal, $discount, $grandTotal, $paidAmount, $request) {
+        $sale = DB::transaction(function () use ($validated, $pricedItems, $tenantId, $outlet, $subtotal, $discount, $grandTotal, $paidAmount, $request) {
             $invoice = 'INV-' . now()->format('YmdHis') . '-' . Str::upper(Str::random(4));
             $saleId = DB::table('sales')->insertGetId([
                 'tenant_id' => $tenantId,
@@ -81,7 +128,7 @@ class SaleController extends Controller
                 'payment_status' => 'paid',
                 'sold_at' => now(),
                 'synced_at' => now(),
-                'item_count' => count($validated['items']),
+                'item_count' => array_sum(array_column($pricedItems, 'quantity')),
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
                 'tax_amount' => 0,
@@ -96,25 +143,41 @@ class SaleController extends Controller
                 'updated_at' => now(),
             ]);
 
-            foreach ($validated['items'] as $item) {
-                $product = DB::table('products')->where('tenant_id', $tenantId)->where('id', $item['product_id'])->first();
-                $variantName = null;
-                if (!empty($item['variant_id'])) {
-                    $variantName = DB::table('product_variants')->where('tenant_id', $tenantId)->where('id', $item['variant_id'])->value('name');
-                }
+            $inventory = DB::table('outlet_inventory_settings')
+                ->where('tenant_id', $tenantId)
+                ->where('outlet_id', $outlet->id)
+                ->first();
+            $warehouseId = $inventory?->default_warehouse_id;
+
+            foreach ($pricedItems as $item) {
                 $quantity = (float) $item['quantity'];
                 $unitPrice = (float) $item['unit_price'];
+                $balance = $warehouseId
+                    ? DB::table('stock_balances')
+                        ->where('tenant_id', $tenantId)
+                        ->where('warehouse_id', $warehouseId)
+                        ->where('product_variant_id', $item['variant_id'])
+                        ->lockForUpdate()
+                        ->first()
+                    : null;
+
+                if ($inventory?->stock_tracking_enabled && ! $inventory->allow_negative_stock &&
+                    (! $balance || ((float) $balance->quantity_on_hand - (float) $balance->quantity_reserved) < $quantity)) {
+                    throw ValidationException::withMessages([
+                        'items' => "Stok {$item['product_name']} tidak mencukupi.",
+                    ]);
+                }
 
                 DB::table('sale_items')->insert([
                     'tenant_id' => $tenantId,
                     'sale_id' => $saleId,
                     'product_id' => $item['product_id'],
                     'product_variant_id' => $item['variant_id'] ?? null,
-                    'product_name' => $product?->name ?? 'Produk',
-                    'variant_name' => $variantName,
+                    'product_name' => $item['product_name'],
+                    'variant_name' => $item['variant_name'],
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
-                    'unit_cost' => 0,
+                    'unit_cost' => $item['unit_cost'],
                     'discount_amount' => 0,
                     'tax_amount' => 0,
                     'subtotal' => $quantity * $unitPrice,
@@ -122,6 +185,28 @@ class SaleController extends Controller
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+                if ($balance && $inventory?->stock_tracking_enabled) {
+                    $quantityAfter = (float) $balance->quantity_on_hand - $quantity;
+                    DB::table('stock_balances')->where('id', $balance->id)->update([
+                        'quantity_on_hand' => $quantityAfter,
+                        'updated_at' => now(),
+                    ]);
+                    DB::table('stock_movements')->insert([
+                        'tenant_id' => $tenantId,
+                        'warehouse_id' => $warehouseId,
+                        'product_variant_id' => $item['variant_id'],
+                        'movement_type' => 'sale',
+                        'quantity_change' => -$quantity,
+                        'quantity_before' => $balance->quantity_on_hand,
+                        'quantity_after' => $quantityAfter,
+                        'unit_cost' => $item['unit_cost'],
+                        'reference_number' => $invoice,
+                        'created_by' => $request->user()->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
             }
 
             DB::table('sale_payments')->insert([

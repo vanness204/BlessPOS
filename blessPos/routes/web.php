@@ -42,6 +42,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/reservations', [FeatureController::class, 'reservations'])->name('reservations.index');
     Route::get('/loyalty', [FeatureController::class, 'loyalty'])->name('loyalty.index');
     Route::get('/gift-cards', [FeatureController::class, 'giftCards'])->name('gift-cards.index');
+    Route::get('/subscription', [FeatureController::class, 'subscription'])->name('subscription.index');
+    Route::get('/subscription/checkout', [FeatureController::class, 'subscriptionCheckout'])->name('subscription.checkout');
+    Route::post('/subscription/checkout/simulate', [FeatureController::class, 'simulateSubscriptionPayment'])->name('subscription.checkout.simulate');
 
     Route::middleware('role:bless-pos-super-admin,foodcourt-owner-admin')->group(function () {
         Route::get('/foodcourts', [ManagementController::class, 'foodcourts'])->name('foodcourts.index');

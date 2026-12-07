@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:mobile_desktop/features/pos/presentation/pages/pos_page.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/features/dashboard/presentation/pages/main_navigation_page.dart';
 
 const Color pinNavy = Color(0xFF142D4E);
 const Color pinTeal = Color(0xFF0D9488);
@@ -21,6 +22,7 @@ class PinPage extends StatefulWidget {
 
 class _PinPageState extends State<PinPage> {
   String pin = '';
+  bool verifying = false;
 
   void addDigit(String digit) {
     if (pin.length >= 6) return;
@@ -38,13 +40,34 @@ class _PinPageState extends State<PinPage> {
     });
   }
 
-  void verifyPin() {
+  Future<void> verifyPin() async {
     if (pin.length != 6) return;
 
+    setState(() => verifying = true);
+    try {
+      final outletId = widget.outlet['id'] ?? '0';
+      final employeeId = widget.employee['id'] ?? '0';
+      await ApiClient.post(
+        '/outlets/$outletId/employees/$employeeId/verify-pin',
+        {'pin': pin},
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        verifying = false;
+        pin = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString()), backgroundColor: Colors.red),
+      );
+      return;
+    }
+
+    if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (context) => PosPage(
+        builder: (context) => MainNavigationPage(
           outlet: widget.outlet,
           employee: widget.employee,
         ),
@@ -195,7 +218,7 @@ class _PinPageState extends State<PinPage> {
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: pin.length == 6 ? verifyPin : null,
+                      onPressed: pin.length == 6 && !verifying ? verifyPin : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: pinTeal,
                         foregroundColor: Colors.white,
@@ -204,13 +227,19 @@ class _PinPageState extends State<PinPage> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Konfirmasi PIN',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      child: verifying
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'Konfirmasi PIN',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(height: 20),

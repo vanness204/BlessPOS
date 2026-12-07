@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:mobile_desktop/core/api/api_client.dart';
 import 'payment_page.dart';
 
 const Color posNavy = Color(0xFF142D4E);
@@ -10,6 +11,8 @@ class PosProduct {
   final String name;
   final String category;
   final int price;
+  final int variantId;
+  final int stock;
   final IconData icon;
 
   const PosProduct({
@@ -17,6 +20,8 @@ class PosProduct {
     required this.name,
     required this.category,
     required this.price,
+    required this.variantId,
+    required this.stock,
     required this.icon,
   });
 }
@@ -39,26 +44,49 @@ class _PosPageState extends State<PosPage> {
   String selectedCategory = 'Semua';
 
   final Map<int, int> cart = {};
+  List<PosProduct> products = [];
+  bool loadingProducts = true;
+  String? productsError;
+  List<String> get categories => [
+        'Semua',
+        ...products.map((product) => product.category).where((category) => category.isNotEmpty).toSet(),
+      ];
 
-  final List<PosProduct> products = const [
-    PosProduct(id: 1, name: 'Nasi Goreng', category: 'Makanan', price: 25000, icon: Icons.rice_bowl),
-    PosProduct(id: 2, name: 'Mie Goreng', category: 'Makanan', price: 22000, icon: Icons.ramen_dining),
-    PosProduct(id: 3, name: 'Ayam Geprek', category: 'Makanan', price: 28000, icon: Icons.restaurant),
-    PosProduct(id: 4, name: 'Nasi Ayam', category: 'Makanan', price: 30000, icon: Icons.lunch_dining),
-    PosProduct(id: 5, name: 'Es Teh', category: 'Minuman', price: 8000, icon: Icons.local_cafe),
-    PosProduct(id: 6, name: 'Kopi Susu', category: 'Minuman', price: 18000, icon: Icons.coffee),
-    PosProduct(id: 7, name: 'Jus Jeruk', category: 'Minuman', price: 15000, icon: Icons.local_drink),
-    PosProduct(id: 8, name: 'Air Mineral', category: 'Minuman', price: 5000, icon: Icons.water_drop),
-    PosProduct(id: 9, name: 'Kentang Goreng', category: 'Snack', price: 16000, icon: Icons.fastfood),
-    PosProduct(id: 10, name: 'Roti Bakar', category: 'Snack', price: 18000, icon: Icons.bakery_dining),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
 
-  final List<String> categories = [
-    'Semua',
-    'Makanan',
-    'Minuman',
-    'Snack',
-  ];
+  Future<void> _loadProducts() async {
+    try {
+      final outletId = widget.outlet['id'] ?? '0';
+      final response = await ApiClient.get('/outlets/$outletId/products');
+      final rows = response['data'] as List<dynamic>;
+      if (!mounted) return;
+      setState(() {
+        products = rows.map((row) {
+          final item = row as Map<String, dynamic>;
+          return PosProduct(
+            id: int.parse(item['id'].toString()),
+            variantId: int.parse(item['variant_id'].toString()),
+            name: item['name']?.toString() ?? '-',
+            category: item['category']?.toString() ?? 'Lainnya',
+            price: (item['selling_price'] as num? ?? 0).round(),
+            stock: (item['stock'] as num? ?? 0).floor(),
+            icon: Icons.restaurant_menu_rounded,
+          );
+        }).where((product) => product.stock > 0).toList();
+        loadingProducts = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        loadingProducts = false;
+        productsError = error.toString();
+      });
+    }
+  }
 
   int get totalItems => cart.values.fold(0, (sum, qty) => sum + qty);
 
@@ -108,6 +136,7 @@ class _PosPageState extends State<PosPage> {
         .where((product) => (cart[product.id] ?? 0) > 0)
         .map((product) => {
               'id': product.id,
+              'variant_id': product.variantId,
               'name': product.name,
               'price': product.price,
               'quantity': cart[product.id]!,
@@ -577,7 +606,13 @@ class _PosPageState extends State<PosPage> {
                               ),
                               const SizedBox(height: 16),
                               Expanded(
-                                child: GridView.builder(
+                                child: loadingProducts
+                                    ? const Center(child: CircularProgressIndicator())
+                                    : productsError != null
+                                        ? Center(child: Text(productsError!))
+                                        : filteredProducts.isEmpty
+                                            ? const Center(child: Text('Belum ada produk tersedia di outlet ini.'))
+                                            : GridView.builder(
                                   itemCount: filteredProducts.length,
                                   gridDelegate:
                                       SliverGridDelegateWithFixedCrossAxisCount(

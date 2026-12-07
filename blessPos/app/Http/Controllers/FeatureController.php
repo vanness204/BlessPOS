@@ -6,6 +6,8 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\Tenant;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class FeatureController extends Controller
@@ -72,5 +74,53 @@ class FeatureController extends Controller
             'description' => 'Terbitkan voucher, pantau saldo, dan validasi penggunaan gift card.',
             'stats' => [['Gift Card Aktif', '0'], ['Saldo Aktif', 'Rp 0'], ['Terjual', '0']],
         ]);
+    }
+
+    public function subscription(): View
+    {
+        return view('features.subscription', ['plan' => $this->availablePlan()]);
+    }
+
+    public function subscriptionCheckout(): View
+    {
+        return view('features.subscription-checkout', [
+            'plan' => $this->availablePlan(),
+            'demoPaymentsEnabled' => $this->demoPaymentsEnabled(),
+        ]);
+    }
+
+    public function simulateSubscriptionPayment(Request $request): RedirectResponse
+    {
+        abort_unless($this->demoPaymentsEnabled(), 404);
+
+        $validated = $request->validate([
+            'outcome' => ['required', 'in:success,failed'],
+        ]);
+
+        return redirect()
+            ->route('subscription.checkout')
+            ->with('demoPaymentResult', $validated['outcome']);
+    }
+
+    private function demoPaymentsEnabled(): bool
+    {
+        return config('services.blesspos_subscription_payment_mode') === 'demo'
+            && app()->environment(['local', 'testing']);
+    }
+
+    private function availablePlan(): array
+    {
+        return [
+            'name' => 'Bless POS All in One',
+            'description' => 'Paket lengkap untuk mengelola penjualan dan operasional bisnis.',
+            'price' => 2500000,
+            'billing' => 'per tahun',
+            'features' => [
+                'Kasir dan transaksi POS',
+                'Produk, inventory, dan pembelian',
+                'Karyawan, absensi, dan laporan',
+                'Dukungan untuk operasional multi-outlet',
+            ],
+        ];
     }
 }
