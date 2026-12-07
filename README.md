@@ -686,57 +686,201 @@ flutter test
 
 ---
 
+
 ## 13. Backlog
 
-Daftar pengembangan berikut merupakan pekerjaan yang masih perlu diselesaikan.
+Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perlu diselesaikan pada BlessPOS.
 
 ### 13.1 Sinkronisasi dan Database
 
-- [ ] Lengkapi sinkronisasi offline untuk pembayaran non-tunai.
-- [ ] Tangani konflik stok antarperangkat.
-- [ ] Tambahkan indikator koneksi global.
-- [ ] Tambahkan mekanisme retry dan push antrean offline.
-- [ ] Verifikasi MySQL dan seluruh migrasi produksi.
-- [ ] Pastikan isolasi tenant dan hak akses berjalan dengan benar.
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Pekerjaan</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Lengkapi sinkronisasi offline untuk pembayaran non-tunai</td><td align="center">🔴</td></tr>
+        <tr><td align="center">2</td><td>Tangani konflik stok antarperangkat</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Tambahkan indikator koneksi global</td><td align="center">🔴</td></tr>
+        <tr><td align="center">4</td><td>Tambahkan mekanisme retry dan push antrean offline</td><td align="center">🔴</td></tr>
+        <tr><td align="center">5</td><td>Verifikasi MySQL dan seluruh migrasi produksi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">6</td><td>Pastikan isolasi tenant dan hak akses berjalan dengan benar</td><td align="center">🔴</td></tr>
+    </tbody>
+</table>
 
 ### 13.2 POS dan Operasional
 
-- [ ] Tambahkan fitur cetak struk.
-- [ ] Tambahkan fitur cetak tiket dapur.
-- [ ] Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create.
-- [ ] Selesaikan fitur shift karyawan.
-- [ ] Selesaikan status reservasi.
-- [ ] Selesaikan penukaran poin loyalitas.
-- [ ] Selesaikan penukaran gift card.
-- [ ] Lengkapi detail transaksi.
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Pekerjaan</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Tambahkan fitur cetak struk</td><td align="center">🔴</td></tr>
+        <tr><td align="center">2</td><td>Tambahkan fitur cetak tiket dapur</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create</td><td align="center">🔴</td></tr>
+        <tr><td align="center">4</td><td>Selesaikan fitur shift karyawan</td><td align="center">🔴</td></tr>
+        <tr><td align="center">5</td><td>Selesaikan status reservasi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">6</td><td>Selesaikan penukaran poin loyalitas</td><td align="center">🔴</td></tr>
+        <tr><td align="center">7</td><td>Selesaikan penukaran gift card</td><td align="center">🔴</td></tr>
+        <tr><td align="center">8</td><td>Lengkapi detail transaksi</td><td align="center">🔴</td></tr>
+    </tbody>
+</table>
 
 ### 13.3 Pembayaran
 
-- [ ] Integrasikan QRIS dengan payment gateway.
-- [ ] Integrasikan transfer dengan payment gateway.
-- [ ] Lengkapi sinkronisasi pembayaran non-tunai.
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Pekerjaan</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Integrasikan QRIS dengan payment gateway</td><td align="center">🔴</td></tr>
+        <tr><td align="center">2</td><td>Integrasikan transfer dengan payment gateway</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Lengkapi sinkronisasi pembayaran non-tunai</td><td align="center">🔴</td></tr>
+    </tbody>
+</table>
 
 ### 13.4 Aplikasi Mobile dan Desktop
 
-- [ ] Perluas laporan mobile.
-- [ ] Tambahkan fitur ekspor dan berbagi laporan.
-- [ ] Selesaikan target Windows Flutter.
-- [ ] Buat installer aplikasi Windows.
-- [ ] Tambahkan mekanisme pembaruan aplikasi.
-- [ ] Uji build Android versi rilis.
-- [ ] Dokumentasikan proses distribusi aplikasi.
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Pekerjaan</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Perluas laporan mobile</td><td align="center">🔴</td></tr>
+        <tr><td align="center">2</td><td>Tambahkan fitur ekspor dan berbagi laporan</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Selesaikan target Windows Flutter</td><td align="center">🔴</td></tr>
+        <tr><td align="center">4</td><td>Buat installer aplikasi Windows</td><td align="center">🔴</td></tr>
+        <tr><td align="center">5</td><td>Tambahkan mekanisme pembaruan aplikasi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">6</td><td>Uji build Android versi rilis</td><td align="center">🔴</td></tr>
+        <tr><td align="center">7</td><td>Dokumentasikan proses distribusi aplikasi</td><td align="center">🔴</td></tr>
+    </tbody>
+</table>
 
 ### 13.5 Keamanan dan Produksi
 
-- [ ] Siapkan konfigurasi HTTPS.
-- [ ] Siapkan environment production.
-- [ ] Implementasikan backup database otomatis.
-- [ ] Siapkan prosedur pemulihan database.
-- [ ] Lakukan pengujian end-to-end sebelum deployment produksi.
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Pekerjaan</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Siapkan konfigurasi HTTPS</td><td align="center">🔴</td></tr>
+        <tr><td align="center">2</td><td>Siapkan environment production</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Implementasikan backup database otomatis</td><td align="center">🔴</td></tr>
+        <tr><td align="center">4</td><td>Siapkan prosedur pemulihan database</td><td align="center">🔴</td></tr>
+        <tr><td align="center">5</td><td>Lakukan pengujian end-to-end sebelum deployment produksi</td><td align="center">🔴</td></tr>
+    </tbody>
+</table>
 
----
+### 13.6 Penyempurnaan Fitur dan Perbaikan Sistem
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">No.</th>
+            <th align="left">Modul</th>
+            <th align="left">Pekerjaan / Perbaikan</th>
+            <th align="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">1</td><td>Pembelian</td><td>Tambahkan fitur pemesanan barang dengan status belum dibayar sampai barang diterima</td><td align="center">🔴</td></tr>
+        <tr>
+    <td align="center">2</td>
+    <td>Pembelian</td>
+    <td>
+        Tambahkan alur penerimaan barang dengan tahapan pemeriksaan kondisi dan jumlah barang terlebih dahulu.
+        Setelah pemeriksaan selesai, lakukan pembayaran. Barang hanya dapat dimasukkan ke stok
+        setelah pembayaran berhasil dikonfirmasi.
+    </td>
+    <td align="center">🔴</td>
+</tr>
+        <tr><td align="center">2</td><td>Voucher</td><td>Perbaiki fitur penggunaan voucher agar dapat diterapkan pada transaksi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Reservasi</td><td>Tambahkan aksi untuk menandai pelanggan yang sudah datang dan menempati tempat reservasi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">4</td><td>Voucher</td><td>Tambahkan aksi untuk mengambil atau mengklaim voucher oleh pelanggan</td><td align="center">🔴</td></tr>
+        <tr><td align="center">5</td><td>Loyalty Program</td><td>Perjelas alur penggunaan loyalty program, mulai dari mendapatkan poin hingga menukarkan poin</td><td align="center">🔴</td></tr>
+        <tr><td align="center">6</td><td>Laporan Excel</td><td>Perbaiki file hasil ekspor Excel yang corrupt dan tidak dapat dibuka</td><td align="center">🔴</td></tr>
+        <tr><td align="center">7</td><td>Profil</td><td>Perbaiki navigasi setelah menyimpan perubahan profil agar kembali ke halaman profil yang benar</td><td align="center">🔴</td></tr>
+        <tr><td align="center">8</td><td>Absensi</td><td>Tambahkan tampilan riwayat absensi karyawan agar dapat dilihat oleh pengelola tenant</td><td align="center">🔴</td></tr>
+        <tr><td align="center">9</td><td>Absensi</td><td>Tampilkan jam masuk dan jam keluar dalam bentuk tabel untuk Admin dan Pemilik Tenant</td><td align="center">🔴</td></tr>
+        <tr><td align="center">10</td><td>Karyawan</td><td>Ubah pilihan jabatan menjadi dropdown dan simpan ke database dengan jabatan default Kasir</td><td align="center">🔴</td></tr>
+        <tr><td align="center">11</td><td>Admin</td><td>Berikan hak akses kepada Admin untuk menambahkan dan mengelola seluruh data yang diperlukan</td><td align="center">🔴</td></tr>
+        <tr><td align="center">12</td><td>Produk</td><td>Tambahkan dropdown kategori default untuk produk tanpa kategori, yaitu Makanan atau Minuman</td><td align="center">🔴</td></tr>
+        <tr><td align="center">13</td><td>Inventory</td><td>Jika stok berada di bawah atau sama dengan batas minimum, tampilkan status Stok Menipis</td><td align="center">🔴</td></tr>
+        <tr><td align="center">14</td><td>Inventory</td><td>Jika stok mencapai 0, tampilkan status Habis tanpa menonaktifkan produk</td><td align="center">🔴</td></tr>
+        <tr><td align="center">15</td><td>Absensi</td><td>Tambahkan tiga status absensi: Hadir, Terlambat, dan Alpha</td><td align="center">🔴</td></tr>
+        <tr><td align="center">16</td><td>Absensi</td><td>Jika karyawan terlambat, wajib memberikan laporan kepada Pemilik Tenant</td><td align="center">🔴</td></tr>
+        <tr><td align="center">17</td><td>Absensi</td><td>Jika karyawan tidak masuk dan tidak memberikan laporan dalam waktu 24 jam, status otomatis menjadi Alpha</td><td align="center">🔴</td></tr>
+        <tr><td align="center">18</td><td>Absensi</td><td>Atur status default absensi menjadi Alpha sebelum karyawan melakukan absensi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">19</td><td>POS</td><td>Tambahkan gambar produk pada halaman transaksi POS agar produk lebih mudah dikenali</td><td align="center">🔴</td></tr>
+        <tr>
+    <td align="center">20</td>
+    <td>Retur Barang ke Supplier</td>
+    <td>
+        Buat fitur pengembalian barang kepada supplier apabila terdapat barang rusak
+        atau mendekati tanggal kedaluwarsa (expired). Sediakan form retur yang berisi
+        supplier, tanggal retur, barang, jumlah barang yang dikembalikan, tanggal expired,
+        alasan retur, dan keterangan tambahan. Jumlah barang yang diretur tidak boleh
+        melebihi stok yang tersedia. Setelah retur dikonfirmasi, stok barang otomatis
+        berkurang sesuai jumlah yang dikembalikan dan transaksi retur tersimpan dalam
+        riwayat retur supplier.
+    </td>
+    <td align="center">🔴</td>
+</tr>
+<tr>
+    <td align="center">21</td>
+    <td>Informasi Tanggal Expired Barang</td>
+    <td>
+        Tambahkan kolom tanggal expired pada tabel barang dan tampilkan tanggal
+        kedaluwarsa setiap barang. Jika satu jenis barang memiliki beberapa tanggal
+        expired atau batch berbeda, sistem harus menyimpan dan menampilkan stok
+        berdasarkan batch beserta tanggal expired masing-masing. Berikan indikator
+        untuk barang yang mendekati expired dan barang yang sudah expired agar
+        memudahkan admin melakukan pemeriksaan serta retur kepada supplier.
+    </td>
+    <td align="center">🔴</td>
+</tr>
+    </tbody>
+</table>
+
+### 13.7 Keterangan Status
+
+<table>
+    <thead>
+        <tr bgcolor="#E8F1FC">
+            <th align="center">Indikator</th>
+            <th align="left">Keterangan</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td align="center">🟢</td><td>Selesai / sudah tersedia</td></tr>
+        <tr><td align="center">🟡</td><td>Sedang dikerjakan / parsial</td></tr>
+        <tr><td align="center">🔴</td><td>Belum dikerjakan / memerlukan perbaikan</td></tr>
+    </tbody>
+</table>
+
+**Catatan:** Status backlog perlu diperbarui sesuai perkembangan implementasi dan hasil pengujian pada masing-masing platform.
 
 <p align="center">
     <strong>BlessPOS</strong><br>
     <sub>Integrated Point of Sale and Business Management System</sub>
+    <strong><sub>DIBUAT OLEH Senko :)</sub></strong>
 </p>
