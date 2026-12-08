@@ -866,6 +866,11 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
             </td>
             <td align="center">🟢</td>
         </tr>
+        <tr>
+            <td align="center">23</td>
+            <td>Stok Pembelian maksimal sesuai dengan yanmg ada di data stok</td>
+            <td align="center">🔴</td>
+        </tr>
     </tbody>
 </table>
 
