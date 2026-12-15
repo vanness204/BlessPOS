@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Models\Transaction;
 use Dompdf\Dompdf;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,8 +28,9 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ManagementController extends Controller
 {
@@ -213,8 +215,15 @@ class ManagementController extends Controller
         $tenantIds = $this->tenantIds();
         $products = Product::whereIn('tenant_id', $tenantIds)->with('category')->latest()->paginate(15);
         $categories = Category::whereIn('tenant_id', $tenantIds)->get();
+        $productBatches = DB::table('product_batches')
+            ->whereIn('tenant_id', $tenantIds)
+            ->whereIn('product_id', $products->getCollection()->pluck('id'))
+            ->where('quantity_available', '>', 0)
+            ->orderBy('expiry_date')
+            ->get(['id', 'product_id', 'expiry_date', 'quantity_available'])
+            ->groupBy('product_id');
 
-        return view('management.products', compact('products', 'categories'));
+        return view('management.products', compact('products', 'categories', 'productBatches'));
     }
 
     public function storeProduct(Request $request): RedirectResponse
@@ -231,8 +240,16 @@ class ManagementController extends Controller
             'selling_price' => ['required', 'numeric', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
+            'expiry_date' => ['nullable', 'date'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
+        if (! empty($data['expiry_date']) && (int) $data['stock'] === 0) {
+            throw ValidationException::withMessages([
+                'expiry_date' => 'Isi stok awal terlebih dahulu sebelum menetapkan tanggal kedaluwarsa.',
+            ]);
+        }
+        $expiryDate = $data['expiry_date'] ?? null;
+        unset($data['expiry_date']);
         if (in_array($data['category_id'], ['default:makanan', 'default:minuman'], true)) {
             $categoryName = $data['category_id'] === 'default:makanan' ? 'Makanan' : 'Minuman';
             $category = Category::firstOrCreate(
@@ -250,7 +267,22 @@ class ManagementController extends Controller
         }
         $data['tenant_id'] = $tenantId;
         $data['is_active'] = true;
-        Product::create($data);
+        DB::transaction(function () use ($data, $expiryDate, $tenantId): void {
+            $product = Product::create($data);
+            if ($expiryDate) {
+                DB::table('product_batches')->insert([
+                    'tenant_id' => $tenantId,
+                    'product_id' => $product->id,
+                    'purchase_id' => null,
+                    'purchase_item_id' => null,
+                    'expiry_date' => $expiryDate,
+                    'quantity_received' => $product->stock,
+                    'quantity_available' => $product->stock,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
 
         return back()->with('success', 'Produk berhasil ditambahkan.');
     }
@@ -403,6 +435,77 @@ class ManagementController extends Controller
         return view('management.employees', compact('employees', 'activeEmployees', 'attendance', 'tenants'));
     }
 
+    public function exportEmployeesExcel(): BinaryFileResponse
+    {
+        $employees = $this->employeesForExport();
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Karyawan');
+        $sheet->fromArray(['Tenant', 'Nama', 'Jabatan', 'Telepon', 'Tanggal mulai', 'Status'], null, 'A1');
+        $sheet->getStyle('A1:F1')->getFont()->setBold(true);
+        $sheet->freezePane('A2');
+
+        foreach ($employees as $index => $employee) {
+            $row = $index + 2;
+            $positionColors = match ($employee->position) {
+                'Kasir' => ['fill' => 'D1FAE5', 'font' => '065F46'],
+                'Barista' => ['fill' => 'E0F2FE', 'font' => '075985'],
+                'Koki' => ['fill' => 'FEF3C7', 'font' => '92400E'],
+                'Supervisor' => ['fill' => 'EDE9FE', 'font' => '5B21B6'],
+                'Manajer' => ['fill' => 'FCE7F3', 'font' => '9D174D'],
+                default => ['fill' => 'F1F5F9', 'font' => '475569'],
+            };
+            foreach ([
+                'A' => $employee->tenant?->name ?? '-',
+                'B' => $employee->name,
+                'C' => $employee->position ?: '-',
+                'D' => $employee->phone ?: '-',
+                'E' => $employee->hire_date?->format('Y-m-d') ?? '-',
+                'F' => $employee->is_active ? 'Aktif' : 'Nonaktif',
+            ] as $column => $value) {
+                $sheet->setCellValueExplicit($column.$row, $value, DataType::TYPE_STRING);
+            }
+            $sheet->getStyle('A'.$row.':F'.$row)->getFill()->applyFromArray([
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => $positionColors['fill']],
+            ]);
+            $sheet->getStyle('C'.$row)->applyFromArray([
+                'font' => [
+                    'bold' => true,
+                    'color' => ['rgb' => $positionColors['font']],
+                ],
+            ]);
+        }
+
+        return $this->downloadSpreadsheet(
+            $spreadsheet,
+            'daftar-karyawan-'.now()->format('Ymd-His').'.xlsx'
+        );
+    }
+
+    public function exportEmployeesPdf(): Response
+    {
+        $pdf = new Dompdf;
+        $pdf->loadHtml(view('management.employees-pdf', [
+            'employees' => $this->employeesForExport(),
+        ])->render(), 'UTF-8');
+        $pdf->setPaper('A4', 'landscape');
+        $pdf->render();
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="daftar-karyawan-'.now()->format('Ymd-His').'.pdf"',
+        ]);
+    }
+
+    private function employeesForExport(): Collection
+    {
+        return Employee::whereIn('tenant_id', $this->tenantIds())
+            ->with('tenant')
+            ->orderBy('name')
+            ->get();
+    }
+
     public function storeEmployee(Request $request): RedirectResponse
     {
         $user = auth()->user();
@@ -524,7 +627,7 @@ class ManagementController extends Controller
         ));
     }
 
-    public function exportReportsExcel(Request $request): StreamedResponse
+    public function exportReportsExcel(Request $request): BinaryFileResponse
     {
         $transactions = $this->reportTransactions($request)->latest()->get();
         $spreadsheet = new Spreadsheet;
@@ -550,15 +653,37 @@ class ManagementController extends Controller
 
         foreach ($transactions as $index => $transaction) {
             $row = $index + 2;
+            $paymentMethod = strtolower($transaction->payment_method);
+            $paymentLabel = match ($paymentMethod) {
+                'cash', 'tunai' => 'Tunai',
+                'qris' => 'QRIS',
+                'card' => 'Kartu',
+                default => ucfirst($transaction->payment_method),
+            };
             foreach ([
                 'A' => $transaction->tenant?->name ?? '-',
                 'B' => $transaction->invoice_number,
                 'C' => $transaction->created_at?->format('Y-m-d H:i:s') ?? '',
                 'D' => $transaction->cashier?->name ?? '-',
-                'E' => $transaction->payment_method,
+                'E' => $paymentLabel,
                 'F' => $transaction->status,
             ] as $column => $value) {
                 $sheet->setCellValueExplicit($column.$row, $value, DataType::TYPE_STRING);
+            }
+            $paymentColors = match ($paymentMethod) {
+                'cash', 'tunai' => ['fill' => 'D1FAE5', 'font' => '065F46'],
+                'qris' => ['fill' => 'E0F2FE', 'font' => '075985'],
+                default => null,
+            };
+            if ($paymentColors !== null) {
+                $sheet->getStyle('A'.$row.':M'.$row)->getFill()->applyFromArray([
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => $paymentColors['fill']],
+                ]);
+                $sheet->getStyle('E'.$row)->getFont()->applyFromArray([
+                    'bold' => true,
+                    'color' => ['rgb' => $paymentColors['font']],
+                ]);
             }
             foreach ([
                 'G' => $transaction->subtotal,
@@ -573,12 +698,28 @@ class ManagementController extends Controller
             }
         }
 
-        return response()->streamDownload(function () use ($spreadsheet): void {
-            (new Xlsx($spreadsheet))->save('php://output');
+        return $this->downloadSpreadsheet(
+            $spreadsheet,
+            'laporan-penjualan-'.now()->format('Ymd-His').'.xlsx'
+        );
+    }
+
+    private function downloadSpreadsheet(Spreadsheet $spreadsheet, string $filename): BinaryFileResponse
+    {
+        $temporaryFile = tempnam(sys_get_temp_dir(), 'blesspos-excel-');
+        if ($temporaryFile === false) {
+            throw new \RuntimeException('Tidak dapat menyiapkan file ekspor Excel.');
+        }
+
+        try {
+            (new Xlsx($spreadsheet))->save($temporaryFile);
+        } finally {
             $spreadsheet->disconnectWorksheets();
-        }, 'laporan-penjualan-'.now()->format('Ymd-His').'.xlsx', [
+        }
+
+        return response()->download($temporaryFile, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ]);
+        ])->deleteFileAfterSend(true);
     }
 
     public function exportReportsPdf(Request $request): Response

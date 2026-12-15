@@ -1,5 +1,12 @@
 <x-app-layout>
     <x-slot name="header"><div><p class="text-sm text-slate-500">SDM dan kehadiran</p><h1 class="text-2xl font-bold text-slate-900">Karyawan</h1></div></x-slot>
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div><p class="font-semibold text-slate-800">Ekspor daftar karyawan</p><p class="text-xs text-slate-500">Unduh data sesuai tenant yang dapat Anda akses.</p></div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('employees.export.excel') }}" class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800"><span aria-hidden="true">↓</span> Excel</a>
+            <a href="{{ route('employees.export.pdf') }}" class="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-800"><span aria-hidden="true">↓</span> PDF</a>
+        </div>
+    </div>
     @if($errors->any())<div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
     <div class="grid gap-6 lg:grid-cols-[360px_1fr]">
         <div class="space-y-6">
@@ -50,7 +57,8 @@
                     @forelse($employees as $employee)
                         <tr>
                             @if(!auth()->user()->tenant_id)<td class="px-5 py-4">{{ $employee->tenant->name ?? '-' }}</td>@endif
-                            <td class="px-5 py-4 font-semibold">{{ $employee->name }}</td><td class="px-5 py-4">{{ $employee->position ?: '-' }}</td><td class="px-5 py-4">{{ $employee->hire_date?->format('d M Y') ?: '-' }}</td>
+                            @php($positionBadge = match($employee->position) { 'Kasir' => 'bg-emerald-100 text-emerald-800', 'Barista' => 'bg-sky-100 text-sky-800', 'Koki' => 'bg-amber-100 text-amber-800', 'Supervisor' => 'bg-violet-100 text-violet-800', 'Manajer' => 'bg-pink-100 text-pink-800', default => 'bg-slate-100 text-slate-700' })
+                            <td class="px-5 py-4 font-semibold">{{ $employee->name }}</td><td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $positionBadge }}">{{ $employee->position ?: '-' }}</span></td><td class="px-5 py-4">{{ $employee->hire_date?->format('d M Y') ?: '-' }}</td>
                             <td class="px-5 py-4"><span class="rounded-full px-2 py-1 text-xs {{ $employee->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                             <td class="px-5 py-4">
                                 <form method="POST" action="{{ route('employees.mobile-pin', $employee) }}" class="flex min-w-48 gap-2">

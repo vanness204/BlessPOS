@@ -135,6 +135,10 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
     </tbody>
 </table>
 
+#### Ekspor Laporan dan Karyawan
+
+Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF. Pada file Excel, warna memenuhi seluruh baris data: transaksi tunai berwarna hijau dan QRIS berwarna biru; baris karyawan dibedakan menurut jabatan (Kasir, Barista, Koki, Supervisor, atau Manajer). Ekspor mengikuti cakupan tenant pengguna.
+
 ### 3.2 Status Integrasi Website dan Mobile
 
 <table>

@@ -39,13 +39,16 @@
         @if($errors->any())
             <p class="mt-3 text-sm text-red-600">{{ $errors->first() }}</p>
         @endif
-        <div class="mt-4 flex flex-wrap gap-2">
-            <a href="{{ route('reports.export.excel', $filters) }}" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
-                Unduh Excel
-            </a>
-            <a href="{{ route('reports.export.pdf', $filters) }}" class="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800">
-                Unduh PDF
-            </a>
+        <div class="mt-4">
+            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Ekspor laporan sesuai filter</p>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('reports.export.excel', $filters) }}" class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-800">
+                    <span aria-hidden="true">↓</span> Excel
+                </a>
+                <a href="{{ route('reports.export.pdf', $filters) }}" class="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-800">
+                    <span aria-hidden="true">↓</span> PDF
+                </a>
+            </div>
         </div>
     </div>
 
@@ -81,7 +84,9 @@
                         <td class="px-5 py-4">{{ $transaction->tenant?->name ?? '-' }}</td>
                         <td class="px-5 py-4 font-semibold">{{ $transaction->invoice_number }}</td>
                         <td class="px-5 py-4">{{ $transaction->created_at->format('d M Y H:i') }}</td>
-                        <td class="px-5 py-4 uppercase">{{ $transaction->payment_method }}</td>
+                        @php($paymentBadge = match($transaction->payment_method) { 'cash' => 'bg-emerald-100 text-emerald-800', 'qris' => 'bg-sky-100 text-sky-800', 'card' => 'bg-violet-100 text-violet-800', default => 'bg-slate-100 text-slate-600' })
+                        @php($paymentLabel = match($transaction->payment_method) { 'cash' => 'Tunai', 'qris' => 'QRIS', 'card' => 'Kartu', default => ucfirst($transaction->payment_method) })
+                        <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $paymentBadge }}">{{ $paymentLabel }}</span></td>
                         <td class="px-5 py-4 text-right font-bold">Rp {{ number_format($transaction->total, 0, ',', '.') }}</td>
                     </tr>
                 @empty

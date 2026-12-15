@@ -36,7 +36,7 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Penerimaan pembelian melalui modul pembelian dan gudang.
 
 ### Modul bisnis
-- Supplier dan karyawan.
+- Supplier dan karyawan, dengan jabatan karyawan yang ditandai menggunakan warna.
 - Absensi karyawan.
 - CRM/pelanggan.
 - Reservasi.
@@ -44,6 +44,7 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Gift card.
 - Pengaturan tenant, foodcourt, pengguna, peran, dan paket langganan.
 - Laporan penjualan serta ekspor Excel/PDF.
+- Ekspor laporan penjualan dan daftar karyawan mengikuti cakupan tenant; baris Excel diberi warna berdasarkan metode pembayaran (tunai/QRIS) atau jabatan karyawan.
 
 ### Akses dan isolasi data
 - Autentikasi berbasis sesi Laravel.

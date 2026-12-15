@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\DashboardController;
@@ -27,6 +26,8 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::put('/suppliers/{supplier}', [ManagementController::class, 'updateSupplier'])->name('suppliers.update');
     Route::delete('/suppliers/{supplier}', [ManagementController::class, 'destroySupplier'])->name('suppliers.destroy');
 
+    Route::get('/employees/export/excel', [ManagementController::class, 'exportEmployeesExcel'])->name('employees.export.excel');
+    Route::get('/employees/export/pdf', [ManagementController::class, 'exportEmployeesPdf'])->name('employees.export.pdf');
     Route::get('/employees', [ManagementController::class, 'employees'])->name('employees.index');
     Route::post('/employees', [ManagementController::class, 'storeEmployee'])->name('employees.store');
     Route::patch('/employees/{employee}/status', [ManagementController::class, 'updateEmployeeStatus'])->name('employees.status');
@@ -62,6 +63,8 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::patch('/reservations/{reservation}/status', [FeatureController::class, 'updateReservationStatus'])->name('reservations.status');
     Route::get('/loyalty', [FeatureController::class, 'loyalty'])->name('loyalty.index');
     Route::post('/loyalty', [FeatureController::class, 'storeLoyaltyProgram'])->name('loyalty.store');
+    Route::put('/loyalty/{program}', [FeatureController::class, 'updateLoyaltyProgram'])->name('loyalty.update');
+    Route::patch('/loyalty/{program}/status', [FeatureController::class, 'updateLoyaltyProgramStatus'])->name('loyalty.status');
     Route::get('/gift-cards', [FeatureController::class, 'giftCards'])->name('gift-cards.index');
     Route::post('/gift-cards', [FeatureController::class, 'storeGiftCard'])->name('gift-cards.store');
     Route::post('/gift-cards/{giftCard}/redeem', [FeatureController::class, 'redeemGiftCard'])->name('gift-cards.redeem');

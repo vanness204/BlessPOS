@@ -227,6 +227,7 @@ class PosController extends Controller
                     'subtotal' => $lineSubtotal,
                 ]);
                 $product->decrement('stock', $quantity);
+                $this->consumeTrackedBatchStock((int) $product->tenant_id, (int) $product->id, $quantity);
             }
 
             if ($voucherClaim) {
@@ -275,11 +276,39 @@ class PosController extends Controller
     public function history(): View
     {
         $transactions = Transaction::whereIn('tenant_id', $this->tenantIds())
+            ->where('payment_method', '<>', 'mixed')
             ->with(['items', 'cashier'])
             ->latest()
             ->paginate(15);
 
         return view('pos.history', compact('transactions'));
+    }
+
+    private function consumeTrackedBatchStock(int $tenantId, int $productId, int $quantity): void
+    {
+        $remaining = $quantity;
+        $batches = DB::table('product_batches')
+            ->where('tenant_id', $tenantId)
+            ->where('product_id', $productId)
+            ->where('quantity_available', '>', 0)
+            ->orderByRaw('expiry_date IS NULL')
+            ->orderBy('expiry_date')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id', 'quantity_available']);
+
+        foreach ($batches as $batch) {
+            if ($remaining === 0) {
+                break;
+            }
+
+            $deducted = min($remaining, (int) $batch->quantity_available);
+            DB::table('product_batches')->where('id', $batch->id)->update([
+                'quantity_available' => $batch->quantity_available - $deducted,
+                'updated_at' => now(),
+            ]);
+            $remaining -= $deducted;
+        }
     }
 
     public function show(int $transaction): View

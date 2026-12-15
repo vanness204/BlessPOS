@@ -725,6 +725,49 @@ class FeatureController extends Controller
         return back()->with('success', 'Program loyalitas berhasil ditambahkan.');
     }
 
+    public function updateLoyaltyProgram(Request $request, int $program): RedirectResponse
+    {
+        $programRow = DB::table('loyalty_programs')
+            ->where('id', $program)
+            ->whereIn('tenant_id', $this->tenantIds())
+            ->first();
+        abort_unless($programRow, 404, 'Program loyalitas tidak ditemukan.');
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'spend_amount' => ['required', 'integer', 'min:1'],
+            'points_earned' => ['required', 'integer', 'min:1'],
+            'reward_points' => ['required', 'integer', 'min:1'],
+            'reward_amount' => ['required', 'integer', 'min:1'],
+        ]);
+        DB::table('loyalty_programs')->where('id', $programRow->id)->update([
+            ...$validated,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Program loyalitas berhasil diperbarui.');
+    }
+
+    public function updateLoyaltyProgramStatus(Request $request, int $program): RedirectResponse
+    {
+        $validated = $request->validate(['is_active' => ['required', 'boolean']]);
+        $programRow = DB::table('loyalty_programs')
+            ->where('id', $program)
+            ->whereIn('tenant_id', $this->tenantIds())
+            ->first(['id']);
+        abort_unless($programRow, 404, 'Program loyalitas tidak ditemukan.');
+        $isActive = (bool) $validated['is_active'];
+        DB::table('loyalty_programs')->where('id', $programRow->id)->update([
+            'is_active' => $isActive,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with(
+            'success',
+            $isActive ? 'Program loyalitas diaktifkan.' : 'Program loyalitas dinonaktifkan.'
+        );
+    }
+
     public function giftCards(): View
     {
         $giftCards = DB::table('gift_cards')
@@ -814,6 +857,11 @@ class FeatureController extends Controller
             ->whereIn('tenant_id', $tenantIds)
             ->latest()
             ->paginate(15);
+        $claimedCustomerIds = DB::table('voucher_claims')
+            ->whereIn('voucher_id', $vouchers->getCollection()->pluck('id'))
+            ->get(['voucher_id', 'customer_id'])
+            ->groupBy('voucher_id')
+            ->map(fn ($claims) => $claims->pluck('customer_id')->map(fn ($id) => (int) $id)->all());
         $customers = DB::table('customers')
             ->where('tenant_id', $tenantId)
             ->where('is_active', true)
@@ -834,7 +882,7 @@ class FeatureController extends Controller
             ])
             ->paginate(15, ['*'], 'claims_page');
 
-        return view('features.vouchers', compact('vouchers', 'customers', 'claims'));
+        return view('features.vouchers', compact('vouchers', 'customers', 'claims', 'claimedCustomerIds'));
     }
 
     public function storeVoucher(Request $request): RedirectResponse

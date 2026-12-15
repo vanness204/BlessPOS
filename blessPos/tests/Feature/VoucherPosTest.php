@@ -46,6 +46,11 @@ class VoucherPosTest extends TestCase
 
         $this->post(route('vouchers.claim', $voucherId), ['customer_id' => $customerId])
             ->assertRedirect();
+        $this->get(route('vouchers.index'))
+            ->assertOk()
+            ->assertSee('Pelanggan Voucher (Sudah diklaim)')
+            ->assertSee('Semua pelanggan sudah mengklaim voucher ini.')
+            ->assertSee('disabled class="whitespace-nowrap', false);
         $this->post(route('vouchers.claim', $voucherId), ['customer_id' => $customerId])
             ->assertStatus(422);
 

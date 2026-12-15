@@ -35,15 +35,21 @@
                             <td class="px-5 py-4">{{ $voucher->discount_type === 'percentage' ? $voucher->discount_value.'%' : 'Rp '.number_format($voucher->discount_value, 0, ',', '.') }}</td>
                             <td class="px-5 py-4">{{ $voucher->starts_at ?: 'Sekarang' }} – {{ $voucher->expires_at ?: 'Tanpa batas' }}</td>
                             <td class="px-5 py-4">
+                                @php($claimedCustomerIdsForVoucher = $claimedCustomerIds->get($voucher->id, []))
+                                @php($hasUnclaimedCustomers = $customers->contains(fn ($customer) => ! in_array((int) $customer->id, $claimedCustomerIdsForVoucher, true)))
                                 @if($customers->isNotEmpty())
                                     <form method="POST" action="{{ route('vouchers.claim', $voucher->id) }}" class="flex gap-2">
                                         @csrf
                                         <select name="customer_id" required class="max-w-44 rounded-lg border-slate-300 text-xs">
                                             <option value="">Pilih pelanggan</option>
-                                            @foreach($customers as $customer)<option value="{{ $customer->id }}">{{ $customer->name }}</option>@endforeach
+                                            @foreach($customers as $customer)
+                                                @php($customerAlreadyClaimed = in_array((int) $customer->id, $claimedCustomerIdsForVoucher, true))
+                                                <option value="{{ $customer->id }}" @disabled($customerAlreadyClaimed)>{{ $customer->name }}{{ $customerAlreadyClaimed ? ' (Sudah diklaim)' : '' }}</option>
+                                            @endforeach
                                         </select>
-                                        <button class="whitespace-nowrap rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700">Klaim</button>
+                                        <button @disabled(! $hasUnclaimedCustomers) class="whitespace-nowrap rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 disabled:cursor-not-allowed disabled:opacity-50">Klaim</button>
                                     </form>
+                                    @unless($hasUnclaimedCustomers)<span class="mt-1 block text-xs text-slate-400">Semua pelanggan sudah mengklaim voucher ini.</span>@endunless
                                 @else
                                     <span class="text-xs text-slate-400">Tambahkan pelanggan di CRM</span>
                                 @endif
