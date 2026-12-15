@@ -13,7 +13,7 @@ class PurchasingManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_tenant_can_create_warehouse_purchase_and_receive_stock(): void
+    public function test_received_purchase_adds_stock_only_after_payment_is_confirmed(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
@@ -68,14 +68,75 @@ class PurchasingManagementTest extends TestCase
         ]);
         $this->assertSame(4, (int) $product->fresh()->stock);
 
-        $this->post(route('purchases.receive', $purchaseId))
+        $purchaseItemId = DB::table('purchase_items')
+            ->where('purchase_id', $purchaseId)
+            ->value('id');
+        $expiryDate = today()->addDays(10)->toDateString();
+        $this->post(route('purchases.receive', $purchaseId), [
+            'items' => [$purchaseItemId => 2],
+            'expiry_dates' => [$purchaseItemId => $expiryDate],
+        ])
             ->assertRedirect()
-            ->assertSessionHas('success', 'Barang diterima dan stok produk diperbarui.');
+            ->assertSessionHas('success', 'Pemeriksaan barang selesai. Konfirmasikan pembayaran untuk menambahkan barang ke stok.');
         $this->assertDatabaseHas('purchases', [
             'id' => $purchaseId,
             'status' => 'received',
+            'total_amount' => 2200,
         ]);
-        $this->assertSame(7, (int) $product->fresh()->stock);
+        $this->assertSame(4, (int) $product->fresh()->stock);
+
+        $this->post(route('purchases.pay', $purchaseId))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Pembayaran dikonfirmasi dan stok barang diperbarui.');
+        $this->assertDatabaseHas('purchases', [
+            'id' => $purchaseId,
+            'status' => 'paid',
+            'payment_status' => 'paid',
+        ]);
+        $this->assertSame(6, (int) $product->fresh()->stock);
+
+        $this->post(route('purchases.pay', $purchaseId))->assertStatus(422);
+        $this->assertSame(6, (int) $product->fresh()->stock);
+        $batchId = DB::table('product_batches')
+            ->where('purchase_id', $purchaseId)
+            ->value('id');
+        $this->assertDatabaseHas('product_batches', [
+            'id' => $batchId,
+            'expiry_date' => $expiryDate,
+            'quantity_received' => 2,
+            'quantity_available' => 2,
+        ]);
+        $this->get(route('inventory.index'))
+            ->assertOk()
+            ->assertSee('Segera kedaluwarsa');
+
+        $this->post(route('supplier-returns.store'), [
+            'supplier_id' => $supplier->id,
+            'stock_source' => 'batch:'.$batchId,
+            'quantity' => 1,
+            'returned_at' => today()->toDateString(),
+            'reason' => 'Mendekati kedaluwarsa',
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Retur supplier disimpan dan stok diperbarui.');
+        $this->assertSame(5, (int) $product->fresh()->stock);
+        $this->assertDatabaseHas('product_batches', [
+            'id' => $batchId,
+            'quantity_available' => 1,
+        ]);
+        $this->assertDatabaseHas('supplier_return_items', [
+            'product_id' => $product->id,
+            'product_batch_id' => $batchId,
+            'quantity' => 1,
+            'expiry_date' => $expiryDate,
+        ]);
+        $this->post(route('supplier-returns.store'), [
+            'supplier_id' => $supplier->id,
+            'stock_source' => 'batch:'.$batchId,
+            'quantity' => 2,
+            'returned_at' => today()->toDateString(),
+            'reason' => 'Jumlah melebihi batch',
+        ])->assertStatus(422);
+        $this->assertSame(5, (int) $product->fresh()->stock);
     }
 
     public function test_tenant_cannot_receive_another_tenants_purchase(): void
@@ -119,7 +180,7 @@ class PurchasingManagementTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->post(route('purchases.receive', $purchaseId))
+            ->post(route('purchases.receive', $purchaseId), ['items' => [1 => 1]])
             ->assertNotFound();
         $this->assertDatabaseHas('purchases', [
             'id' => $purchaseId,

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:mobile_desktop/core/api/api_config.dart';
 import 'package:mobile_desktop/core/offline/pending_sale_store.dart';
+import 'package:mobile_desktop/core/offline/pending_sale_synchronizer.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,23 +18,12 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-class PendingSalesSyncResult {
-  final int syncedCount;
-  final int pendingCount;
-  final String? error;
-
-  const PendingSalesSyncResult({
-    required this.syncedCount,
-    required this.pendingCount,
-    this.error,
-  });
-}
-
 class ApiClient {
   static const String _tokenKey = 'blesspos_token';
   static const String _tenantIdKey = 'blesspos_tenant_id';
   static const Duration _requestTimeout = Duration(seconds: 20);
   static final PendingSaleStore _pendingSales = PendingSaleStore();
+  static Future<PendingSalesSyncResult>? _syncInProgress;
 
   static String get baseUrl {
     final configured = ApiConfig.overrideBaseUrl.trim();
@@ -100,6 +90,24 @@ class ApiClient {
     }
   }
 
+  static Future<bool> checkConnection() async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/health'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(_requestTimeout);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } on SocketException {
+      return false;
+    } on TimeoutException {
+      return false;
+    } on http.ClientException {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> post(
     String path,
     Map<String, dynamic> body, {
@@ -116,65 +124,63 @@ class ApiClient {
   }
 
   static Future<bool> submitSale(Map<String, dynamic> payload) async {
-    if (payload['payment_method'] != 'Tunai') {
-      await post('/sales', payload);
-      return true;
-    }
-    final tenantId = await _storedTenantId();
     try {
       await post('/sales', payload);
       return true;
     } on SocketException {
-      if (tenantId == null) rethrow;
-      await _pendingSales.enqueue(payload, tenantId: tenantId);
-      return false;
+      return _enqueueAfterConnectionFailure(payload);
     } on TimeoutException {
-      if (tenantId == null) rethrow;
-      await _pendingSales.enqueue(payload, tenantId: tenantId);
-      return false;
+      return _enqueueAfterConnectionFailure(payload);
     } on http.ClientException {
-      if (tenantId == null) rethrow;
-      await _pendingSales.enqueue(payload, tenantId: tenantId);
-      return false;
+      return _enqueueAfterConnectionFailure(payload);
     }
   }
 
-  static Future<PendingSalesSyncResult> syncPendingSales() async {
+  static Future<bool> _enqueueAfterConnectionFailure(
+    Map<String, dynamic> payload,
+  ) async {
+    final tenantId = await _storedTenantId();
+    if (tenantId == null) {
+      throw const ApiException(
+        'Sesi tenant tidak ditemukan; transaksi tidak dapat disimpan offline.',
+        0,
+      );
+    }
+    await _pendingSales.enqueue(payload, tenantId: tenantId);
+    return false;
+  }
+
+  static Future<PendingSalesSyncResult> syncPendingSales() {
+    final activeSync = _syncInProgress;
+    if (activeSync != null) return activeSync;
+    final sync = _syncPendingSales();
+    _syncInProgress = sync;
+    return sync.whenComplete(() {
+      _syncInProgress = null;
+    });
+  }
+
+  static Future<PendingSalesSyncResult> _syncPendingSales() async {
     final tenantId = await _storedTenantId();
     if (tenantId == null) {
       return const PendingSalesSyncResult(syncedCount: 0, pendingCount: 0);
     }
-    var syncedCount = 0;
-    String? error;
-    final sales = await _pendingSales.all(tenantId: tenantId);
-
-    for (final sale in sales) {
-      final localId = sale['local_id']?.toString();
-      final payload = sale['payload'];
-      if (localId == null || payload is! Map<String, dynamic>) {
-        throw const FormatException('Data transaksi offline tidak valid.');
-      }
-
-      try {
+    return PendingSaleSynchronizer(
+      store: _pendingSales,
+      submit: (payload) async {
         await post('/sales', payload);
-        await _pendingSales.remove(localId, tenantId: tenantId);
-        syncedCount++;
-      } on SocketException {
-        break;
-      } on TimeoutException {
-        break;
-      } on http.ClientException {
-        break;
-      } on ApiException catch (exception) {
-        error = exception.message;
-        break;
-      }
-    }
+      },
+    ).synchronize(tenantId: tenantId);
+  }
 
-    return PendingSalesSyncResult(
-      syncedCount: syncedCount,
-      pendingCount: await _pendingSales.count(tenantId: tenantId),
-      error: error,
+  static Future<Map<int, int>> pendingSaleQuantitiesForOutlet(
+    int outletId,
+  ) async {
+    final tenantId = await _storedTenantId();
+    if (tenantId == null) return {};
+    return _pendingSales.pendingQuantitiesByProductForOutlet(
+      tenantId: tenantId,
+      outletId: outletId,
     );
   }
 
@@ -228,13 +234,19 @@ class ApiClient {
     final cached = Map<String, dynamic>.from(decoded)
       ..['_offline_cache'] = true;
     if (_isProductList(path) && cached['data'] is List<dynamic>) {
-      final quantities = await _pendingSales.pendingQuantitiesByProduct(
-        tenantId: tenantId,
-      );
+      final outletId = _outletIdFromPath(path);
+      final quantities = outletId == null
+          ? await _pendingSales.pendingQuantitiesByProduct(tenantId: tenantId)
+          : await _pendingSales.pendingQuantitiesByProductForOutlet(
+              tenantId: tenantId,
+              outletId: outletId,
+            );
       cached['data'] = (cached['data'] as List<dynamic>).map((row) {
         if (row is! Map<String, dynamic>) return row;
         final product = Map<String, dynamic>.from(row);
-        final productId = int.tryParse(product['id']?.toString() ?? '');
+        final productId = int.tryParse(
+          product['variant_id']?.toString() ?? product['id']?.toString() ?? '',
+        );
         final reserved = productId == null ? 0 : quantities[productId] ?? 0;
         if (reserved > 0) {
           final stock = (product['stock'] as num? ?? 0).floor();
@@ -255,6 +267,11 @@ class ApiClient {
     final normalizedPath = path.split('?').first;
     return normalizedPath == '/products' ||
         RegExp(r'^/outlets/\d+/products$').hasMatch(normalizedPath);
+  }
+
+  static int? _outletIdFromPath(String path) {
+    final match = RegExp(r'^/outlets/(\d+)/products(?:\?|$)').firstMatch(path);
+    return match == null ? null : int.tryParse(match.group(1)!);
   }
 
   static Future<Map<String, String>> _headers({

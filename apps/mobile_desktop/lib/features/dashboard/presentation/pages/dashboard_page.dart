@@ -117,7 +117,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         syncError != null
                             ? 'Sinkronisasi gagal: $syncError'
                             : pendingSales > 0
-                                ? '$pendingSales transaksi tunai menunggu koneksi '
+                                ? '$pendingSales transaksi menunggu koneksi '
                                     'untuk disinkronkan.'
                                 : 'Menampilkan data terakhir yang tersimpan di '
                                     'perangkat. Tarik layar ke bawah untuk mencoba lagi.',

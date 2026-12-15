@@ -15,7 +15,11 @@
                         @if($tenants->isEmpty())<p class="text-xs text-amber-700">Belum ada tenant untuk menerima karyawan. Buat tenant terlebih dahulu.</p>@endif
                     @endif
                     <input name="name" value="{{ old('name') }}" required placeholder="Nama karyawan" class="w-full rounded-lg border-slate-300">
-                    <input name="position" value="{{ old('position') }}" placeholder="Jabatan" class="w-full rounded-lg border-slate-300">
+                    <select name="position" required class="w-full rounded-lg border-slate-300">
+                        @foreach(['Kasir', 'Barista', 'Koki', 'Supervisor', 'Manajer'] as $position)
+                            <option value="{{ $position }}" @selected(old('position', 'Kasir') === $position)>{{ $position }}</option>
+                        @endforeach
+                    </select>
                     <input name="phone" value="{{ old('phone') }}" placeholder="Telepon" class="w-full rounded-lg border-slate-300">
                     <input name="hire_date" type="date" value="{{ old('hire_date') }}" class="w-full rounded-lg border-slate-300">
                     <input name="mobile_pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN mobile (6 digit, opsional)" class="w-full rounded-lg border-slate-300">
@@ -29,8 +33,9 @@
                     <select name="employee_id" required class="w-full rounded-lg border-slate-300">@foreach($activeEmployees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select>
                     @if($activeEmployees->isEmpty())<p class="text-xs text-amber-700">Aktifkan karyawan terlebih dahulu untuk mencatat absensi.</p>@endif
                     <input name="attendance_date" type="date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border-slate-300">
-                    <select name="status" class="w-full rounded-lg border-slate-300"><option value="present">Hadir</option><option value="late">Terlambat</option><option value="leave">Izin</option><option value="absent">Tidak hadir</option></select>
+                    <select name="status" class="w-full rounded-lg border-slate-300"><option value="present">Hadir</option><option value="late">Terlambat</option><option value="alpha">Alpha</option><option value="leave">Izin</option><option value="absent">Tidak hadir</option></select>
                     <div class="grid grid-cols-2 gap-3"><input name="clock_in" type="time" class="rounded-lg border-slate-300"><input name="clock_out" type="time" class="rounded-lg border-slate-300"></div>
+                    <textarea name="report" maxlength="2000" placeholder="Laporan wajib untuk status terlambat" class="w-full rounded-lg border-slate-300"></textarea>
                 </div>
                 <button @disabled($activeEmployees->isEmpty()) class="mt-4 w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Simpan Absensi</button>
             </form>
@@ -74,4 +79,24 @@
             <div class="p-4">{{ $employees->links() }}</div>
         </div>
     </div>
+    <section class="mt-6 overflow-x-auto rounded-2xl border bg-white">
+        <div class="border-b px-5 py-4"><h2 class="font-bold">Riwayat Absensi</h2></div>
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Karyawan</th><th class="px-5 py-3">Masuk</th><th class="px-5 py-3">Keluar</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Laporan</th></tr></thead>
+            <tbody class="divide-y">
+                @forelse($attendance as $record)
+                    <tr>
+                        <td class="px-5 py-4">{{ $record->attendance_date->format('d M Y') }}</td>
+                        <td class="px-5 py-4">{{ $record->employee->name }}</td>
+                        <td class="px-5 py-4">{{ $record->clock_in?->format('H:i') ?: '-' }}</td>
+                        <td class="px-5 py-4">{{ $record->clock_out?->format('H:i') ?: '-' }}</td>
+                        <td class="px-5 py-4">{{ match($record->status) { 'present' => 'Hadir', 'late' => 'Terlambat', 'leave' => 'Izin', 'absent' => 'Tidak hadir', 'alpha' => 'Alpha', default => ucfirst($record->status) } }}</td>
+                        <td class="px-5 py-4">{{ $record->report ?: '-' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="px-5 py-8 text-center text-slate-400">Belum ada riwayat absensi.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </section>
 </x-app-layout>

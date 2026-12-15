@@ -75,7 +75,43 @@ class PendingSaleStore {
       if (items is! List<dynamic>) continue;
       for (final item in items) {
         if (item is! Map<String, dynamic>) continue;
-        final productId = int.tryParse(item['product_id']?.toString() ?? '');
+        final productId = int.tryParse(
+          item['variant_id']?.toString() ??
+              item['product_id']?.toString() ??
+              '',
+        );
+        final quantity = int.tryParse(item['quantity']?.toString() ?? '');
+        if (productId == null || quantity == null || quantity <= 0) continue;
+        quantities.update(
+          productId,
+          (existing) => existing + quantity,
+          ifAbsent: () => quantity,
+        );
+      }
+    }
+    return quantities;
+  }
+
+  Future<Map<int, int>> pendingQuantitiesByProductForOutlet({
+    required String tenantId,
+    required int outletId,
+  }) async {
+    final quantities = <int, int>{};
+    for (final sale in await all(tenantId: tenantId)) {
+      final payload = sale['payload'];
+      if (payload is! Map<String, dynamic> ||
+          int.tryParse(payload['outlet_id']?.toString() ?? '') != outletId) {
+        continue;
+      }
+      final items = payload['items'];
+      if (items is! List<dynamic>) continue;
+      for (final item in items) {
+        if (item is! Map<String, dynamic>) continue;
+        final productId = int.tryParse(
+          item['variant_id']?.toString() ??
+              item['product_id']?.toString() ??
+              '',
+        );
         final quantity = int.tryParse(item['quantity']?.toString() ?? '');
         if (productId == null || quantity == null || quantity <= 0) continue;
         quantities.update(

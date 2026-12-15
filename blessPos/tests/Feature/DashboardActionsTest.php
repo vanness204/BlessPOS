@@ -141,8 +141,34 @@ class DashboardActionsTest extends TestCase
         $giftCardCode = DB::table('gift_cards')
             ->where('tenant_id', $user->tenant_id)
             ->value('code');
+        $giftCardId = DB::table('gift_cards')
+            ->where('tenant_id', $user->tenant_id)
+            ->value('id');
         $this->assertStringStartsWith('GC-', $giftCardCode);
         $this->get('/gift-cards')->assertOk()->assertSee($giftCardCode);
+
+        $this->post(route('gift-cards.redeem', $giftCardId), ['amount' => 10000])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Saldo gift card berhasil ditukarkan.');
+        $this->assertDatabaseHas('gift_cards', [
+            'id' => $giftCardId,
+            'balance' => 40000,
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('gift_card_transactions', [
+            'gift_card_id' => $giftCardId,
+            'amount' => 10000,
+            'cashier_id' => $user->id,
+        ]);
+        $this->post(route('gift-cards.redeem', $giftCardId), ['amount' => 50000])
+            ->assertStatus(422);
+        $this->post(route('gift-cards.redeem', $giftCardId), ['amount' => 40000])
+            ->assertRedirect();
+        $this->assertDatabaseHas('gift_cards', [
+            'id' => $giftCardId,
+            'balance' => 0,
+            'status' => 'redeemed',
+        ]);
     }
 
     public function test_admin_can_add_an_employee_to_a_selected_tenant(): void

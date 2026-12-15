@@ -9,7 +9,7 @@ class Attendance extends Model
 {
     protected $fillable = [
         'tenant_id', 'employee_id', 'attendance_date',
-        'clock_in', 'clock_out', 'status',
+        'clock_in', 'clock_out', 'status', 'report',
     ];
 
     protected function casts(): array

@@ -48,7 +48,7 @@
         </tr>
         <tr>
             <td>Windows (Flutter)</td>
-            <td align="center">🔴 Belum dikonfigurasi</td>
+            <td align="center">🟡 Target tersedia, build belum diverifikasi</td>
         </tr>
         <tr>
             <td>iOS (Flutter)</td>
@@ -129,9 +129,9 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">15</td><td>Pengaturan outlet</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟡</td></tr>
         <tr><td align="center">16</td><td>Tenant, foodcourt, dan paket subscription</td><td align="center">🟢</td><td align="center">🟡</td><td align="center">🟡</td></tr>
         <tr><td align="center">17</td><td>Sinkronisasi penjualan offline</td><td align="center">➖</td><td align="center">🟢</td><td align="center">🟡</td></tr>
-        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
+        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🟢</td><td align="center">🟡</td><td align="center">🟡</td></tr>
         <tr><td align="center">19</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
-        <tr><td align="center">20</td><td>Aplikasi Windows / iOS</td><td align="center">🔴</td><td align="center">➖</td><td align="center">🔴</td></tr>
+        <tr><td align="center">20</td><td>Windows / iOS Flutter</td><td align="center" colspan="3">🟡 Windows target tersedia tetapi build belum diverifikasi; iOS belum dikonfigurasi</td></tr>
     </tbody>
 </table>
 
@@ -164,7 +164,7 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">15</td><td>Pengaturan outlet</td><td align="center">🟡</td><td>Profil tenant tersedia, pengaturan pajak/layanan belum tersedia</td></tr>
         <tr><td align="center">16</td><td>Tenant dan foodcourt</td><td align="center">🟡</td><td>Administrasi tetap dilakukan melalui website</td></tr>
         <tr><td align="center">17</td><td>Penjualan offline</td><td align="center">🟡</td><td>Idempotensi transaksi tersedia, belum diuji end-to-end dengan MySQL</td></tr>
-        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🔴</td><td>Belum tersedia</td></tr>
+        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🟡</td><td>Struk dan tiket tersedia di web; API/mobile belum menyediakan pencetakan</td></tr>
         <tr><td align="center">19</td><td>Pembayaran</td><td align="center">🟡</td><td>QRIS dan transfer masih dilakukan secara manual</td></tr>
     </tbody>
 </table>
@@ -689,7 +689,7 @@ flutter test
 
 ## 13. Backlog
 
-Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perlu diselesaikan pada BlessPOS.
+Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. 🟢 berarti tersedia dan diuji pada kode terkait, 🟡 berarti parsial atau menunggu verifikasi/infrastruktur, dan 🔴 berarti masih terbuka.
 
 ### 13.1 Sinkronisasi dan Database
 
@@ -702,12 +702,12 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Lengkapi sinkronisasi offline untuk pembayaran non-tunai</td><td align="center">🔴</td></tr>
-        <tr><td align="center">2</td><td>Tangani konflik stok antarperangkat</td><td align="center">🔴</td></tr>
-        <tr><td align="center">3</td><td>Tambahkan indikator koneksi global</td><td align="center">🔴</td></tr>
-        <tr><td align="center">4</td><td>Tambahkan mekanisme retry dan push antrean offline</td><td align="center">🔴</td></tr>
+        <tr><td align="center">1</td><td>Lengkapi sinkronisasi offline untuk pembayaran non-tunai</td><td align="center">🟡 Antrean/retry tersedia; gateway nyata belum terhubung</td></tr>
+        <tr><td align="center">2</td><td>Tangani konflik stok antarperangkat</td><td align="center">🟢</td></tr>
+        <tr><td align="center">3</td><td>Tambahkan indikator koneksi global</td><td align="center">🟢</td></tr>
+        <tr><td align="center">4</td><td>Tambahkan mekanisme retry dan push antrean offline</td><td align="center">🟢</td></tr>
         <tr><td align="center">5</td><td>Verifikasi MySQL dan seluruh migrasi produksi</td><td align="center">🔴</td></tr>
-        <tr><td align="center">6</td><td>Pastikan isolasi tenant dan hak akses berjalan dengan benar</td><td align="center">🔴</td></tr>
+        <tr><td align="center">6</td><td>Pastikan isolasi tenant dan hak akses berjalan dengan benar</td><td align="center">🟢 Skenario isolasi tenant diuji</td></tr>
     </tbody>
 </table>
 
@@ -722,14 +722,14 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Tambahkan fitur cetak struk</td><td align="center">🔴</td></tr>
-        <tr><td align="center">2</td><td>Tambahkan fitur cetak tiket dapur</td><td align="center">🔴</td></tr>
-        <tr><td align="center">3</td><td>Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create</td><td align="center">🔴</td></tr>
+        <tr><td align="center">1</td><td>Tambahkan fitur cetak struk</td><td align="center">🟡 Web tersedia; API/mobile belum</td></tr>
+        <tr><td align="center">2</td><td>Tambahkan fitur cetak tiket dapur</td><td align="center">🟡 Web tersedia; API/mobile belum</td></tr>
+        <tr><td align="center">3</td><td>Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create</td><td align="center">🟡 Produk, kategori, dan supplier mendukung edit; CRUD modul lain belum seluruhnya lengkap</td></tr>
         <tr><td align="center">4</td><td>Selesaikan fitur shift karyawan</td><td align="center">🔴</td></tr>
-        <tr><td align="center">5</td><td>Selesaikan status reservasi</td><td align="center">🔴</td></tr>
-        <tr><td align="center">6</td><td>Selesaikan penukaran poin loyalitas</td><td align="center">🔴</td></tr>
-        <tr><td align="center">7</td><td>Selesaikan penukaran gift card</td><td align="center">🔴</td></tr>
-        <tr><td align="center">8</td><td>Lengkapi detail transaksi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">5</td><td>Selesaikan status reservasi</td><td align="center">🟢</td></tr>
+        <tr><td align="center">6</td><td>Selesaikan penukaran poin loyalitas</td><td align="center">🟢</td></tr>
+        <tr><td align="center">7</td><td>Selesaikan penukaran gift card</td><td align="center">🟢</td></tr>
+        <tr><td align="center">8</td><td>Lengkapi detail transaksi</td><td align="center">🟢</td></tr>
     </tbody>
 </table>
 
@@ -746,7 +746,7 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
     <tbody>
         <tr><td align="center">1</td><td>Integrasikan QRIS dengan payment gateway</td><td align="center">🔴</td></tr>
         <tr><td align="center">2</td><td>Integrasikan transfer dengan payment gateway</td><td align="center">🔴</td></tr>
-        <tr><td align="center">3</td><td>Lengkapi sinkronisasi pembayaran non-tunai</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Lengkapi sinkronisasi pembayaran non-tunai</td><td align="center">🟡 Retry tersedia; menunggu provider gateway untuk konfirmasi pembayaran</td></tr>
     </tbody>
 </table>
 
@@ -761,13 +761,13 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Perluas laporan mobile</td><td align="center">🔴</td></tr>
-        <tr><td align="center">2</td><td>Tambahkan fitur ekspor dan berbagi laporan</td><td align="center">🔴</td></tr>
-        <tr><td align="center">3</td><td>Selesaikan target Windows Flutter</td><td align="center">🔴</td></tr>
+        <tr><td align="center">1</td><td>Perluas laporan mobile</td><td align="center">🟢</td></tr>
+        <tr><td align="center">2</td><td>Tambahkan fitur ekspor dan berbagi laporan</td><td align="center">🟢 Laporan CSV dapat dibagikan</td></tr>
+        <tr><td align="center">3</td><td>Selesaikan target Windows Flutter</td><td align="center">🟡 Target dikonfigurasi; build belum diverifikasi karena toolchain Windows belum tersedia</td></tr>
         <tr><td align="center">4</td><td>Buat installer aplikasi Windows</td><td align="center">🔴</td></tr>
         <tr><td align="center">5</td><td>Tambahkan mekanisme pembaruan aplikasi</td><td align="center">🔴</td></tr>
-        <tr><td align="center">6</td><td>Uji build Android versi rilis</td><td align="center">🔴</td></tr>
-        <tr><td align="center">7</td><td>Dokumentasikan proses distribusi aplikasi</td><td align="center">🔴</td></tr>
+        <tr><td align="center">6</td><td>Uji build Android versi rilis</td><td align="center">🟡 Build berhasil; signing masih debug dan belum siap distribusi</td></tr>
+        <tr><td align="center">7</td><td>Dokumentasikan proses distribusi aplikasi</td><td align="center">🟢</td></tr>
     </tbody>
 </table>
 
@@ -782,10 +782,10 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Siapkan konfigurasi HTTPS</td><td align="center">🔴</td></tr>
+        <tr><td align="center">1</td><td>Siapkan konfigurasi HTTPS</td><td align="center">🟢 Konfigurasi aplikasi tersedia; sertifikat/domain produksi perlu disediakan pemilik</td></tr>
         <tr><td align="center">2</td><td>Siapkan environment production</td><td align="center">🔴</td></tr>
-        <tr><td align="center">3</td><td>Implementasikan backup database otomatis</td><td align="center">🔴</td></tr>
-        <tr><td align="center">4</td><td>Siapkan prosedur pemulihan database</td><td align="center">🔴</td></tr>
+        <tr><td align="center">3</td><td>Implementasikan backup database otomatis</td><td align="center">🟢</td></tr>
+        <tr><td align="center">4</td><td>Siapkan prosedur pemulihan database</td><td align="center">🟢</td></tr>
         <tr><td align="center">5</td><td>Lakukan pengujian end-to-end sebelum deployment produksi</td><td align="center">🔴</td></tr>
     </tbody>
 </table>
@@ -802,7 +802,7 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Pembelian</td><td>Tambahkan fitur pemesanan barang dengan status belum dibayar sampai barang diterima</td><td align="center">🔴</td></tr>
+        <tr><td align="center">1</td><td>Pembelian</td><td>Tambahkan fitur pemesanan barang dengan status belum dibayar sampai barang diterima</td><td align="center">🟢</td></tr>
         <tr>
     <td align="center">2</td>
     <td>Pembelian</td>
@@ -811,26 +811,26 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         Setelah pemeriksaan selesai, lakukan pembayaran. Barang hanya dapat dimasukkan ke stok
         setelah pembayaran berhasil dikonfirmasi.
     </td>
-    <td align="center">🔴</td>
+    <td align="center">🟢</td>
 </tr>
-        <tr><td align="center">2</td><td>Voucher</td><td>Perbaiki fitur penggunaan voucher agar dapat diterapkan pada transaksi</td><td align="center">🔴</td></tr>
-        <tr><td align="center">3</td><td>Reservasi</td><td>Tambahkan aksi untuk menandai pelanggan yang sudah datang dan menempati tempat reservasi</td><td align="center">🔴</td></tr>
-        <tr><td align="center">4</td><td>Voucher</td><td>Tambahkan aksi untuk mengambil atau mengklaim voucher oleh pelanggan</td><td align="center">🔴</td></tr>
-        <tr><td align="center">5</td><td>Loyalty Program</td><td>Perjelas alur penggunaan loyalty program, mulai dari mendapatkan poin hingga menukarkan poin</td><td align="center">🔴</td></tr>
-        <tr><td align="center">6</td><td>Laporan Excel</td><td>Perbaiki file hasil ekspor Excel yang corrupt dan tidak dapat dibuka</td><td align="center">🔴</td></tr>
-        <tr><td align="center">7</td><td>Profil</td><td>Perbaiki navigasi setelah menyimpan perubahan profil agar kembali ke halaman profil yang benar</td><td align="center">🔴</td></tr>
-        <tr><td align="center">8</td><td>Absensi</td><td>Tambahkan tampilan riwayat absensi karyawan agar dapat dilihat oleh pengelola tenant</td><td align="center">🔴</td></tr>
-        <tr><td align="center">9</td><td>Absensi</td><td>Tampilkan jam masuk dan jam keluar dalam bentuk tabel untuk Admin dan Pemilik Tenant</td><td align="center">🔴</td></tr>
-        <tr><td align="center">10</td><td>Karyawan</td><td>Ubah pilihan jabatan menjadi dropdown dan simpan ke database dengan jabatan default Kasir</td><td align="center">🔴</td></tr>
-        <tr><td align="center">11</td><td>Admin</td><td>Berikan hak akses kepada Admin untuk menambahkan dan mengelola seluruh data yang diperlukan</td><td align="center">🔴</td></tr>
-        <tr><td align="center">12</td><td>Produk</td><td>Tambahkan dropdown kategori default untuk produk tanpa kategori, yaitu Makanan atau Minuman</td><td align="center">🔴</td></tr>
-        <tr><td align="center">13</td><td>Inventory</td><td>Jika stok berada di bawah atau sama dengan batas minimum, tampilkan status Stok Menipis</td><td align="center">🔴</td></tr>
-        <tr><td align="center">14</td><td>Inventory</td><td>Jika stok mencapai 0, tampilkan status Habis tanpa menonaktifkan produk</td><td align="center">🔴</td></tr>
-        <tr><td align="center">15</td><td>Absensi</td><td>Tambahkan tiga status absensi: Hadir, Terlambat, dan Alpha</td><td align="center">🔴</td></tr>
-        <tr><td align="center">16</td><td>Absensi</td><td>Jika karyawan terlambat, wajib memberikan laporan kepada Pemilik Tenant</td><td align="center">🔴</td></tr>
-        <tr><td align="center">17</td><td>Absensi</td><td>Jika karyawan tidak masuk dan tidak memberikan laporan dalam waktu 24 jam, status otomatis menjadi Alpha</td><td align="center">🔴</td></tr>
-        <tr><td align="center">18</td><td>Absensi</td><td>Atur status default absensi menjadi Alpha sebelum karyawan melakukan absensi</td><td align="center">🔴</td></tr>
-        <tr><td align="center">19</td><td>POS</td><td>Tambahkan gambar produk pada halaman transaksi POS agar produk lebih mudah dikenali</td><td align="center">🔴</td></tr>
+        <tr><td align="center">2</td><td>Voucher</td><td>Perbaiki fitur penggunaan voucher agar dapat diterapkan pada transaksi</td><td align="center">🟢</td></tr>
+        <tr><td align="center">3</td><td>Reservasi</td><td>Tambahkan aksi untuk menandai pelanggan yang sudah datang dan menempati tempat reservasi</td><td align="center">🟢</td></tr>
+        <tr><td align="center">4</td><td>Voucher</td><td>Tambahkan aksi untuk mengambil atau mengklaim voucher oleh pelanggan</td><td align="center">🟢</td></tr>
+        <tr><td align="center">5</td><td>Loyalty Program</td><td>Perjelas alur penggunaan loyalty program, mulai dari mendapatkan poin hingga menukarkan poin</td><td align="center">🟢</td></tr>
+        <tr><td align="center">6</td><td>Laporan Excel</td><td>Perbaiki file hasil ekspor Excel yang corrupt dan tidak dapat dibuka</td><td align="center">🟢</td></tr>
+        <tr><td align="center">7</td><td>Profil</td><td>Perbaiki navigasi setelah menyimpan perubahan profil agar kembali ke halaman profil yang benar</td><td align="center">🟢</td></tr>
+        <tr><td align="center">8</td><td>Absensi</td><td>Tambahkan tampilan riwayat absensi karyawan agar dapat dilihat oleh pengelola tenant</td><td align="center">🟢</td></tr>
+        <tr><td align="center">9</td><td>Absensi</td><td>Tampilkan jam masuk dan jam keluar dalam bentuk tabel untuk Admin dan Pemilik Tenant</td><td align="center">🟢</td></tr>
+        <tr><td align="center">10</td><td>Karyawan</td><td>Ubah pilihan jabatan menjadi dropdown dan simpan ke database dengan jabatan default Kasir</td><td align="center">🟢</td></tr>
+        <tr><td align="center">11</td><td>Admin</td><td>Berikan hak akses kepada Admin untuk menambahkan dan mengelola seluruh data yang diperlukan</td><td align="center">🟡 Hak akses perlu diverifikasi per modul dan role</td></tr>
+        <tr><td align="center">12</td><td>Produk</td><td>Tambahkan dropdown kategori default untuk produk tanpa kategori, yaitu Makanan atau Minuman</td><td align="center">🟢</td></tr>
+        <tr><td align="center">13</td><td>Inventory</td><td>Jika stok berada di bawah atau sama dengan batas minimum, tampilkan status Stok Menipis</td><td align="center">🟢</td></tr>
+        <tr><td align="center">14</td><td>Inventory</td><td>Jika stok mencapai 0, tampilkan status Habis tanpa menonaktifkan produk</td><td align="center">🟢</td></tr>
+        <tr><td align="center">15</td><td>Absensi</td><td>Tambahkan tiga status absensi: Hadir, Terlambat, dan Alpha</td><td align="center">🟢</td></tr>
+        <tr><td align="center">16</td><td>Absensi</td><td>Jika karyawan terlambat, wajib memberikan laporan kepada Pemilik Tenant</td><td align="center">🟢</td></tr>
+        <tr><td align="center">17</td><td>Absensi</td><td>Jika karyawan tidak masuk dan tidak memberikan laporan dalam waktu 24 jam, status otomatis menjadi Alpha</td><td align="center">🟢</td></tr>
+        <tr><td align="center">18</td><td>Absensi</td><td>Atur status default absensi menjadi Alpha sebelum karyawan melakukan absensi</td><td align="center">🟢</td></tr>
+        <tr><td align="center">19</td><td>POS</td><td>Tambahkan gambar produk pada halaman transaksi POS agar produk lebih mudah dikenali</td><td align="center">🟢</td></tr>
         <tr>
     <td align="center">20</td>
     <td>Retur Barang ke Supplier</td>
@@ -843,7 +843,7 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         berkurang sesuai jumlah yang dikembalikan dan transaksi retur tersimpan dalam
         riwayat retur supplier.
     </td>
-    <td align="center">🔴</td>
+    <td align="center">🟢</td>
 </tr>
 <tr>
     <td align="center">21</td>
@@ -856,7 +856,7 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
         untuk barang yang mendekati expired dan barang yang sudah expired agar
         memudahkan admin melakukan pemeriksaan serta retur kepada supplier.
     </td>
-    <td align="center">🔴</td>
+    <td align="center">🟢</td>
 </tr>
         <tr>
             <td align="center">22</td>
@@ -870,7 +870,7 @@ Daftar backlog berikut berisi fitur, perbaikan, dan pengembangan yang masih perl
             <td align="center">23</td>
             <td>Stok barang</td>
             <td>Stok Pembelian maksimal sesuai dengan yanmg ada di data stok</td>
-            <td align="center">🔴</td>
+            <td align="center">🟢 Retur dibatasi jumlah stok tersedia</td>
         </tr>
     </tbody>
 </table>

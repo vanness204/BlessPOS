@@ -56,3 +56,35 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.20:8010/ap
 
 Gunakan alamat HTTPS untuk server produksi. HTTP lokal hanya diizinkan pada
 build debug Android.
+
+## Windows desktop
+
+Aktifkan dukungan desktop Windows pada Flutter dan pastikan `flutter doctor`
+menyatakan Visual Studio dengan workload **Desktop development with C++** siap:
+
+```powershell
+flutter config --enable-windows-desktop
+flutter doctor
+flutter devices
+```
+
+Jika Flutter melaporkan bahwa plugin memerlukan symlink, aktifkan Windows
+Developer Mode pada mesin build lalu jalankan kembali perintahnya.
+
+Bangun versi rilis dengan URL API produksi yang menggunakan HTTPS:
+
+```powershell
+flutter build windows --release --dart-define=API_BASE_URL=https://api.example.com/api/v1
+```
+
+Hasil aplikasi beserta runtime berada di
+`build\windows\x64\runner\Release\`. Distribusikan seluruh folder tersebut,
+bukan hanya `BlessPOS.exe`; untuk memudahkan unduhan, folder dapat dikemas
+sebagai ZIP. Versi produk dan nomor build diambil dari `version` pada
+`pubspec.yaml` dan dapat ditimpa dengan `--build-name` serta `--build-number`.
+
+Pembaruan saat ini dilakukan dengan menerbitkan ulang paket versi baru dan
+mengganti instalasi lama setelah aplikasi ditutup. Aplikasi belum memiliki
+mekanisme pembaruan otomatis atau installer. Penandatanganan kode, sertifikat
+installer, kredensial toko, dan kanal distribusi perlu disediakan saat proses
+rilis; jangan gunakan konfigurasi signing debug untuk distribusi produksi.

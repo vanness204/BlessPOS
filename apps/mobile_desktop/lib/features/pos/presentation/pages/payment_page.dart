@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/offline/stock_conflict.dart';
 
 class PaymentPage extends StatefulWidget {
   final Map<String, String> outlet;
@@ -83,8 +84,34 @@ class _PaymentPageState extends State<PaymentPage> {
 
     setState(() => submitting = true);
     try {
+      final outletId = int.parse(widget.outlet['id'] ?? '0');
+      final inventory = await ApiClient.get('/outlets/$outletId/products');
+      if (inventory['_offline_cache'] != true) {
+        final rows = inventory['data'];
+        if (rows is! List<dynamic>) {
+          throw const FormatException('Data stok outlet tidak valid.');
+        }
+        final conflicts = findStockConflicts(
+          saleItems: widget.items,
+          products: rows.whereType<Map<String, dynamic>>().toList(),
+          reservedQuantities: await ApiClient.pendingSaleQuantitiesForOutlet(
+            outletId,
+          ),
+        );
+        if (conflicts.isNotEmpty) {
+          final details = conflicts
+              .map(
+                (conflict) =>
+                    '${conflict.productName} (tersedia ${conflict.available}, '
+                    'diminta ${conflict.requested})',
+              )
+              .join(', ');
+          throw ApiException('Stok berubah dan tidak mencukupi: $details.', 409);
+        }
+      }
+
       final synced = await ApiClient.submitSale({
-        'outlet_id': int.parse(widget.outlet['id'] ?? '0'),
+        'outlet_id': outletId,
         'employee_id': int.parse(widget.employee['id'] ?? '0'),
         'items': widget.items
             .map(
@@ -167,11 +194,24 @@ class _PaymentPageState extends State<PaymentPage> {
                 if (pendingSync) ...[
                   const SizedBox(height: 8),
                   const Text(
-                    'Transaksi tunai tersimpan di perangkat dan akan dikirim '
+                    'Transaksi tersimpan di perangkat dan akan dikirim '
                     'ketika koneksi kembali.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFF92400E)),
                   ),
+                  if (paymentMethod != 'Tunai')
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Pastikan pembayaran non-tunai telah diverifikasi '
+                        'secara manual sebelum transaksi dikonfirmasi.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF92400E),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                 ],
                 const SizedBox(height: 20),
               ],

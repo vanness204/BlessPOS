@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class FeatureController extends Controller
@@ -30,10 +31,118 @@ class FeatureController extends Controller
         return view('features.master', compact('categories'));
     }
 
-    public function inventory(): View
+    public function storeCategory(Request $request): RedirectResponse
     {
-        $products = Product::whereIn('tenant_id', $this->tenantIds())->with('category')->latest()->paginate(15);
-        return view('features.inventory', compact('products'));
+        $tenantId = auth()->user()->tenant_id ?: (Tenant::whereIn('id', $this->tenantIds())->value('id'));
+        abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
+        $data = $request->validate(['name' => ['required', 'string', 'max:100']]);
+        $slug = Str::slug($data['name']);
+        validator(['slug' => $slug], [
+            'slug' => ['required', Rule::unique('categories', 'slug')->where('tenant_id', $tenantId)],
+        ])->validate();
+
+        Category::create([
+            'tenant_id' => $tenantId,
+            'name' => $data['name'],
+            'slug' => $slug,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Kategori berhasil ditambahkan.');
+    }
+
+    public function updateCategory(Request $request, Category $category): RedirectResponse
+    {
+        abort_unless(in_array((int) $category->tenant_id, array_map('intval', $this->tenantIds()), true), 404);
+        $data = $request->validate(['name' => ['required', 'string', 'max:100']]);
+        $slug = Str::slug($data['name']);
+        validator(['slug' => $slug], [
+            'slug' => [
+                'required',
+                Rule::unique('categories', 'slug')->where('tenant_id', $category->tenant_id)->ignore($category->id),
+            ],
+        ])->validate();
+
+        $category->update(['name' => $data['name'], 'slug' => $slug]);
+
+        return back()->with('success', 'Kategori berhasil diperbarui.');
+    }
+
+    public function destroyCategory(Category $category): RedirectResponse
+    {
+        abort_unless(in_array((int) $category->tenant_id, array_map('intval', $this->tenantIds()), true), 404);
+        abort_if($category->products()->exists(), 422, 'Kategori yang masih digunakan produk tidak dapat dihapus.');
+        $category->delete();
+
+        return back()->with('success', 'Kategori berhasil dihapus.');
+    }
+
+    public function inventory(Request $request): View
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:all,low,out,sufficient'],
+        ]);
+
+        $tenantIds = $this->tenantIds();
+        $baseQuery = Product::query()
+            ->whereIn('tenant_id', $tenantIds)
+            ->active();
+
+        $lowStockCount = (clone $baseQuery)->lowStock()->count();
+        $outOfStockCount = (clone $baseQuery)->outOfStock()->count();
+        $sufficientStockCount = (clone $baseQuery)
+            ->where(function ($query) {
+                $query->where('minimum_stock', '<=', 0)
+                    ->orWhereColumn('stock', '>', 'minimum_stock');
+            })
+            ->where('stock', '>', 0)
+            ->count();
+
+        $query = (clone $baseQuery)->with('category');
+
+        if (! empty($filters['q'])) {
+            $term = trim($filters['q']);
+            $query->where(function ($builder) use ($term) {
+                $builder->where('name', 'like', '%'.$term.'%')
+                    ->orWhere('sku', 'like', '%'.$term.'%')
+                    ->orWhere('barcode', 'like', '%'.$term.'%');
+            });
+        }
+
+        match ($filters['status'] ?? 'all') {
+            'low' => $query->lowStock(),
+            'out' => $query->outOfStock(),
+            'sufficient' => $query
+                ->where('stock', '>', 0)
+                ->where(function ($builder) {
+                    $builder->where('minimum_stock', '<=', 0)
+                        ->orWhereColumn('stock', '>', 'minimum_stock');
+                }),
+            default => null,
+        };
+
+        $products = $query
+            ->orderByRaw('CASE WHEN stock <= 0 THEN 0 WHEN minimum_stock > 0 AND stock <= minimum_stock THEN 1 ELSE 2 END')
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
+        $productBatches = DB::table('product_batches')
+            ->whereIn('tenant_id', $tenantIds)
+            ->whereIn('product_id', $products->getCollection()->pluck('id'))
+            ->where('quantity_available', '>', 0)
+            ->orderBy('expiry_date')
+            ->get()
+            ->groupBy('product_id');
+
+        return view('features.inventory', [
+            'products' => $products,
+            'productBatches' => $productBatches,
+            'lowStockCount' => $lowStockCount,
+            'outOfStockCount' => $outOfStockCount,
+            'sufficientStockCount' => $sufficientStockCount,
+            'filters' => $filters,
+        ]);
     }
 
     public function purchases(): View
@@ -69,10 +178,16 @@ class FeatureController extends Controller
                 'suppliers.name as supplier_name',
             ])
             ->paginate(15);
+        $purchaseItems = DB::table('purchase_items')
+            ->whereIn('purchase_id', $purchases->getCollection()->pluck('id'))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('purchase_id');
         $tenantName = Tenant::whereKey($tenantId)->value('name');
 
         return view('features.purchases', compact(
             'purchases',
+            'purchaseItems',
             'products',
             'suppliers',
             'tenantId',
@@ -184,6 +299,59 @@ class FeatureController extends Controller
     public function receivePurchase(Request $request, int $purchase): RedirectResponse
     {
         $tenantId = $this->currentTenantId();
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*' => ['required', 'integer', 'min:0'],
+            'expiry_dates' => ['nullable', 'array'],
+            'expiry_dates.*' => ['nullable', 'date'],
+        ]);
+        DB::transaction(function () use ($tenantId, $purchase, $validated) {
+            $purchaseRow = DB::table('purchases')
+                ->where('id', $purchase)
+                ->where('tenant_id', $tenantId)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
+            abort_if($purchaseRow->status !== 'ordered', 422, 'Pembelian tidak dapat diperiksa lagi.');
+            $items = DB::table('purchase_items')
+                ->where('purchase_id', $purchase)
+                ->lockForUpdate()
+                ->get();
+            abort_if($items->isEmpty(), 422, 'Pembelian tidak memiliki item.');
+
+            $acceptedItems = 0;
+            $acceptedTotal = 0;
+            foreach ($items as $item) {
+                $quantity = $validated['items'][$item->id] ?? 0;
+                abort_if(
+                    $quantity > $item->quantity_ordered,
+                    422,
+                    'Jumlah barang diterima melebihi jumlah pesanan.'
+                );
+                $acceptedItems += $quantity;
+                $acceptedTotal += $quantity * (float) $item->unit_cost;
+                DB::table('purchase_items')->where('id', $item->id)->update([
+                    'quantity_received' => $quantity,
+                    'expiry_date' => $validated['expiry_dates'][$item->id] ?? null,
+                    'updated_at' => now(),
+                ]);
+            }
+            abort_if($acceptedItems === 0, 422, 'Minimal satu barang harus lolos pemeriksaan.');
+
+            DB::table('purchases')->where('id', $purchase)->update([
+                'status' => 'received',
+                'total_amount' => $acceptedTotal,
+                'inspected_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Pemeriksaan barang selesai. Konfirmasikan pembayaran untuk menambahkan barang ke stok.');
+    }
+
+    public function payPurchase(int $purchase): RedirectResponse
+    {
+        $tenantId = $this->currentTenantId();
         DB::transaction(function () use ($tenantId, $purchase) {
             $purchaseRow = DB::table('purchases')
                 ->where('id', $purchase)
@@ -191,22 +359,20 @@ class FeatureController extends Controller
                 ->lockForUpdate()
                 ->first();
             abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
-            abort_if(
-                in_array($purchaseRow->status, ['received', 'cancelled'], true),
+            abort_unless(
+                $purchaseRow->status === 'received' && $purchaseRow->payment_status === 'unpaid',
                 422,
-                'Pembelian tidak dapat diterima lagi.'
+                'Pembelian belum selesai diperiksa atau sudah dibayar.'
             );
+
             $items = DB::table('purchase_items')
                 ->where('purchase_id', $purchase)
+                ->where('quantity_received', '>', 0)
                 ->lockForUpdate()
                 ->get();
-            abort_if($items->isEmpty(), 422, 'Pembelian tidak memiliki item.');
+            abort_if($items->isEmpty(), 422, 'Tidak ada barang yang lolos pemeriksaan.');
 
             foreach ($items as $item) {
-                $remaining = $item->quantity_ordered - $item->quantity_received;
-                if ($remaining <= 0) {
-                    continue;
-                }
                 $product = DB::table('products')
                     ->where('id', $item->product_id)
                     ->where('tenant_id', $tenantId)
@@ -214,22 +380,191 @@ class FeatureController extends Controller
                     ->first(['id', 'stock']);
                 abort_unless($product, 404, 'Produk pembelian tidak ditemukan.');
                 DB::table('products')->where('id', $product->id)->update([
-                    'stock' => $product->stock + $remaining,
+                    'stock' => $product->stock + $item->quantity_received,
                     'updated_at' => now(),
                 ]);
-                DB::table('purchase_items')->where('id', $item->id)->update([
-                    'quantity_received' => $item->quantity_ordered,
+                DB::table('product_batches')->insert([
+                    'tenant_id' => $tenantId,
+                    'product_id' => $product->id,
+                    'purchase_id' => $purchase,
+                    'purchase_item_id' => $item->id,
+                    'expiry_date' => $item->expiry_date,
+                    'quantity_received' => $item->quantity_received,
+                    'quantity_available' => $item->quantity_received,
+                    'created_at' => now(),
                     'updated_at' => now(),
                 ]);
             }
 
             DB::table('purchases')->where('id', $purchase)->update([
-                'status' => 'received',
+                'status' => 'paid',
+                'payment_status' => 'paid',
+                'paid_at' => now(),
                 'updated_at' => now(),
             ]);
         });
 
-        return back()->with('success', 'Barang diterima dan stok produk diperbarui.');
+        return back()->with('success', 'Pembayaran dikonfirmasi dan stok barang diperbarui.');
+    }
+
+    public function supplierReturns(): View
+    {
+        $tenantId = $this->currentTenantId();
+        $tenantIds = $this->tenantIds();
+        $suppliers = DB::table('suppliers')
+            ->where('tenant_id', $tenantId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $products = DB::table('products')
+            ->where('tenant_id', $tenantId)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'stock']);
+        $batches = DB::table('product_batches')
+            ->join('products', 'products.id', '=', 'product_batches.product_id')
+            ->where('product_batches.tenant_id', $tenantId)
+            ->where('product_batches.quantity_available', '>', 0)
+            ->orderBy('products.name')
+            ->orderBy('product_batches.expiry_date')
+            ->get([
+                'product_batches.id',
+                'product_batches.product_id',
+                'product_batches.expiry_date',
+                'product_batches.quantity_available',
+                'products.name as product_name',
+            ]);
+        $returns = DB::table('supplier_returns')
+            ->join('suppliers', 'suppliers.id', '=', 'supplier_returns.supplier_id')
+            ->whereIn('supplier_returns.tenant_id', $tenantIds)
+            ->latest('supplier_returns.returned_at')
+            ->select([
+                'supplier_returns.id',
+                'supplier_returns.return_number',
+                'supplier_returns.returned_at',
+                'supplier_returns.reason',
+                'suppliers.name as supplier_name',
+            ])
+            ->paginate(15);
+        $returnItems = DB::table('supplier_return_items')
+            ->join('products', 'products.id', '=', 'supplier_return_items.product_id')
+            ->whereIn('supplier_return_id', $returns->getCollection()->pluck('id'))
+            ->get([
+                'supplier_return_id',
+                'products.name as product_name',
+                'supplier_return_items.quantity',
+                'supplier_return_items.expiry_date',
+            ])
+            ->groupBy('supplier_return_id');
+
+        return view('features.supplier-returns', compact(
+            'suppliers',
+            'products',
+            'batches',
+            'returns',
+            'returnItems'
+        ));
+    }
+
+    public function storeSupplierReturn(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'supplier_id' => ['required', 'integer'],
+            'stock_source' => ['required', 'string', 'max:80'],
+            'quantity' => ['required', 'integer', 'min:1'],
+            'returned_at' => ['required', 'date'],
+            'expiry_date' => ['nullable', 'date'],
+            'reason' => ['required', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $tenantId = $this->currentTenantId();
+        abort_unless(
+            DB::table('suppliers')->where('id', $validated['supplier_id'])->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Supplier tidak ditemukan.'
+        );
+        [$sourceType, $sourceId] = array_pad(explode(':', $validated['stock_source'], 2), 2, null);
+        abort_unless(
+            in_array($sourceType, ['product', 'batch'], true)
+                && ctype_digit((string) $sourceId),
+            422,
+            'Sumber stok tidak valid.'
+        );
+
+        DB::transaction(function () use ($validated, $tenantId, $sourceType, $sourceId) {
+            $batch = null;
+            if ($sourceType === 'batch') {
+                $batch = DB::table('product_batches')
+                    ->where('id', $sourceId)
+                    ->where('tenant_id', $tenantId)
+                    ->lockForUpdate()
+                    ->first();
+                abort_unless($batch, 404, 'Batch barang tidak ditemukan.');
+                $productId = $batch->product_id;
+            } else {
+                $productId = (int) $sourceId;
+            }
+
+            $product = DB::table('products')
+                ->where('id', $productId)
+                ->where('tenant_id', $tenantId)
+                ->lockForUpdate()
+                ->first(['id', 'stock']);
+            abort_unless($product, 404, 'Produk tidak ditemukan.');
+            abort_if((int) $validated['quantity'] > (int) $product->stock, 422, 'Jumlah retur melebihi stok tersedia.');
+
+            if ($batch) {
+                abort_if(
+                    (int) $validated['quantity'] > (int) $batch->quantity_available,
+                    422,
+                    'Jumlah retur melebihi stok batch tersedia.'
+                );
+                DB::table('product_batches')->where('id', $batch->id)->update([
+                    'quantity_available' => $batch->quantity_available - $validated['quantity'],
+                    'updated_at' => now(),
+                ]);
+                $expiryDate = $batch->expiry_date;
+                $batchId = $batch->id;
+            } else {
+                $trackedStock = (int) DB::table('product_batches')
+                    ->where('tenant_id', $tenantId)
+                    ->where('product_id', $productId)
+                    ->sum('quantity_available');
+                $untrackedStock = max(0, (int) $product->stock - $trackedStock);
+                abort_if(
+                    (int) $validated['quantity'] > $untrackedStock,
+                    422,
+                    'Pilih batch barang yang sesuai untuk retur stok pembelian.'
+                );
+                $expiryDate = $validated['expiry_date'] ?? null;
+                $batchId = null;
+            }
+
+            $returnId = DB::table('supplier_returns')->insertGetId([
+                'tenant_id' => $tenantId,
+                'supplier_id' => $validated['supplier_id'],
+                'return_number' => 'RET-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4)),
+                'returned_at' => $validated['returned_at'],
+                'reason' => $validated['reason'],
+                'notes' => $validated['notes'] ?? null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('supplier_return_items')->insert([
+                'supplier_return_id' => $returnId,
+                'product_id' => $productId,
+                'product_batch_id' => $batchId,
+                'quantity' => $validated['quantity'],
+                'expiry_date' => $expiryDate,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('products')->where('id', $productId)->update([
+                'stock' => $product->stock - $validated['quantity'],
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Retur supplier disimpan dan stok diperbarui.');
     }
 
     public function crm(): View
@@ -307,6 +642,39 @@ class FeatureController extends Controller
             ->paginate(15);
 
         return view('features.reservations', compact('reservations'));
+    }
+
+    public function updateReservationStatus(Request $request, int $reservation): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:confirmed,arrived,seated,completed,cancelled'],
+        ]);
+        $row = DB::table('reservations')
+            ->where('id', $reservation)
+            ->whereIn('tenant_id', $this->tenantIds())
+            ->first(['id', 'status']);
+        abort_unless($row, 404, 'Reservasi tidak ditemukan.');
+
+        $transitions = [
+            'pending' => ['confirmed', 'cancelled'],
+            'confirmed' => ['arrived', 'cancelled'],
+            'arrived' => ['seated', 'cancelled'],
+            'seated' => ['completed'],
+            'completed' => [],
+            'cancelled' => [],
+        ];
+        abort_unless(
+            in_array($validated['status'], $transitions[$row->status] ?? [], true),
+            422,
+            'Status reservasi tidak dapat diubah ke status tersebut.'
+        );
+
+        DB::table('reservations')->where('id', $reservation)->update([
+            'status' => $validated['status'],
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Status reservasi berhasil diperbarui.');
     }
 
     public function storeReservation(Request $request): RedirectResponse
@@ -392,6 +760,176 @@ class FeatureController extends Controller
         ]);
 
         return back()->with('success', 'Gift card berhasil diterbitkan.');
+    }
+
+    public function redeemGiftCard(Request $request, int $giftCard): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'integer', 'min:1'],
+        ]);
+        $tenantId = $this->currentTenantId();
+        DB::transaction(function () use ($validated, $tenantId, $giftCard) {
+            $card = DB::table('gift_cards')
+                ->where('id', $giftCard)
+                ->where('tenant_id', $tenantId)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($card, 404, 'Gift card tidak ditemukan.');
+            abort_unless(
+                $card->status === 'active'
+                    && (int) $card->balance > 0
+                    && ($card->expires_at === null || $card->expires_at >= today()->toDateString()),
+                422,
+                'Gift card tidak aktif atau sudah kedaluwarsa.'
+            );
+            abort_if(
+                (int) $validated['amount'] > (int) $card->balance,
+                422,
+                'Jumlah penukaran melebihi saldo gift card.'
+            );
+
+            $newBalance = (int) $card->balance - (int) $validated['amount'];
+            DB::table('gift_cards')->where('id', $giftCard)->update([
+                'balance' => $newBalance,
+                'status' => $newBalance === 0 ? 'redeemed' : 'active',
+                'updated_at' => now(),
+            ]);
+            DB::table('gift_card_transactions')->insert([
+                'tenant_id' => $tenantId,
+                'gift_card_id' => $giftCard,
+                'cashier_id' => auth()->id(),
+                'amount' => $validated['amount'],
+                'created_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Saldo gift card berhasil ditukarkan.');
+    }
+
+    public function vouchers(): View
+    {
+        $tenantId = $this->currentTenantId();
+        $tenantIds = $this->tenantIds();
+        $vouchers = DB::table('vouchers')
+            ->whereIn('tenant_id', $tenantIds)
+            ->latest()
+            ->paginate(15);
+        $customers = DB::table('customers')
+            ->where('tenant_id', $tenantId)
+            ->where('is_active', true)
+            ->whereNull('deleted_at')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $claims = DB::table('voucher_claims')
+            ->join('vouchers', 'vouchers.id', '=', 'voucher_claims.voucher_id')
+            ->join('customers', 'customers.id', '=', 'voucher_claims.customer_id')
+            ->whereIn('voucher_claims.tenant_id', $tenantIds)
+            ->latest('voucher_claims.claimed_at')
+            ->select([
+                'voucher_claims.id',
+                'vouchers.code',
+                'customers.name as customer_name',
+                'voucher_claims.claimed_at',
+                'voucher_claims.used_at',
+            ])
+            ->paginate(15, ['*'], 'claims_page');
+
+        return view('features.vouchers', compact('vouchers', 'customers', 'claims'));
+    }
+
+    public function storeVoucher(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'alpha_dash', 'max:40'],
+            'name' => ['required', 'string', 'max:150'],
+            'discount_type' => ['required', 'in:fixed,percentage'],
+            'discount_value' => ['required', 'numeric', 'gt:0'],
+            'starts_at' => ['nullable', 'date'],
+            'expires_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'usage_limit' => ['nullable', 'integer', 'min:1'],
+        ]);
+        if ($validated['discount_type'] === 'percentage' && $validated['discount_value'] > 100) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'discount_value' => 'Diskon persentase tidak boleh lebih dari 100%.',
+            ]);
+        }
+
+        $tenantId = $this->currentTenantId();
+        $code = Str::upper($validated['code']);
+        abort_if(
+            DB::table('vouchers')->where('tenant_id', $tenantId)->where('code', $code)->exists(),
+            422,
+            'Kode voucher sudah digunakan tenant ini.'
+        );
+        DB::table('vouchers')->insert([
+            'tenant_id' => $tenantId,
+            'code' => $code,
+            'name' => $validated['name'],
+            'discount_type' => $validated['discount_type'],
+            'discount_value' => $validated['discount_value'],
+            'starts_at' => $validated['starts_at'] ?? null,
+            'expires_at' => $validated['expires_at'] ?? null,
+            'usage_limit' => $validated['usage_limit'] ?? null,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Voucher berhasil dibuat.');
+    }
+
+    public function claimVoucher(Request $request, int $voucher): RedirectResponse
+    {
+        $validated = $request->validate(['customer_id' => ['required', 'integer']]);
+        $tenantId = $this->currentTenantId();
+        DB::transaction(function () use ($validated, $tenantId, $voucher) {
+            $voucherRow = DB::table('vouchers')
+                ->where('id', $voucher)
+                ->where('tenant_id', $tenantId)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($voucherRow, 404, 'Voucher tidak ditemukan.');
+            abort_unless(
+                $voucherRow->is_active
+                    && (! $voucherRow->starts_at || $voucherRow->starts_at <= today()->toDateString())
+                    && (! $voucherRow->expires_at || $voucherRow->expires_at >= today()->toDateString()),
+                422,
+                'Voucher belum aktif atau sudah kedaluwarsa.'
+            );
+            if ($voucherRow->usage_limit !== null) {
+                $usedCount = DB::table('voucher_claims')
+                    ->where('voucher_id', $voucher)
+                    ->whereNotNull('used_at')
+                    ->count();
+                abort_if($usedCount >= $voucherRow->usage_limit, 422, 'Batas penggunaan voucher sudah tercapai.');
+            }
+            $customer = DB::table('customers')
+                ->where('id', $validated['customer_id'])
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->first(['id']);
+            abort_unless($customer, 404, 'Pelanggan tidak ditemukan.');
+            abort_if(
+                DB::table('voucher_claims')
+                    ->where('voucher_id', $voucher)
+                    ->where('customer_id', $customer->id)
+                    ->exists(),
+                422,
+                'Pelanggan sudah mengklaim voucher ini.'
+            );
+
+            DB::table('voucher_claims')->insert([
+                'tenant_id' => $tenantId,
+                'voucher_id' => $voucher,
+                'customer_id' => $customer->id,
+                'claimed_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Voucher berhasil diklaim oleh pelanggan.');
     }
 
     public function subscription(): View

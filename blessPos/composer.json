@@ -2,8 +2,14 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "laravel/laravel",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Aplikasi Point of Sale dan manajemen operasional bisnis Bless POS berbasis Laravel.",
+    "keywords": [
+        "blesspos",
+        "point-of-sale",
+        "pos",
+        "inventory",
+        "laravel"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",

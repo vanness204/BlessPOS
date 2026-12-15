@@ -23,6 +23,7 @@ class ProductImageTest extends TestCase
         $this->actingAs($user)
             ->post('/products', [
                 'name' => 'Produk Berfoto',
+                'category_id' => 'default:makanan',
                 'sku' => 'FOTO-001',
                 'cost_price' => 5000,
                 'selling_price' => 8000,
@@ -35,6 +36,7 @@ class ProductImageTest extends TestCase
 
         $product = Product::where('name', 'Produk Berfoto')->firstOrFail();
         $this->assertSame($user->tenant_id, $product->tenant_id);
+        $this->assertSame('Makanan', $product->category->name);
         $this->assertStringStartsWith('products/', $product->image_path);
         $originalImagePath = $product->image_path;
         Storage::disk('public')->assertExists($originalImagePath);

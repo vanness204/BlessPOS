@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\Tenant;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PosController extends Controller
@@ -15,22 +18,47 @@ class PosController extends Controller
     private function tenantIds(): array
     {
         $user = auth()->user();
-        if ($user->tenant_id) return [$user->tenant_id];
-        if ($user->foodcourt_id) {
-            return \App\Models\Tenant::where('foodcourt_id', $user->foodcourt_id)->pluck('id')->all();
+        if ($user->tenant_id) {
+            return [$user->tenant_id];
         }
-        return \App\Models\Tenant::pluck('id')->all();
+        if ($user->foodcourt_id) {
+            return Tenant::where('foodcourt_id', $user->foodcourt_id)->pluck('id')->all();
+        }
+
+        return Tenant::pluck('id')->all();
     }
 
     public function index(): View
     {
-        $products = Product::whereIn('tenant_id', $this->tenantIds())
+        $tenantIds = $this->tenantIds();
+        $products = Product::whereIn('tenant_id', $tenantIds)
             ->where('is_active', true)
             ->where('stock', '>', 0)
             ->with('category')
             ->latest()
             ->get();
-        return view('pos.index', compact('products'));
+        $customers = DB::table('customers')
+            ->whereIn('tenant_id', $tenantIds)
+            ->where('is_active', true)
+            ->whereNull('deleted_at')
+            ->orderBy('name')
+            ->get(['id', 'tenant_id', 'name', 'points_balance']);
+        $loyaltyPrograms = DB::table('loyalty_programs')
+            ->whereIn('tenant_id', $tenantIds)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('tenant_id')
+            ->map(fn ($programs) => $programs->last());
+        $customers->transform(function ($customer) use ($loyaltyPrograms) {
+            $program = $loyaltyPrograms->get($customer->tenant_id);
+            $customer->reward_points = $program?->reward_points ?? 0;
+            $customer->reward_amount = $program?->reward_amount ?? 0;
+
+            return $customer;
+        });
+
+        return view('pos.index', compact('products', 'customers'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -42,6 +70,9 @@ class PosController extends Controller
             'payment_method' => ['required', 'in:cash,qris,card,mixed'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
+            'customer_id' => ['nullable', 'integer'],
+            'redeem_points' => ['nullable', 'integer', 'min:0'],
+            'voucher_code' => ['nullable', 'alpha_dash', 'max:40'],
         ]);
 
         $tenantIds = $this->tenantIds();
@@ -53,7 +84,7 @@ class PosController extends Controller
             foreach ($validated['items'] as $row) {
                 $product = Product::whereIn('tenant_id', $tenantIds)->lockForUpdate()->findOrFail($row['product_id']);
                 if ($product->stock < $row['quantity']) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'items' => "Stok {$product->name} tidak mencukupi.",
                     ]);
                 }
@@ -63,19 +94,117 @@ class PosController extends Controller
                 $items[] = [$product, $row['quantity'], $lineSubtotal];
             }
 
-            $discount = (float) ($validated['discount'] ?? 0);
+            $manualDiscount = (float) ($validated['discount'] ?? 0);
+            $saleAmount = max(0, $subtotal - $manualDiscount);
+            $customerId = $validated['customer_id'] ?? null;
+            $customer = null;
+            $redeemedPoints = (int) ($validated['redeem_points'] ?? 0);
+            $loyaltyProgram = null;
+            $rewardDiscount = 0;
+            $voucher = null;
+            $voucherClaim = null;
+            $voucherDiscount = 0;
+            $tenantId = auth()->user()->tenant_id ?: $items[0][0]->tenant_id;
+
+            foreach ($items as [$product]) {
+                if ((int) $product->tenant_id !== (int) $tenantId) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Satu transaksi hanya dapat berisi produk dari satu tenant.',
+                    ]);
+                }
+            }
+
+            if ($customerId !== null) {
+                $customer = DB::table('customers')
+                    ->where('id', $customerId)
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->first(['id', 'points_balance']);
+                abort_unless($customer, 404, 'Pelanggan tidak ditemukan.');
+                $loyaltyProgram = DB::table('loyalty_programs')
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true)
+                    ->latest('id')
+                    ->first();
+            }
+
+            $voucherCode = Str::upper(trim($validated['voucher_code'] ?? ''));
+            if ($voucherCode !== '') {
+                if (! $customer) {
+                    throw ValidationException::withMessages([
+                        'customer_id' => 'Pilih pelanggan untuk menggunakan voucher.',
+                    ]);
+                }
+                $voucher = DB::table('vouchers')
+                    ->where('tenant_id', $tenantId)
+                    ->where('code', $voucherCode)
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->first();
+                abort_unless($voucher, 422, 'Voucher tidak ditemukan atau tidak aktif.');
+                abort_unless(
+                    (! $voucher->starts_at || $voucher->starts_at <= today()->toDateString())
+                        && (! $voucher->expires_at || $voucher->expires_at >= today()->toDateString()),
+                    422,
+                    'Voucher belum aktif atau sudah kedaluwarsa.'
+                );
+                $voucherClaim = DB::table('voucher_claims')
+                    ->where('tenant_id', $tenantId)
+                    ->where('voucher_id', $voucher->id)
+                    ->where('customer_id', $customer->id)
+                    ->whereNull('used_at')
+                    ->lockForUpdate()
+                    ->first();
+                abort_unless($voucherClaim, 422, 'Pelanggan belum mengklaim voucher ini atau voucher sudah dipakai.');
+                if ($voucher->usage_limit !== null) {
+                    $usedCount = DB::table('voucher_claims')
+                        ->where('voucher_id', $voucher->id)
+                        ->whereNotNull('used_at')
+                        ->count();
+                    abort_if($usedCount >= $voucher->usage_limit, 422, 'Batas penggunaan voucher sudah tercapai.');
+                }
+                $discountBase = max(0, $subtotal - $manualDiscount);
+                $voucherDiscount = $voucher->discount_type === 'percentage'
+                    ? (int) floor($discountBase * (float) $voucher->discount_value / 100)
+                    : min($discountBase, (float) $voucher->discount_value);
+            }
+            $saleAmount = max(0, $saleAmount - $voucherDiscount);
+
+            if ($redeemedPoints > 0) {
+                if (! $customer) {
+                    throw ValidationException::withMessages([
+                        'customer_id' => 'Pilih pelanggan untuk menukarkan poin.',
+                    ]);
+                }
+                abort_unless($loyaltyProgram, 422, 'Program loyalitas aktif tidak tersedia.');
+                abort_if(
+                    $redeemedPoints % $loyaltyProgram->reward_points !== 0
+                        || $redeemedPoints > $customer->points_balance,
+                    422,
+                    'Jumlah poin tidak valid atau saldo poin tidak mencukupi.'
+                );
+                $rewardDiscount = (int) ($redeemedPoints / $loyaltyProgram->reward_points)
+                    * $loyaltyProgram->reward_amount;
+                abort_if($rewardDiscount > $saleAmount, 422, 'Diskon poin melebihi nilai belanja.');
+            }
+
+            $discount = $manualDiscount + $voucherDiscount + $rewardDiscount;
             $total = max(0, $subtotal - $discount);
             $paid = (float) $validated['paid_amount'];
             if ($paid < $total) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'paid_amount' => 'Jumlah pembayaran kurang dari total transaksi.',
                 ]);
             }
 
-            $tenantId = auth()->user()->tenant_id ?: $items[0][0]->tenant_id;
             $transaction = Transaction::create([
                 'tenant_id' => $tenantId,
                 'cashier_id' => auth()->id(),
+                'customer_id' => $customer?->id,
+                'voucher_id' => $voucher?->id,
+                'voucher_claim_id' => $voucherClaim?->id,
                 'invoice_number' => 'INV-'.now()->format('YmdHis').'-'.str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
                 'subtotal' => $subtotal,
                 'discount' => $discount,
@@ -99,6 +228,45 @@ class PosController extends Controller
                 ]);
                 $product->decrement('stock', $quantity);
             }
+
+            if ($voucherClaim) {
+                DB::table('voucher_claims')->where('id', $voucherClaim->id)->update([
+                    'used_transaction_id' => $transaction->id,
+                    'used_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            if ($customer) {
+                $earnedPoints = $loyaltyProgram
+                    ? (int) floor($saleAmount / $loyaltyProgram->spend_amount) * $loyaltyProgram->points_earned
+                    : 0;
+                $newBalance = (int) $customer->points_balance - $redeemedPoints + $earnedPoints;
+                DB::table('customers')->where('id', $customer->id)->update([
+                    'points_balance' => $newBalance,
+                    'updated_at' => now(),
+                ]);
+                if ($redeemedPoints > 0) {
+                    DB::table('loyalty_point_transactions')->insert([
+                        'tenant_id' => $tenantId,
+                        'customer_id' => $customer->id,
+                        'transaction_id' => $transaction->id,
+                        'type' => 'redeemed',
+                        'points' => $redeemedPoints,
+                        'created_at' => now(),
+                    ]);
+                }
+                if ($earnedPoints > 0) {
+                    DB::table('loyalty_point_transactions')->insert([
+                        'tenant_id' => $tenantId,
+                        'customer_id' => $customer->id,
+                        'transaction_id' => $transaction->id,
+                        'type' => 'earned',
+                        'points' => $earnedPoints,
+                        'created_at' => now(),
+                    ]);
+                }
+            }
         });
 
         return redirect()->route('transactions.index')->with('success', 'Transaksi berhasil disimpan.');
@@ -110,6 +278,20 @@ class PosController extends Controller
             ->with(['items', 'cashier'])
             ->latest()
             ->paginate(15);
+
         return view('pos.history', compact('transactions'));
+    }
+
+    public function show(int $transaction): View
+    {
+        $transaction = Transaction::whereIn('tenant_id', $this->tenantIds())
+            ->with(['items', 'cashier'])
+            ->findOrFail($transaction);
+
+        $customer = $transaction->customer_id
+            ? DB::table('customers')->where('id', $transaction->customer_id)->value('name')
+            : null;
+
+        return view('pos.print', compact('transaction', 'customer'));
     }
 }

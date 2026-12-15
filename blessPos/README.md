@@ -1,58 +1,371 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Bless POS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis berbasis Laravel. Aplikasi pada direktori ini menyediakan dashboard, kasir, katalog produk, pengelolaan persediaan, pembelian, pelanggan, reservasi, loyalitas, gift card, laporan, dan administrasi tenant/foodcourt.
 
-## About Laravel
+> **Cakupan paket:** arsip ini berisi aplikasi web Laravel `blessPos`. Layanan API terpisah dan aplikasi Flutter/mobile tidak disertakan di dalam ZIP ini.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Daftar Isi
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- [Fitur](#fitur)
+- [Teknologi](#teknologi)
+- [Persyaratan](#persyaratan)
+- [Instalasi Lokal](#instalasi-lokal)
+- [Konfigurasi Lingkungan](#konfigurasi-lingkungan)
+- [Akun Demo](#akun-demo)
+- [Perintah Pengembangan](#perintah-pengembangan)
+- [Struktur Direktori](#struktur-direktori)
+- [Aturan Stok](#aturan-stok)
+- [Pengujian](#pengujian)
+- [Keamanan dan Deployment](#keamanan-dan-deployment)
+- [Status Integrasi](#status-integrasi)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Fitur
 
-## Learning Laravel
+### Operasional kasir
+- Katalog produk untuk transaksi kasir.
+- Pembuatan transaksi dan penyimpanan detail item.
+- Perhitungan subtotal, diskon, pajak/biaya layanan sesuai konfigurasi alur kasir, pembayaran, dan kembalian.
+- Riwayat transaksi.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Produk dan persediaan
+- Pengelolaan produk, kategori, SKU, barcode, harga modal, harga jual, dan foto produk.
+- Pengaturan jumlah stok dan batas minimum stok per produk.
+- Halaman Inventory dengan pencarian nama/SKU/barcode dan filter status.
+- Ringkasan stok menipis, stok habis, dan stok cukup.
+- Peringatan stok pada dashboard untuk tenant yang sedang masuk.
+- Penerimaan pembelian melalui modul pembelian dan gudang.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Modul bisnis
+- Supplier dan karyawan.
+- Absensi karyawan.
+- CRM/pelanggan.
+- Reservasi.
+- Program loyalitas.
+- Gift card.
+- Pengaturan tenant, foodcourt, pengguna, peran, dan paket langganan.
+- Laporan penjualan serta ekspor Excel/PDF.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### Akses dan isolasi data
+- Autentikasi berbasis sesi Laravel.
+- Middleware status tenant dan pembatasan peran.
+- Data operasional difilter berdasarkan tenant atau foodcourt yang menjadi cakupan pengguna.
 
-## Agentic Development
+## Teknologi
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+- PHP `^8.3`
+- Laravel `^13.17`
+- SQLite atau MySQL
+- Composer
+- Node.js dan npm
+- Vite, Tailwind CSS, dan Alpine.js
+- PHPUnit untuk pengujian
+
+Versi paket yang tepat tercatat di `composer.lock` dan `package-lock.json`.
+
+## Persyaratan
+
+Pastikan lingkungan pengembangan menyediakan:
+
+- PHP 8.3 atau lebih baru dengan ekstensi PHP yang dibutuhkan Laravel, termasuk PDO driver database yang dipilih, `mbstring`, `dom`, `xml`, `fileinfo`, `openssl`, dan `tokenizer`.
+- Composer 2.
+- Node.js versi LTS dan npm.
+- SQLite untuk konfigurasi bawaan, atau MySQL jika menggunakan database server.
+
+Periksa versi:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php -v
+composer --version
+node --version
+npm --version
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Instalasi Lokal
 
-## Contributing
+1. Clone repository dan masuk ke direktori aplikasi:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+   ```bash
+   git clone https://github.com/vanness204/BlessPOS.git
+   cd BlessPOS/blessPos
+   ```
 
-## Code of Conduct
+   Jika Anda menggunakan ZIP, ekstrak ZIP lalu masuk ke direktori `blessPos`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+2. Pasang dependensi PHP:
 
-## Security Vulnerabilities
+   ```bash
+   composer install
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+3. Buat file konfigurasi lokal:
 
-## License
+   ```bash
+   cp .env.example .env
+   ```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+   Pada Windows PowerShell:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+4. Buat file SQLite jika menggunakan database bawaan:
+
+   ```bash
+   # Linux/macOS
+   touch database/database.sqlite
+   ```
+
+   Pada Windows PowerShell:
+
+   ```powershell
+   New-Item -ItemType File -Force database/database.sqlite
+   ```
+
+5. Buat application key:
+
+   ```bash
+   php artisan key:generate
+   ```
+
+6. Jalankan migrasi dan data demo:
+
+   ```bash
+   php artisan migrate --seed
+   ```
+
+7. Pasang dependensi frontend dan buat aset:
+
+   ```bash
+   npm install
+   npm run build
+   ```
+
+8. Buat symbolic link untuk file publik:
+
+   ```bash
+   php artisan storage:link
+   ```
+
+9. Jalankan server lokal:
+
+   ```bash
+   php artisan serve
+   ```
+
+Buka `http://127.0.0.1:8000`.
+
+## Konfigurasi Lingkungan
+
+Konfigurasi utama berada di `.env`. Jangan commit file `.env` atau membagikan kredensial produksi.
+
+### SQLite (bawaan)
+
+```dotenv
+APP_NAME="Bless POS"
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=sqlite
+DB_DATABASE=database/database.sqlite
+```
+
+### MySQL (opsional)
+
+Ubah konfigurasi database di `.env`, misalnya:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=blesspos
+DB_USERNAME=blesspos
+DB_PASSWORD=isi_password_lokal_anda
+```
+
+Buat database dan user MySQL terlebih dahulu, lalu jalankan migrasi.
+
+### Variabel aplikasi tambahan
+
+| Variabel | Kegunaan |
+|---|---|
+| `BLESSPOS_SUPPORT_WHATSAPP` | Nomor WhatsApp pusat bantuan; gunakan format nomor internasional tanpa tanda `+` dan spasi. |
+| `BLESSPOS_SUBSCRIPTION_PAYMENT_MODE` | Mode halaman checkout langganan. Mode demo tidak memproses pembayaran sungguhan. |
+| `DB_BACKUP_PATH` | Direktori untuk menyimpan backup database terkompresi. |
+| `MYSQL_DUMP_BINARY` | Nama/path utilitas `mysqldump` untuk backup MySQL/MariaDB. |
+
+Setelah mengubah konfigurasi, jalankan:
+
+```bash
+php artisan config:clear
+php artisan cache:clear
+```
+
+## Akun Demo
+
+Seeder menyediakan akun pengembangan berikut:
+
+| Peran | Email | Password |
+|---|---|---|
+| Super Admin | `admin@blesspos.test` | `password` |
+| Tenant Owner | `tenant@blesspos.test` | `password` |
+
+Akun tersebut hanya untuk lingkungan lokal/pengujian. Segera ganti atau nonaktifkan sebelum aplikasi dipublikasikan.
+
+## Perintah Pengembangan
+
+Jalankan server Laravel:
+
+```bash
+php artisan serve
+```
+
+Jalankan Vite dalam mode pengembangan:
+
+```bash
+npm run dev
+```
+
+Buat ulang aset frontend:
+
+```bash
+npm run build
+```
+
+Periksa route yang terdaftar:
+
+```bash
+php artisan route:list
+```
+
+Periksa migrasi:
+
+```bash
+php artisan migrate:status
+```
+
+Format kode PHP dengan Laravel Pint:
+
+```bash
+vendor/bin/pint
+```
+
+## Struktur Direktori
+
+```text
+blessPos/
+├── app/
+│   ├── Http/Controllers/    # Controller web
+│   ├── Http/Middleware/     # Middleware autentikasi/otorisasi tenant
+│   ├── Models/              # Model Eloquent
+│   └── Providers/
+├── bootstrap/               # Bootstrap aplikasi Laravel
+├── config/                  # Konfigurasi aplikasi
+├── database/
+│   ├── migrations/          # Skema database
+│   └── seeders/             # Data awal/demo
+├── public/                  # Entry point dan aset publik
+├── resources/
+│   ├── views/               # Blade views
+│   ├── css/
+│   └── js/
+├── routes/                  # Definisi route web/auth
+├── storage/                 # File runtime dan upload
+├── tests/
+│   ├── Feature/
+│   └── Unit/
+├── composer.json
+├── package.json
+└── README.md
+```
+
+## Aturan Stok
+
+Status persediaan menggunakan `stock` dan `minimum_stock` pada produk aktif:
+
+| Kondisi | Status |
+|---|---|
+| `stock <= 0` | Habis |
+| `stock > 0`, `minimum_stock > 0`, dan `stock <= minimum_stock` | Menipis |
+| `stock > 0` dan stok di atas batas minimum, atau batas minimum belum diatur (`0`) | Cukup |
+
+Produk dengan batas minimum `0` tidak dihitung sebagai stok menipis. Produk habis dihitung secara terpisah agar ringkasan dashboard tidak mencampur stok habis dengan stok menipis.
+
+Halaman Inventory mendukung:
+- Filter **Semua status**, **Stok menipis**, **Stok habis**, dan **Stok cukup**.
+- Pencarian berdasarkan nama produk, SKU, dan barcode.
+- Ringkasan jumlah produk pada masing-masing status.
+- Urutan daftar yang memprioritaskan produk habis dan menipis.
+
+Dashboard menampilkan peringatan dan daftar produk menipis sesuai cakupan tenant/foodcourt pengguna.
+
+## Pengujian
+
+Jalankan seluruh pengujian:
+
+```bash
+php artisan test
+```
+
+Atau jalankan satu file pengujian:
+
+```bash
+php artisan test --filter=LowStockInventoryTest
+```
+
+Pengujian inventory mencakup:
+- Klasifikasi stok menipis, habis, dan cukup.
+- Filter status stok.
+- Pencarian berdasarkan SKU dan barcode.
+- Peringatan stok pada dashboard tenant.
+
+Pastikan ekstensi PHP yang dibutuhkan PHPUnit tersedia, terutama `dom`, `mbstring`, dan `xmlwriter`.
+
+## Keamanan dan Deployment
+
+Sebelum deployment:
+
+1. Gunakan `APP_ENV=production` dan `APP_DEBUG=false`.
+2. Buat `APP_KEY` yang unik dan rahasiakan file `.env`.
+3. Gunakan database produksi dengan kredensial terbatas.
+4. Jalankan migrasi melalui proses deployment yang terkontrol.
+5. Jalankan `npm run build` dan optimasi konfigurasi Laravel.
+6. Pastikan direktori `storage` dan `bootstrap/cache` dapat ditulis oleh user proses web.
+7. Aktifkan HTTPS dan atur domain/cookie/session sesuai lingkungan.
+8. Ganti akun demo dan kata sandi bawaan.
+9. Jalankan scheduler Laravel setiap menit agar backup database dan penandaan Alpha otomatis berjalan.
+10. Sertakan file upload dalam rencana backup terpisah.
+
+Backup database dapat dijalankan manual dengan `php artisan db:backup`. Scheduler
+membuat backup harian pada pukul 01.00. SQLite disalin dan dikompresi; MySQL/MariaDB
+membutuhkan utilitas `mysqldump` yang dapat dijalankan oleh user aplikasi dan akun
+database dengan hak baca yang sesuai. Uji pemulihan backup di lingkungan nonproduksi
+secara berkala.
+
+Pada server Linux, daftarkan scheduler menggunakan cron:
+
+```cron
+* * * * * cd /path/ke/blessPos && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Di produksi, URL Laravel dipaksa menggunakan HTTPS dan cookie sesi secara default
+ditandai `Secure`. Pastikan reverse proxy mengirim header HTTPS yang benar dan
+setel `SESSION_SECURE_COOKIE=true` pada environment produksi.
+
+Untuk pemulihan, aktifkan maintenance mode, simpan salinan database saat ini,
+dekompresi file backup ke database SQLite atau impor dump SQL menggunakan klien
+MySQL/MariaDB, lalu jalankan `php artisan migrate:status` dan verifikasi data
+sebelum membuka aplikasi kembali.
+
+Perintah optimasi yang umum digunakan:
+
+```bash
+php artisan optimize
+```
+
+Jangan jalankan seeder demo pada database produksi.
+
+## Status Integrasi
+
+Paket ZIP yang menjadi dasar dokumentasi ini hanya memuat aplikasi web Laravel. Integrasi dengan service API dan aplikasi Flutter/mobile perlu dikelola dan diuji dari source repository masing-masing apabila tersedia.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/reports/report_summary.dart';
 
 enum OperationsModule {
   products,
@@ -39,6 +40,8 @@ class _OperationsPageState extends State<OperationsPage> {
   DateTime reportTo = DateTime.now();
 
   int get outletId => int.tryParse(widget.outlet['id'] ?? '') ?? 0;
+  ReportSummary get reportSummary =>
+      ReportSummary.fromApi(responseData, rows);
 
   String get title => switch (widget.module) {
     OperationsModule.products => 'Produk',
@@ -162,31 +165,18 @@ class _OperationsPageState extends State<OperationsPage> {
   }
 
   Future<void> _copyReportCsv() async {
-    final csv = StringBuffer()
-      ..writeln('Periode,${_csvValue(responseData['from'])},${_csvValue(responseData['to'])}')
-      ..writeln('Total Penjualan,${_csvValue(responseData['gross_sales'])}')
-      ..writeln('Jumlah Transaksi,${_csvValue(responseData['transaction_count'])}')
-      ..writeln('Diskon,${_csvValue(responseData['discounts'])}')
-      ..writeln()
-      ..writeln('Tanggal,Jumlah Transaksi,Penjualan');
-    for (final row in rows) {
-      csv.writeln(
-        '${_csvValue(row['date'])},'
-        '${_csvValue(row['transactions'])},'
-        '${_csvValue(row['sales'])}',
-      );
-    }
-
-    await Clipboard.setData(ClipboardData(text: csv.toString()));
+    await Clipboard.setData(
+      ClipboardData(
+        text: reportSummary.toCsv(
+          from: responseData['from'],
+          to: responseData['to'],
+        ),
+      ),
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('CSV laporan disalin ke clipboard.')),
     );
-  }
-
-  String _csvValue(dynamic value) {
-    final text = value?.toString() ?? '';
-    return '"${text.replaceAll('"', '""')}"';
   }
 
   Future<void> _createRecord() async {
@@ -692,7 +682,7 @@ class _OperationsPageState extends State<OperationsPage> {
               if (widget.module == OperationsModule.reports)
                 IconButton(
                   onPressed: _copyReportCsv,
-                  tooltip: 'Salin laporan sebagai CSV',
+                  tooltip: 'Salin CSV laporan untuk dibagikan',
                   icon: const Icon(Icons.copy_outlined),
                 ),
               if (widget.module == OperationsModule.reports)
@@ -769,24 +759,114 @@ class _OperationsPageState extends State<OperationsPage> {
   }
 
   Widget _reportSummary() {
-    return Card(
-      margin: const EdgeInsets.only(top: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Wrap(
-          spacing: 28,
-          runSpacing: 12,
-          children: [
-            _summary('Penjualan', _money(responseData['gross_sales'])),
-            _summary('Transaksi', '${responseData['transaction_count'] ?? 0}'),
-            _summary('Diskon', _money(responseData['discounts'])),
-            _summary(
-              'Periode',
-              '${responseData['from'] ?? '-'} — ${responseData['to'] ?? '-'}',
+    final summary = reportSummary;
+    final bestDay = summary.bestSalesDay;
+    final maximumSales = summary.days.fold<int>(
+      0,
+      (maximum, day) => day.sales > maximum ? day.sales : maximum,
+    );
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.only(top: 14),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 28,
+              runSpacing: 12,
+              children: [
+                _summary('Penjualan', _money(summary.grossSales)),
+                _summary('Transaksi', '${summary.transactionCount}'),
+                _summary('Rata-rata transaksi', _money(summary.averageTransaction)),
+                _summary('Diskon', _money(summary.discounts)),
+                _summary(
+                  'Hari tertinggi',
+                  bestDay == null
+                      ? '-'
+                      : '${bestDay.date} • ${_money(bestDay.sales)}',
+                ),
+                _summary(
+                  'Periode',
+                  '${responseData['from'] ?? '-'} — ${responseData['to'] ?? '-'}',
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+        if (summary.days.isNotEmpty)
+          Card(
+            margin: const EdgeInsets.only(top: 10),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Tren penjualan harian',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final day in summary.days) ...[
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 82,
+                          child: Text(
+                            day.date,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${day.transactions} transaksi • rata-rata '
+                                '${_money(day.averageTransaction)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final ratio = maximumSales == 0
+                                      ? 0.0
+                                      : (day.sales / maximumSales)
+                                          .clamp(0.0, 1.0);
+                                  return Container(
+                                    width: constraints.maxWidth * ratio,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF6D45D8),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _money(day.sales),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 

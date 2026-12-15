@@ -12,7 +12,6 @@ use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Transaction;
-use App\Models\User;
 use Dompdf\Dompdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -224,7 +223,7 @@ class ManagementController extends Controller
         abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
 
         $data = $request->validate([
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'category_id' => ['required', 'string'],
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:255'],
             'barcode' => ['nullable', 'string', 'max:255'],
@@ -234,6 +233,18 @@ class ManagementController extends Controller
             'minimum_stock' => ['required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
+        if (in_array($data['category_id'], ['default:makanan', 'default:minuman'], true)) {
+            $categoryName = $data['category_id'] === 'default:makanan' ? 'Makanan' : 'Minuman';
+            $category = Category::firstOrCreate(
+                ['tenant_id' => $tenantId, 'slug' => Str::slug($categoryName)],
+                ['name' => $categoryName, 'is_active' => true]
+            );
+            $data['category_id'] = $category->id;
+        } else {
+            $category = Category::where('tenant_id', $tenantId)->find($data['category_id']);
+            abort_unless($category, 404, 'Kategori tidak ditemukan.');
+            $data['category_id'] = $category->id;
+        }
         if ($request->hasFile('image')) {
             $data['image_path'] = $this->storeProductImage($request->file('image'));
         }
@@ -246,8 +257,13 @@ class ManagementController extends Controller
 
     public function updateProduct(Request $request, Product $product): RedirectResponse
     {
-        abort_unless(in_array($product->tenant_id, $this->tenantIds(), true), 403);
+        abort_unless(in_array((int) $product->tenant_id, array_map('intval', $this->tenantIds()), true), 403);
         $data = $request->validate([
+            'category_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('categories', 'id')->where('tenant_id', $product->tenant_id),
+            ],
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:255'],
             'barcode' => ['nullable', 'string', 'max:255'],
@@ -257,6 +273,14 @@ class ManagementController extends Controller
             'minimum_stock' => ['required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
         ]);
+        $trackedBatchStock = (int) DB::table('product_batches')
+            ->where('product_id', $product->id)
+            ->sum('quantity_available');
+        if ((int) $data['stock'] < $trackedBatchStock) {
+            return back()->withErrors([
+                'stock' => 'Stok tidak boleh lebih kecil dari total stok batch yang masih tersedia.',
+            ])->withInput();
+        }
         if ($request->hasFile('image')) {
             $imagePath = $this->storeProductImage($request->file('image'));
             $previousImagePath = $product->image_path;
@@ -333,9 +357,29 @@ class ManagementController extends Controller
         return back()->with('success', 'Supplier berhasil ditambahkan.');
     }
 
+    public function updateSupplier(Request $request, Supplier $supplier): RedirectResponse
+    {
+        abort_unless(in_array((int) $supplier->tenant_id, array_map('intval', $this->tenantIds()), true), 404);
+        $supplier->update($request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'contact_name' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'address' => ['nullable', 'string', 'max:255'],
+        ]));
+
+        return back()->with('success', 'Supplier berhasil diperbarui.');
+    }
+
     public function destroySupplier(Supplier $supplier): RedirectResponse
     {
         abort_unless(in_array($supplier->tenant_id, $this->tenantIds(), true), 403);
+        abort_if(
+            DB::table('purchases')->where('supplier_id', $supplier->id)->exists()
+                || DB::table('supplier_returns')->where('supplier_id', $supplier->id)->exists(),
+            422,
+            'Supplier yang memiliki riwayat pembelian atau retur tidak dapat dihapus.'
+        );
         $supplier->delete();
 
         return back()->with('success', 'Supplier berhasil dihapus.');
@@ -382,7 +426,7 @@ class ManagementController extends Controller
                 ? ['prohibited']
                 : ['required', 'integer', Rule::in($tenantIds)],
             'name' => ['required', 'string', 'max:255'],
-            'position' => ['nullable', 'string', 'max:255'],
+            'position' => ['required', 'in:Kasir,Barista,Koki,Supervisor,Manajer'],
             'phone' => ['nullable', 'string', 'max:30'],
             'hire_date' => ['nullable', 'date'],
             'mobile_pin' => ['nullable', 'digits:6'],
@@ -436,7 +480,13 @@ class ManagementController extends Controller
             'attendance_date' => ['required', 'date'],
             'clock_in' => ['nullable', 'date_format:H:i'],
             'clock_out' => ['nullable', 'date_format:H:i'],
-            'status' => ['required', 'in:present,late,leave,absent'],
+            'status' => ['required', 'in:present,late,leave,absent,alpha'],
+            'report' => [
+                Rule::requiredIf(fn () => $request->input('status') === 'late'),
+                'nullable',
+                'string',
+                'max:2000',
+            ],
         ]);
         $employee = Employee::findOrFail($data['employee_id']);
         abort_unless(in_array($employee->tenant_id, $this->tenantIds(), true), 403);
@@ -444,9 +494,10 @@ class ManagementController extends Controller
         Attendance::updateOrCreate(
             ['tenant_id' => $employee->tenant_id, 'employee_id' => $employee->id, 'attendance_date' => $data['attendance_date']],
             [
-                'clock_in' => $data['clock_in'] ? $data['attendance_date'].' '.$data['clock_in'] : null,
-                'clock_out' => $data['clock_out'] ? $data['attendance_date'].' '.$data['clock_out'] : null,
+                'clock_in' => ! empty($data['clock_in']) ? $data['attendance_date'].' '.$data['clock_in'] : null,
+                'clock_out' => ! empty($data['clock_out']) ? $data['attendance_date'].' '.$data['clock_out'] : null,
                 'status' => $data['status'],
+                'report' => $data['report'] ?? null,
             ]
         );
 

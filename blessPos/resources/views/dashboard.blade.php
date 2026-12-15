@@ -50,6 +50,39 @@
             @endforeach
         </div>
 
+        @if($lowStockCount > 0 || $outOfStockCount > 0)
+            <section class="rounded-xl border border-amber-200 bg-amber-50/70 p-5" aria-labelledby="inventory-alert-title">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 id="inventory-alert-title" class="text-sm font-black text-slate-900">Peringatan Persediaan</h2>
+                        <p class="mt-1 text-xs text-slate-600">Ada produk yang perlu diperiksa atau segera di-restock.</p>
+                    </div>
+                    <a href="{{ route('inventory.index', ['status' => 'low']) }}" class="rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white hover:bg-amber-800">Buka Inventory →</a>
+                </div>
+                <div class="mt-4 flex flex-wrap gap-2 text-xs font-bold">
+                    @if($lowStockCount > 0)
+                        <span class="rounded-full bg-amber-100 px-3 py-1.5 text-amber-900">{{ $lowStockCount }} produk menipis</span>
+                    @endif
+                    @if($outOfStockCount > 0)
+                        <a href="{{ route('inventory.index', ['status' => 'out']) }}" class="rounded-full bg-red-100 px-3 py-1.5 text-red-800">{{ $outOfStockCount }} produk habis</a>
+                    @endif
+                </div>
+                @if($lowStockProducts->isNotEmpty())
+                    <div class="mt-4 divide-y divide-amber-200/70">
+                        @foreach($lowStockProducts as $product)
+                            <div class="flex items-center justify-between gap-4 py-2.5">
+                                <div class="min-w-0">
+                                    <p class="truncate text-xs font-bold text-slate-800">{{ $product->name }}</p>
+                                    <p class="mt-0.5 text-[10px] text-slate-500">{{ $product->sku ?: 'Tanpa SKU' }} · Minimum {{ number_format($product->minimum_stock, 0, ',', '.') }}</p>
+                                </div>
+                                <span class="shrink-0 text-xs font-black text-amber-900">{{ number_format($product->stock, 0, ',', '.') }} tersisa</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </section>
+        @endif
+
         <div class="grid grid-cols-1 gap-5 xl:grid-cols-[2fr_1fr]">
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="flex items-center justify-between">

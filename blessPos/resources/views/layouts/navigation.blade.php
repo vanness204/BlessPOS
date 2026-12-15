@@ -36,6 +36,7 @@
         <a href="{{ route('reservations.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">R</span>Reservasi</a>
         <a href="{{ route('loyalty.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">L</span>Program Loyalitas</a>
         <a href="{{ route('gift-cards.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">G</span>Gift Card</a>
+        <a href="{{ route('vouchers.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10"><span class="grid h-5 w-5 place-items-center rounded border border-white/30 text-[10px]">V</span>Voucher</a>
         <button class="mt-1 flex h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold text-violet-100 hover:bg-white/10" @click="extra=!extra"><span>••• Lainnya</span><span x-text="extra?'⌃':'⌄'"></span></button>
         <div x-show="extra" x-cloak class="mt-1 space-y-1 rounded-lg bg-black/10 p-2">
             <a href="{{ route('products.index') }}" class="block rounded-md px-3 py-2 text-xs text-violet-100 hover:bg-white/10">Produk</a>
@@ -77,6 +78,7 @@
             <a href="{{ route('master.index') }}" class="rounded-lg px-3 py-2">Master</a>
             <a href="{{ route('inventory.index') }}" class="rounded-lg px-3 py-2">Inventory</a>
             <a href="{{ route('purchases.index') }}" class="rounded-lg px-3 py-2">Pembelian</a>
+            <a href="{{ route('vouchers.index') }}" class="rounded-lg px-3 py-2">Voucher</a>
             <a href="{{ route('crm.index') }}" class="rounded-lg px-3 py-2">CRM</a>
             <a href="{{ route('employees.index') }}" class="rounded-lg px-3 py-2">Karyawan</a>
             <a href="{{ route('reports.index') }}" class="rounded-lg px-3 py-2">Laporan</a>

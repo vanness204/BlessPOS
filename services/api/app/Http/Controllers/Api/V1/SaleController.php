@@ -16,12 +16,12 @@ class SaleController extends Controller
     public function show(Request $request, int $sale): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasTable('sales')) {
+        if (! Schema::hasTable('sales')) {
             $transaction = DB::table('transactions')
                 ->where('id', $sale)
                 ->where('tenant_id', $tenantId)
                 ->first();
-            abort_if(!$transaction, 404, 'Transaksi tidak ditemukan.');
+            abort_if(! $transaction, 404, 'Transaksi tidak ditemukan.');
 
             $data = (array) $transaction;
             $data['outlet_id'] = $transaction->tenant_id;
@@ -42,7 +42,7 @@ class SaleController extends Controller
             ->where('id', $sale)
             ->where('tenant_id', $tenantId)
             ->first();
-        abort_if(!$saleRecord, 404, 'Transaksi tidak ditemukan.');
+        abort_if(! $saleRecord, 404, 'Transaksi tidak ditemukan.');
 
         $data = (array) $saleRecord;
         $data['items'] = DB::table('sale_items')
@@ -68,7 +68,7 @@ class SaleController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('sales')) {
+        if (! Schema::hasTable('sales')) {
             $sales = DB::table('transactions')
                 ->where('tenant_id', $request->user()->tenant_id)
                 ->orderByDesc('created_at')
@@ -105,7 +105,7 @@ class SaleController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('sales')) {
+        if (! Schema::hasTable('sales')) {
             return $this->storeWebsiteTransaction($request);
         }
 
@@ -125,15 +125,21 @@ class SaleController extends Controller
                 Rule::requiredIf(fn () => $request->input('payment_method') !== 'Tunai'),
             ],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'customer_id' => ['nullable', 'integer'],
+            'voucher_code' => ['nullable', 'string', 'max:50'],
+            'gift_card_code' => ['nullable', 'string', 'max:20'],
+            'customer_id' => ['nullable', 'integer'],
+            'voucher_code' => ['nullable', 'string', 'max:50'],
+            'gift_card_code' => ['nullable', 'string', 'max:20'],
             'local_id' => ['nullable', 'string', 'max:100'],
             'device_identifier' => ['nullable', 'string', 'max:100'],
         ]);
 
         $tenantId = $request->user()->tenant_id;
         $outlet = DB::table('outlets')->where('id', $validated['outlet_id'])->where('tenant_id', $tenantId)->first();
-        abort_if(!$outlet, 403, 'Outlet tidak termasuk tenant ini.');
+        abort_if(! $outlet, 403, 'Outlet tidak termasuk tenant ini.');
 
-        if (!empty($validated['employee_id'])) {
+        if (! empty($validated['employee_id'])) {
             $employeeExists = DB::table('employees')
                 ->where('id', $validated['employee_id'])
                 ->where('tenant_id', $tenantId)
@@ -143,7 +149,7 @@ class SaleController extends Controller
             abort_unless($employeeExists, 422, 'Karyawan tidak terdaftar pada outlet ini.');
         }
 
-        if (!empty($validated['local_id'])) {
+        if (! empty($validated['local_id'])) {
             $existing = DB::table('sales')->where('tenant_id', $tenantId)->where('local_id', $validated['local_id'])->first();
             if ($existing) {
                 return response()->json(['success' => true, 'message' => 'Transaksi sudah tersinkronisasi.', 'data' => $existing]);
@@ -179,7 +185,7 @@ class SaleController extends Controller
                 ->where('is_active', true)
                 ->first();
 
-            if (!$product || !$variant || !$availableAtOutlet || !$price) {
+            if (! $product || ! $variant || ! $availableAtOutlet || ! $price) {
                 throw ValidationException::withMessages([
                     'items' => 'Produk tidak tersedia pada outlet atau harga belum diatur.',
                 ]);
@@ -194,6 +200,31 @@ class SaleController extends Controller
         }
 
         $discount = (float) ($validated['discount_amount'] ?? 0);
+        if (! empty($validated['voucher_code'])) {
+            $voucher = DB::table('discounts')
+                ->where('tenant_id', $tenantId)
+                ->where('code', $validated['voucher_code'])
+                ->where('is_active', true)
+                ->first();
+            abort_unless($voucher, 422, 'Voucher tidak valid.');
+            $voucherAmount = $voucher->type === 'percentage'
+                ? $subtotal * ((float) $voucher->value / 100)
+                : (float) $voucher->value;
+            if ($voucher->maximum_discount !== null) {
+                $voucherAmount = min($voucherAmount, (float) $voucher->maximum_discount);
+            }
+            $discount += min($voucherAmount, $subtotal - $discount);
+        }
+        if (! empty($validated['gift_card_code'])) {
+            $giftCard = DB::table('gift_cards')
+                ->where('tenant_id', $tenantId)
+                ->where('code', $validated['gift_card_code'])
+                ->where('status', 'active')
+                ->first();
+            abort_unless($giftCard, 422, 'Gift card tidak valid.');
+            $giftAmount = min((float) $giftCard->balance, max(0, $subtotal - $discount));
+            $discount += $giftAmount;
+        }
         $grandTotal = max(0, $subtotal - $discount);
         $paidAmount = (float) $validated['paid_amount'];
         if ($paidAmount < $grandTotal) {
@@ -201,7 +232,7 @@ class SaleController extends Controller
         }
 
         $sale = DB::transaction(function () use ($validated, $pricedItems, $tenantId, $outlet, $subtotal, $discount, $grandTotal, $paidAmount, $request) {
-            $invoice = 'INV-' . now()->format('YmdHis') . '-' . Str::upper(Str::random(4));
+            $invoice = 'INV-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
             $saleId = DB::table('sales')->insertGetId([
                 'tenant_id' => $tenantId,
                 'outlet_id' => $validated['outlet_id'],
@@ -313,6 +344,76 @@ class SaleController extends Controller
                 'updated_at' => now(),
             ]);
 
+            if (! empty($validated['gift_card_code'])) {
+                $giftCard = DB::table('gift_cards')
+                    ->where('tenant_id', $tenantId)
+                    ->where('code', $validated['gift_card_code'])
+                    ->lockForUpdate()
+                    ->first();
+                if ($giftCard && $giftCard->status === 'active') {
+                    $giftAmount = min((float) $giftCard->balance, $discount);
+                    $balance = (float) $giftCard->balance - $giftAmount;
+                    DB::table('gift_cards')->where('id', $giftCard->id)->update([
+                        'balance' => $balance,
+                        'status' => $balance <= 0 ? 'depleted' : 'active',
+                        'updated_at' => now(),
+                    ]);
+                    DB::table('gift_card_transactions')->insert([
+                        'tenant_id' => $tenantId,
+                        'gift_card_id' => $giftCard->id,
+                        'type' => 'use',
+                        'amount' => $giftAmount,
+                        'sale_id' => $saleId,
+                        'customer_id' => $validated['customer_id'] ?? null,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+            if (! empty($validated['voucher_code'])) {
+                DB::table('voucher_claims')
+                    ->where('tenant_id', $tenantId)
+                    ->where('code', $validated['voucher_code'])
+                    ->where('status', 'claimed')
+                    ->update([
+                        'status' => 'used',
+                        'used_at' => now(),
+                        'sale_id' => $saleId,
+                        'updated_at' => now(),
+                    ]);
+            }
+            if (! empty($validated['customer_id'])) {
+                $loyaltyAccount = DB::table('loyalty_accounts')
+                    ->where('tenant_id', $tenantId)
+                    ->where('customer_id', $validated['customer_id'])
+                    ->first();
+                $loyaltyProgram = DB::table('loyalty_programs')
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true)
+                    ->orderBy('spend_amount')
+                    ->first();
+                $points = $loyaltyProgram
+                    ? (int) (floor($grandTotal / (float) $loyaltyProgram->spend_amount) * $loyaltyProgram->points_earned)
+                    : 0;
+                if ($points > 0) {
+                    $balance = (int) ($loyaltyAccount->points_balance ?? 0) + $points;
+                    DB::table('loyalty_accounts')->updateOrInsert(
+                        ['tenant_id' => $tenantId, 'customer_id' => $validated['customer_id']],
+                        ['points_balance' => $balance, 'updated_at' => now(), 'created_at' => now()]
+                    );
+                    DB::table('loyalty_transactions')->insert([
+                        'tenant_id' => $tenantId,
+                        'customer_id' => $validated['customer_id'],
+                        'type' => 'earn',
+                        'points' => $points,
+                        'sale_id' => $saleId,
+                        'reference_number' => $invoice,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
             return DB::table('sales')->where('id', $saleId)->first();
         });
 
@@ -348,7 +449,7 @@ class SaleController extends Controller
         $tenantId = (int) $request->user()->tenant_id;
         abort_unless((int) $validated['outlet_id'] === $tenantId, 403, 'Outlet tidak termasuk tenant ini.');
 
-        if (!empty($validated['employee_id'])) {
+        if (! empty($validated['employee_id'])) {
             abort_unless(
                 DB::table('employees')
                     ->where('id', $validated['employee_id'])
@@ -360,7 +461,7 @@ class SaleController extends Controller
             );
         }
 
-        if (!empty($validated['local_id'])) {
+        if (! empty($validated['local_id'])) {
             $existing = DB::table('transactions')
                 ->where('tenant_id', $tenantId)
                 ->where('local_id', $validated['local_id'])
@@ -388,7 +489,7 @@ class SaleController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if (!$product) {
+                if (! $product) {
                     throw ValidationException::withMessages([
                         'items' => 'Produk tidak ditemukan atau tidak aktif.',
                     ]);

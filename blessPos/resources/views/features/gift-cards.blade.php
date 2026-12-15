@@ -15,12 +15,12 @@
                 </label>
             </div>
             <button class="mt-4 w-full rounded-lg bg-violet-700 px-4 py-2.5 font-semibold text-white">Terbitkan Gift Card</button>
-            <p class="mt-3 text-xs leading-5 text-slate-500">Kode unik dibuat otomatis. Saldo saat ini sama dengan saldo awal; penukaran belum tersedia.</p>
+            <p class="mt-3 text-xs leading-5 text-slate-500">Kode unik dibuat otomatis. Penukaran saldo dicatat agar riwayatnya dapat diaudit.</p>
         </form>
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Kode</th><th class="px-5 py-3">Penerima</th><th class="px-5 py-3 text-right">Saldo Awal</th><th class="px-5 py-3 text-right">Saldo</th><th class="px-5 py-3">Kedaluwarsa</th><th class="px-5 py-3">Status</th></tr></thead>
+                    <thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Kode</th><th class="px-5 py-3">Penerima</th><th class="px-5 py-3 text-right">Saldo Awal</th><th class="px-5 py-3 text-right">Saldo</th><th class="px-5 py-3">Kedaluwarsa</th><th class="px-5 py-3">Status / Penukaran</th></tr></thead>
                     <tbody class="divide-y">
                         @forelse($giftCards as $giftCard)
                             <tr>
@@ -29,7 +29,16 @@
                                 <td class="px-5 py-4 text-right">Rp {{ number_format($giftCard->initial_balance, 0, ',', '.') }}</td>
                                 <td class="px-5 py-4 text-right">Rp {{ number_format($giftCard->balance, 0, ',', '.') }}</td>
                                 <td class="px-5 py-4">{{ $giftCard->expires_at ?: 'Tidak ada' }}</td>
-                                <td class="px-5 py-4">{{ ucfirst($giftCard->status) }}</td>
+                                <td class="px-5 py-4">
+                                    <span>{{ ucfirst($giftCard->status) }}</span>
+                                    @if($giftCard->status === 'active' && $giftCard->balance > 0 && (!$giftCard->expires_at || $giftCard->expires_at >= today()->toDateString()))
+                                        <form method="POST" action="{{ route('gift-cards.redeem', $giftCard->id) }}" class="mt-2 flex gap-2">
+                                            @csrf
+                                            <input name="amount" type="number" min="1" max="{{ $giftCard->balance }}" required placeholder="Nominal" class="w-28 rounded-lg border-slate-300 text-xs">
+                                            <button class="rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700">Tukarkan</button>
+                                        </form>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">Belum ada gift card. Terbitkan gift card pertama Anda.</td></tr>

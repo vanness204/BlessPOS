@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -97,7 +97,7 @@ class MobileApiTest extends TestCase
         Schema::table('users', function (Blueprint $table) {
             $table->unsignedBigInteger('foodcourt_id')->nullable();
         });
-        if (!Schema::hasTable('foodcourts')) {
+        if (! Schema::hasTable('foodcourts')) {
             Schema::create('foodcourts', function (Blueprint $table) {
                 $table->id();
                 $table->string('name');
@@ -561,6 +561,10 @@ class MobileApiTest extends TestCase
         $purchaseItemId = DB::table('purchase_items')
             ->where('purchase_id', $purchase->json('data.id'))
             ->value('id');
+        $this->postJson('/api/v1/purchases/'.$purchase->json('data.id').'/payment', [
+            'amount' => 120000,
+            'reference_number' => 'PAY-TEST',
+        ], $headers)->assertOk();
         $this->postJson('/api/v1/purchases/'.$purchase->json('data.id').'/receive', [
             'items' => [['purchase_item_id' => $purchaseItemId, 'quantity' => 5]],
         ], $headers)
@@ -732,7 +736,7 @@ class MobileApiTest extends TestCase
         ])->assertOk();
         $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
 
-        if (!Schema::hasColumn('suppliers', 'contact_name')) {
+        if (! Schema::hasColumn('suppliers', 'contact_name')) {
             Schema::table('suppliers', fn (Blueprint $table) => $table->string('contact_name')->nullable());
         }
         DB::table('suppliers')->insert([
@@ -804,16 +808,16 @@ class MobileApiTest extends TestCase
         $productId = DB::table('products')->where('tenant_id', $tenantId)->value('id');
 
         Schema::table('products', function (Blueprint $table) {
-            if (!Schema::hasColumn('products', 'sku')) {
+            if (! Schema::hasColumn('products', 'sku')) {
                 $table->string('sku')->nullable();
             }
-            if (!Schema::hasColumn('products', 'cost_price')) {
+            if (! Schema::hasColumn('products', 'cost_price')) {
                 $table->decimal('cost_price', 15, 2)->default(0);
             }
-            if (!Schema::hasColumn('products', 'stock')) {
+            if (! Schema::hasColumn('products', 'stock')) {
                 $table->integer('stock')->default(0);
             }
-            if (!Schema::hasColumn('products', 'minimum_stock')) {
+            if (! Schema::hasColumn('products', 'minimum_stock')) {
                 $table->integer('minimum_stock')->default(0);
             }
         });
@@ -1042,7 +1046,7 @@ class MobileApiTest extends TestCase
         $productId = DB::table('products')->where('tenant_id', $tenantId)->value('id');
 
         Schema::table('products', function (Blueprint $table) {
-            if (!Schema::hasColumn('products', 'stock')) {
+            if (! Schema::hasColumn('products', 'stock')) {
                 $table->integer('stock')->default(0);
             }
         });
@@ -1112,6 +1116,9 @@ class MobileApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.items.0.product_name', DB::table('products')->where('id', $productId)->value('name'));
         $purchaseItemId = $details->json('data.items.0.id');
+        $this->postJson('/api/v1/purchases/'.$purchaseId.'/payment', [
+            'amount' => 3300,
+        ], $headers)->assertOk();
         $this->postJson('/api/v1/purchases/'.$purchaseId.'/receive', [
             'items' => [['purchase_item_id' => $purchaseItemId, 'quantity' => 3]],
         ], $headers)
@@ -1154,13 +1161,13 @@ class MobileApiTest extends TestCase
         $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
 
         Schema::table('employees', function (Blueprint $table) {
-            if (!Schema::hasColumn('employees', 'position')) {
+            if (! Schema::hasColumn('employees', 'position')) {
                 $table->string('position')->nullable();
             }
-            if (!Schema::hasColumn('employees', 'hire_date')) {
+            if (! Schema::hasColumn('employees', 'hire_date')) {
                 $table->date('hire_date')->nullable();
             }
-            if (!Schema::hasColumn('employees', 'is_active')) {
+            if (! Schema::hasColumn('employees', 'is_active')) {
                 $table->boolean('is_active')->default(true);
             }
         });
@@ -1197,5 +1204,132 @@ class MobileApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.employee_id', 1)
             ->assertJsonPath('data.check_in_at', $checkIn);
+    }
+
+    public function test_reservation_arrival_and_seating_are_tenant_scoped(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        $reservation = $this->postJson('/api/v1/outlets/1/reservations', [
+            'customer_name' => 'Tamu Datang',
+            'reservation_at' => now()->addHour()->format('Y-m-d H:i:s'),
+            'guest_count' => 2,
+        ], $headers)->assertCreated();
+
+        $this->postJson('/api/v1/outlets/1/reservations/'.$reservation->json('data.id').'/arrive', [], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'arrived');
+        $this->postJson('/api/v1/outlets/1/reservations/'.$reservation->json('data.id').'/seat', [], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'seated');
+        $this->getJson('/api/v1/outlets/999/reservations/'.$reservation->json('data.id'), $headers)
+            ->assertNotFound();
+    }
+
+    public function test_loyalty_earn_redeem_gift_card_and_voucher_claim_use(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $customerId = DB::table('customers')->insertGetId([
+            'tenant_id' => 1,
+            'code' => 'CUS-LOYAL',
+            'name' => 'Pelanggan Loyal',
+            'opening_balance' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/loyalty/earn', [
+            'customer_id' => $customerId,
+            'points' => 120,
+        ], $headers)->assertCreated()->assertJsonPath('data.points_balance', 120);
+        $this->postJson('/api/v1/loyalty/redeem', [
+            'customer_id' => $customerId,
+            'points' => 20,
+        ], $headers)->assertOk()->assertJsonPath('data.points_balance', 100);
+
+        $giftCard = $this->postJson('/api/v1/outlets/1/gift-cards', [
+            'recipient_name' => 'Penerima',
+            'initial_balance' => 50000,
+        ], $headers)->assertCreated();
+        $this->postJson('/api/v1/outlets/1/gift-cards/'.$giftCard->json('data.id').'/claim', [
+            'customer_id' => $customerId,
+        ], $headers)->assertOk();
+        $used = $this->postJson('/api/v1/outlets/1/gift-cards/use', [
+            'code' => $giftCard->json('data.code'),
+            'amount' => 15000,
+            'customer_id' => $customerId,
+        ], $headers)->assertOk();
+        $this->assertSame(35000.0, (float) $used->json('data.balance'));
+
+        $discountId = DB::table('discounts')->insertGetId([
+            'tenant_id' => 1,
+            'name' => 'Voucher Test',
+            'code' => 'HEMAT10',
+            'type' => 'percentage',
+            'value' => 10,
+            'minimum_purchase' => 10000,
+            'maximum_discount' => 50000,
+            'used_count' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->postJson('/api/v1/vouchers/claim', [
+            'code' => 'HEMAT10',
+            'customer_id' => $customerId,
+        ], $headers)->assertCreated();
+        $this->postJson('/api/v1/vouchers/use', [
+            'code' => 'HEMAT10',
+            'customer_id' => $customerId,
+            'purchase_amount' => 50000,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.discount_amount', 5000)
+            ->assertJsonPath('data.final_amount', 45000);
+        $this->assertSame(1, DB::table('discounts')->where('id', $discountId)->value('used_count'));
+    }
+
+    public function test_purchase_receipt_requires_confirmed_payment_and_late_attendance_needs_report(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $supplierId = DB::table('suppliers')->insertGetId([
+            'tenant_id' => 1,
+            'name' => 'Supplier Payment Gate',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $purchase = $this->postJson('/api/v1/purchases', [
+            'supplier_id' => $supplierId,
+            'warehouse_id' => 1,
+            'outlet_id' => 1,
+            'purchase_date' => now()->toDateString(),
+            'items' => [['variant_id' => 1, 'quantity' => 2, 'unit_cost' => 10000]],
+        ], $headers)->assertCreated();
+        $purchaseItemId = DB::table('purchase_items')->where('purchase_id', $purchase->json('data.id'))->value('id');
+
+        $this->postJson('/api/v1/purchases/'.$purchase->json('data.id').'/receive', [
+            'items' => [['purchase_item_id' => $purchaseItemId, 'quantity' => 2]],
+        ], $headers)->assertUnprocessable();
+        $this->assertSame(100.0, (float) DB::table('stock_balances')->where('product_variant_id', 1)->value('quantity_on_hand'));
+
+        $this->postJson('/api/v1/outlets/1/attendances', [
+            'employee_id' => 1,
+            'attendance_date' => now()->toDateString(),
+            'status' => 'late',
+        ], $headers)->assertUnprocessable();
     }
 }

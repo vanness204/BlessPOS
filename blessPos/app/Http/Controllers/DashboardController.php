@@ -56,9 +56,22 @@ class DashboardController extends Controller
             ? (($transactionCount - $previousTransactionCount) / $previousTransactionCount) * 100
             : null;
 
-        $products = $tenantId
-            ? Product::where('tenant_id', $tenantId)
-            : Product::query();
+        $products = Product::query()->active();
+        if ($tenantId) {
+            $products->where('tenant_id', $tenantId);
+        } elseif ($foodcourtId) {
+            $products->whereHas('tenant', fn ($builder) => $builder->where('foodcourt_id', $foodcourtId));
+        }
+
+        $lowStockProducts = (clone $products)
+            ->lowStock()
+            ->with('category')
+            ->orderBy('stock')
+            ->orderBy('name')
+            ->limit(5)
+            ->get();
+        $lowStockCount = (clone $products)->lowStock()->count();
+        $outOfStockCount = (clone $products)->outOfStock()->count();
 
         $tenantScope = $foodcourtId
             ? Tenant::where('foodcourt_id', $foodcourtId)
@@ -114,7 +127,9 @@ class DashboardController extends Controller
             'transactionCount' => $transactionCount,
             'productSoldToday' => $productSoldToday,
             'netRevenue' => $salesToday,
-            'lowStockCount' => $tenantId ? (clone $products)->whereColumn('stock', '<=', 'minimum_stock')->count() : 0,
+            'lowStockCount' => $lowStockCount,
+            'outOfStockCount' => $outOfStockCount,
+            'lowStockProducts' => $lowStockProducts,
             'tenantCount' => $tenantScope->count(),
             'foodcourtCount' => $user->role?->slug === 'bless-pos-super-admin' ? Foodcourt::count() : ($foodcourtId ? 1 : 0),
             'employeeCount' => $tenantId ? Employee::where('tenant_id', $tenantId)->count() : 0,

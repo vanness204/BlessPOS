@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -60,7 +60,7 @@ class OperationsController extends Controller
 
     public function warehouses(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('warehouses')) {
+        if (! Schema::hasTable('warehouses')) {
             abort(501, 'Data gudang belum tersedia di website.');
         }
 
@@ -70,7 +70,7 @@ class OperationsController extends Controller
             ->where('tenant_id', $tenantId)
             ->where('is_active', true)
             ->whereNull('deleted_at');
-        if (!empty($validated['outlet_id'])) {
+        if (! empty($validated['outlet_id'])) {
             if (Schema::hasTable('outlets')) {
                 abort_unless(
                     DB::table('outlets')->where('id', $validated['outlet_id'])->where('tenant_id', $tenantId)->exists(),
@@ -100,7 +100,7 @@ class OperationsController extends Controller
 
     public function storeProduct(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('product_variants')) {
+        if (! Schema::hasTable('product_variants')) {
             return $this->storeWebsiteProduct($request);
         }
 
@@ -121,7 +121,7 @@ class OperationsController extends Controller
             404,
             'Outlet tidak ditemukan.'
         );
-        if (!empty($validated['category_id'])) {
+        if (! empty($validated['category_id'])) {
             abort_unless(
                 DB::table('categories')
                     ->where('id', $validated['category_id'])
@@ -132,12 +132,12 @@ class OperationsController extends Controller
                 'Kategori tidak ditemukan.'
             );
         }
-        if (!empty($validated['sku']) && DB::table('product_variants')
+        if (! empty($validated['sku']) && DB::table('product_variants')
             ->where('tenant_id', $tenantId)->where('sku', $validated['sku'])->exists()) {
             throw ValidationException::withMessages(['sku' => 'SKU sudah digunakan tenant ini.']);
         }
         if ((float) ($validated['opening_stock'] ?? 0) > 0 &&
-            !DB::table('outlet_inventory_settings')
+            ! DB::table('outlet_inventory_settings')
                 ->where('tenant_id', $tenantId)
                 ->where('outlet_id', $validated['outlet_id'])
                 ->whereNotNull('default_warehouse_id')
@@ -258,7 +258,7 @@ class OperationsController extends Controller
             'Outlet tidak ditemukan.'
         );
 
-        if (!empty($validated['category_id'])) {
+        if (! empty($validated['category_id'])) {
             abort_unless(
                 DB::table('categories')
                     ->where('id', $validated['category_id'])
@@ -269,7 +269,7 @@ class OperationsController extends Controller
             );
         }
         if (
-            !empty($validated['sku']) &&
+            ! empty($validated['sku']) &&
             Schema::hasColumn('products', 'sku') &&
             DB::table('products')
                 ->where('tenant_id', $tenantId)
@@ -394,7 +394,7 @@ class OperationsController extends Controller
 
     public function customers(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('customers')) {
+        if (! Schema::hasTable('customers')) {
             abort(501, 'Data pelanggan belum tersedia di website.');
         }
 
@@ -409,7 +409,7 @@ class OperationsController extends Controller
 
     public function storeCustomer(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('customers')) {
+        if (! Schema::hasTable('customers')) {
             abort(501, 'Pengelolaan pelanggan belum tersedia di website.');
         }
 
@@ -437,7 +437,7 @@ class OperationsController extends Controller
 
     public function updateCustomerStatus(Request $request, int $customer): JsonResponse
     {
-        if (!Schema::hasTable('customers')) {
+        if (! Schema::hasTable('customers')) {
             abort(501, 'Pengelolaan pelanggan belum tersedia di website.');
         }
 
@@ -465,7 +465,7 @@ class OperationsController extends Controller
 
     public function reservations(Request $request, int $outlet): JsonResponse
     {
-        if (!Schema::hasTable('reservations')) {
+        if (! Schema::hasTable('reservations')) {
             abort(501, 'Data reservasi belum tersedia di website.');
         }
 
@@ -479,16 +479,16 @@ class OperationsController extends Controller
             $query->where('outlet_id', $outlet);
         }
         $reservations = $query->limit(100)->get([
-                'id', 'customer_name', 'customer_phone', 'reservation_at',
-                'guest_count', 'status', 'notes',
-            ]);
+            'id', 'customer_name', 'customer_phone', 'reservation_at',
+            'guest_count', 'status', 'notes',
+        ]);
 
         return response()->json(['success' => true, 'data' => $reservations]);
     }
 
     public function storeReservation(Request $request, int $outlet): JsonResponse
     {
-        if (!Schema::hasTable('reservations')) {
+        if (! Schema::hasTable('reservations')) {
             abort(501, 'Pencatatan reservasi belum tersedia di website.');
         }
 
@@ -522,6 +522,56 @@ class OperationsController extends Controller
             'success' => true,
             'data' => DB::table('reservations')->find($id),
         ], 201);
+    }
+
+    public function updateReservationStatus(Request $request, int $outlet, int $reservation): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:pending,confirmed,arrived,seated,cancelled,completed'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        $this->assertOutletIsAccessible($outlet, $tenantId);
+        $query = DB::table('reservations')
+            ->where('id', $reservation)
+            ->where('tenant_id', $tenantId);
+        if (Schema::hasColumn('reservations', 'outlet_id')) {
+            $query->where('outlet_id', $outlet);
+        }
+        abort_unless($query->exists(), 404, 'Reservasi tidak ditemukan.');
+        DB::table('reservations')->where('id', $reservation)->update([
+            'status' => $validated['status'],
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('reservations')->find($reservation),
+        ]);
+    }
+
+    public function arriveReservation(Request $request, int $outlet, int $reservation): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $this->assertOutletIsAccessible($outlet, $tenantId);
+        $query = DB::table('reservations')
+            ->where('id', $reservation)
+            ->where('tenant_id', $tenantId);
+        if (Schema::hasColumn('reservations', 'outlet_id')) {
+            $query->where('outlet_id', $outlet);
+        }
+        $row = $query->first();
+        abort_unless($row, 404, 'Reservasi tidak ditemukan.');
+        abort_if(in_array($row->status, ['cancelled', 'completed'], true), 422, 'Reservasi sudah ditutup.');
+
+        DB::table('reservations')->where('id', $reservation)->update([
+            'status' => str_ends_with($request->path(), '/seat') ? 'seated' : 'arrived',
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('reservations')->find($reservation),
+        ]);
     }
 
     public function loyaltyPrograms(Request $request): JsonResponse
@@ -564,10 +614,144 @@ class OperationsController extends Controller
         ], 201);
     }
 
+    public function loyaltyBalance(Request $request, int $customer): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            Schema::hasTable('customers') &&
+            DB::table('customers')->where('id', $customer)->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Pelanggan tidak ditemukan.'
+        );
+        $balance = DB::table('loyalty_accounts')
+            ->where('tenant_id', $tenantId)
+            ->where('customer_id', $customer)
+            ->value('points_balance') ?? 0;
+        $transactions = DB::table('loyalty_transactions')
+            ->where('tenant_id', $tenantId)
+            ->where('customer_id', $customer)
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get(['id', 'type', 'points', 'reference_number', 'notes', 'created_at']);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['customer_id' => $customer, 'points_balance' => (int) $balance, 'transactions' => $transactions],
+        ]);
+    }
+
+    public function earnLoyalty(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => ['required', 'integer'],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'points' => ['nullable', 'integer', 'min:1'],
+            'reference_number' => ['nullable', 'string', 'max:150'],
+            'sale_id' => ['nullable', 'integer'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            DB::table('customers')->where('id', $validated['customer_id'])->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Pelanggan tidak ditemukan.'
+        );
+
+        $points = (int) ($validated['points'] ?? 0);
+        if ($points === 0) {
+            $program = DB::table('loyalty_programs')
+                ->where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->orderBy('spend_amount')
+                ->first();
+            if ($program) {
+                $points = (int) (floor(((float) ($validated['amount'] ?? 0)) / $program->spend_amount) * $program->points_earned);
+            }
+        }
+        if ($points <= 0) {
+            throw ValidationException::withMessages(['points' => 'Tidak ada poin yang dapat diperoleh.']);
+        }
+
+        $account = DB::transaction(function () use ($tenantId, $validated, $points) {
+            $balance = (int) (DB::table('loyalty_accounts')
+                ->where('tenant_id', $tenantId)
+                ->where('customer_id', $validated['customer_id'])
+                ->value('points_balance') ?? 0);
+            DB::table('loyalty_accounts')->updateOrInsert(
+                ['tenant_id' => $tenantId, 'customer_id' => $validated['customer_id']],
+                ['points_balance' => $balance + $points, 'updated_at' => now(), 'created_at' => now()]
+            );
+            DB::table('loyalty_transactions')->insert([
+                'tenant_id' => $tenantId,
+                'customer_id' => $validated['customer_id'],
+                'type' => 'earn',
+                'points' => $points,
+                'sale_id' => $validated['sale_id'] ?? null,
+                'reference_number' => $validated['reference_number'] ?? null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $balance + $points;
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => ['customer_id' => $validated['customer_id'], 'points_earned' => $points, 'points_balance' => $account],
+        ], 201);
+    }
+
+    public function redeemLoyalty(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => ['required', 'integer'],
+            'points' => ['required', 'integer', 'min:1'],
+            'reference_number' => ['nullable', 'string', 'max:150'],
+            'sale_id' => ['nullable', 'integer'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(
+            DB::table('customers')->where('id', $validated['customer_id'])->where('tenant_id', $tenantId)->exists(),
+            404,
+            'Pelanggan tidak ditemukan.'
+        );
+        $balance = (int) (DB::table('loyalty_accounts')
+            ->where('tenant_id', $tenantId)
+            ->where('customer_id', $validated['customer_id'])
+            ->value('points_balance') ?? 0);
+        throw_if($balance < $validated['points'], ValidationException::withMessages([
+            'points' => 'Poin loyalti tidak mencukupi.',
+        ]));
+
+        $remaining = DB::transaction(function () use ($tenantId, $validated, $balance) {
+            $remaining = $balance - $validated['points'];
+            DB::table('loyalty_accounts')->updateOrInsert(
+                ['tenant_id' => $tenantId, 'customer_id' => $validated['customer_id']],
+                ['points_balance' => $remaining, 'updated_at' => now(), 'created_at' => now()]
+            );
+            DB::table('loyalty_transactions')->insert([
+                'tenant_id' => $tenantId,
+                'customer_id' => $validated['customer_id'],
+                'type' => 'redeem',
+                'points' => -$validated['points'],
+                'sale_id' => $validated['sale_id'] ?? null,
+                'reference_number' => $validated['reference_number'] ?? null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $remaining;
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => ['customer_id' => $validated['customer_id'], 'points_redeemed' => $validated['points'], 'points_balance' => $remaining],
+        ]);
+    }
+
     public function giftCards(Request $request, int $outlet): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasTable('gift_cards')) {
+        if (! Schema::hasTable('gift_cards')) {
             abort(501, 'Data gift card belum tersedia di website.');
         }
         $this->assertOutletIsAccessible($outlet, $tenantId);
@@ -594,13 +778,13 @@ class OperationsController extends Controller
             'expires_at' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasTable('gift_cards')) {
+        if (! Schema::hasTable('gift_cards')) {
             abort(501, 'Pengelolaan gift card belum tersedia di website.');
         }
         $this->assertOutletIsAccessible($outlet, $tenantId);
 
         do {
-            $code = 'GC-' . Str::upper(Str::random(10));
+            $code = 'GC-'.Str::upper(Str::random(10));
         } while (DB::table('gift_cards')->where('tenant_id', $tenantId)->where('code', $code)->exists());
 
         $giftCard = [
@@ -625,10 +809,196 @@ class OperationsController extends Controller
         ], 201);
     }
 
+    public function claimGiftCard(Request $request, int $outlet, int $giftCard): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => ['nullable', 'integer'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        $this->assertOutletIsAccessible($outlet, $tenantId);
+        $card = DB::table('gift_cards')
+            ->where('id', $giftCard)
+            ->where('tenant_id', $tenantId)
+            ->first();
+        abort_unless($card, 404, 'Gift card tidak ditemukan.');
+        abort_if($card->status !== 'active', 422, 'Gift card tidak aktif.');
+        if ($card->expires_at && Carbon::parse($card->expires_at)->endOfDay()->isPast()) {
+            throw ValidationException::withMessages(['gift_card' => 'Gift card sudah kedaluwarsa.']);
+        }
+        if (! empty($validated['customer_id'])) {
+            abort_unless(
+                DB::table('customers')->where('id', $validated['customer_id'])->where('tenant_id', $tenantId)->exists(),
+                404,
+                'Pelanggan tidak ditemukan.'
+            );
+            if (Schema::hasColumn('gift_cards', 'customer_id')) {
+                DB::table('gift_cards')->where('id', $giftCard)->update([
+                    'customer_id' => $validated['customer_id'],
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Gift card berhasil diklaim.',
+            'data' => DB::table('gift_cards')->find($giftCard),
+        ]);
+    }
+
+    public function useGiftCard(Request $request, int $outlet): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:20'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'customer_id' => ['nullable', 'integer'],
+            'sale_id' => ['nullable', 'integer'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        $this->assertOutletIsAccessible($outlet, $tenantId);
+        $result = DB::transaction(function () use ($validated, $tenantId) {
+            $card = DB::table('gift_cards')
+                ->where('tenant_id', $tenantId)
+                ->where('code', $validated['code'])
+                ->lockForUpdate()
+                ->first();
+            abort_unless($card, 404, 'Gift card tidak ditemukan.');
+            abort_if($card->status !== 'active', 422, 'Gift card tidak aktif.');
+            if ($card->expires_at && Carbon::parse($card->expires_at)->endOfDay()->isPast()) {
+                throw ValidationException::withMessages(['code' => 'Gift card sudah kedaluwarsa.']);
+            }
+            $amount = (float) $validated['amount'];
+            if ($amount > (float) $card->balance) {
+                throw ValidationException::withMessages(['amount' => 'Saldo gift card tidak mencukupi.']);
+            }
+            $balance = (float) $card->balance - $amount;
+            DB::table('gift_cards')->where('id', $card->id)->update([
+                'balance' => $balance,
+                'status' => $balance <= 0 ? 'depleted' : 'active',
+                'updated_at' => now(),
+            ]);
+            DB::table('gift_card_transactions')->insert([
+                'tenant_id' => $tenantId,
+                'gift_card_id' => $card->id,
+                'type' => 'use',
+                'amount' => $amount,
+                'sale_id' => $validated['sale_id'] ?? null,
+                'customer_id' => $validated['customer_id'] ?? null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return ['id' => $card->id, 'code' => $card->code, 'used_amount' => $amount, 'balance' => $balance];
+        });
+
+        return response()->json(['success' => true, 'data' => $result]);
+    }
+
+    public function claimVoucher(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:50'],
+            'customer_id' => ['nullable', 'integer'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        if (! Schema::hasTable('discounts')) {
+            abort(501, 'Voucher belum tersedia di website.');
+        }
+        $discount = DB::table('discounts')
+            ->where('tenant_id', $tenantId)
+            ->where('code', $validated['code'])
+            ->where('is_active', true)
+            ->first();
+        abort_unless($discount, 404, 'Voucher tidak ditemukan.');
+        abort_if($discount->starts_at && Carbon::parse($discount->starts_at)->isFuture(), 422, 'Voucher belum berlaku.');
+        abort_if($discount->ends_at && Carbon::parse($discount->ends_at)->isPast(), 422, 'Voucher sudah kedaluwarsa.');
+        if (! empty($validated['customer_id'])) {
+            abort_unless(
+                DB::table('customers')->where('id', $validated['customer_id'])->where('tenant_id', $tenantId)->exists(),
+                404,
+                'Pelanggan tidak ditemukan.'
+            );
+        }
+        $id = DB::table('voucher_claims')->insertGetId([
+            'tenant_id' => $tenantId,
+            'discount_id' => $discount->id,
+            'customer_id' => $validated['customer_id'] ?? null,
+            'code' => $discount->code,
+            'status' => 'claimed',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('voucher_claims')->find($id),
+        ], 201);
+    }
+
+    public function useVoucher(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:50'],
+            'customer_id' => ['nullable', 'integer'],
+            'sale_id' => ['nullable', 'integer'],
+            'purchase_amount' => ['required', 'numeric', 'min:0'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        abort_unless(Schema::hasTable('discounts'), 501, 'Voucher belum tersedia di website.');
+        $discount = DB::table('discounts')
+            ->where('tenant_id', $tenantId)
+            ->where('code', $validated['code'])
+            ->where('is_active', true)
+            ->first();
+        abort_unless($discount, 404, 'Voucher tidak ditemukan.');
+        abort_if($discount->starts_at && Carbon::parse($discount->starts_at)->isFuture(), 422, 'Voucher belum berlaku.');
+        abort_if($discount->ends_at && Carbon::parse($discount->ends_at)->isPast(), 422, 'Voucher sudah kedaluwarsa.');
+        $purchaseAmount = (float) $validated['purchase_amount'];
+        abort_if($purchaseAmount < (float) $discount->minimum_purchase, 422, 'Nominal transaksi belum memenuhi minimum voucher.');
+        $claimQuery = DB::table('voucher_claims')
+            ->where('tenant_id', $tenantId)
+            ->where('discount_id', $discount->id)
+            ->where('code', $validated['code'])
+            ->where('status', 'claimed');
+        if (! empty($validated['customer_id'])) {
+            $claimQuery->where('customer_id', $validated['customer_id']);
+        }
+        $claim = $claimQuery->lockForUpdate()->first();
+        abort_unless($claim, 404, 'Voucher belum diklaim atau sudah digunakan.');
+
+        $discountAmount = $discount->type === 'percentage'
+            ? $purchaseAmount * ((float) $discount->value / 100)
+            : (float) $discount->value;
+        if ($discount->maximum_discount !== null) {
+            $discountAmount = min($discountAmount, (float) $discount->maximum_discount);
+        }
+        $discountAmount = min($discountAmount, $purchaseAmount);
+        DB::transaction(function () use ($claim, $validated) {
+            DB::table('voucher_claims')->where('id', $claim->id)->update([
+                'status' => 'used',
+                'used_at' => now(),
+                'sale_id' => $validated['sale_id'] ?? null,
+                'updated_at' => now(),
+            ]);
+            if (Schema::hasColumn('discounts', 'used_count')) {
+                DB::table('discounts')->where('id', $claim->discount_id)->increment('used_count');
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'code' => $discount->code,
+                'discount_amount' => $discountAmount,
+                'final_amount' => max(0, $purchaseAmount - $discountAmount),
+            ],
+        ]);
+    }
+
     public function inventory(Request $request, int $outlet): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasTable('product_variants')) {
+        if (! Schema::hasTable('product_variants')) {
             $this->assertOutletIsAccessible($outlet, $tenantId);
             abort_unless(
                 Schema::hasColumn('products', 'stock'),
@@ -660,6 +1030,9 @@ class OperationsController extends Controller
                 'quantity_reserved' => 0,
                 'average_cost' => (float) ($product->cost_price ?? 0),
                 'minimum_stock' => $product->minimum_stock,
+                'stock_status' => (float) $product->stock <= 0
+                    ? 'Habis'
+                    : (((float) $product->stock <= (float) ($product->minimum_stock ?? 0)) ? 'Stok Menipis' : 'Tersedia'),
             ]);
 
             return response()->json([
@@ -705,6 +1078,18 @@ class OperationsController extends Controller
                     'stock_balances.average_cost',
                 ])
             : collect();
+        if (Schema::hasColumn('products', 'minimum_stock')) {
+            $items = $items->map(function ($item) {
+                $minimum = (float) (DB::table('products')->where('id', $item->product_id)->value('minimum_stock') ?? 0);
+                $onHand = (float) $item->quantity_on_hand;
+                $item->minimum_stock = $minimum;
+                $item->stock_status = $onHand <= 0
+                    ? 'Habis'
+                    : ($onHand <= $minimum ? 'Stok Menipis' : 'Tersedia');
+
+                return $item;
+            });
+        }
 
         $movements = $warehouseId
             ? DB::table('stock_movements')
@@ -738,7 +1123,7 @@ class OperationsController extends Controller
 
     public function adjustInventory(Request $request, int $outlet): JsonResponse
     {
-        if (!Schema::hasTable('product_variants')) {
+        if (! Schema::hasTable('product_variants')) {
             return $this->adjustWebsiteInventory($request, $outlet);
         }
 
@@ -850,7 +1235,7 @@ class OperationsController extends Controller
     {
         $validated = $request->validate(['date' => ['nullable', 'date']]);
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasColumn('attendances', 'outlet_id')) {
+        if (! Schema::hasColumn('attendances', 'outlet_id')) {
             abort_unless(
                 $outlet === (int) $tenantId,
                 404,
@@ -908,11 +1293,11 @@ class OperationsController extends Controller
             'attendance_date' => ['nullable', 'date'],
             'check_in_at' => ['nullable', 'date'],
             'check_out_at' => ['nullable', 'date', 'after_or_equal:check_in_at'],
-            'status' => ['required', 'in:present,late,leave,absent'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'status' => ['required', 'in:present,late,leave,absent,alpha'],
+            'notes' => ['required_if:status,late', 'nullable', 'string', 'max:2000'],
         ]);
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasColumn('attendances', 'outlet_id')) {
+        if (! Schema::hasColumn('attendances', 'outlet_id')) {
             abort_unless(
                 $outlet === (int) $tenantId,
                 404,
@@ -941,7 +1326,7 @@ class OperationsController extends Controller
                 'status' => $validated['status'],
                 'updated_at' => now(),
             ];
-            if (!$existing) {
+            if (! $existing) {
                 $fields['created_at'] = now();
             }
             DB::table('attendances')->updateOrInsert($key, $fields);
@@ -989,7 +1374,7 @@ class OperationsController extends Controller
             'notes' => $validated['notes'] ?? null,
             'updated_at' => now(),
         ];
-        if (!DB::table('attendances')->where($attendanceKey)->exists()) {
+        if (! DB::table('attendances')->where($attendanceKey)->exists()) {
             $attendanceFields['created_at'] = now();
         }
         DB::table('attendances')->updateOrInsert($attendanceKey, $attendanceFields);
@@ -1004,7 +1389,7 @@ class OperationsController extends Controller
 
     public function purchases(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('purchases')) {
+        if (! Schema::hasTable('purchases')) {
             abort(501, 'Data pembelian belum tersedia di website.');
         }
 
@@ -1028,7 +1413,7 @@ class OperationsController extends Controller
 
     public function showPurchase(Request $request, int $purchase): JsonResponse
     {
-        if (!Schema::hasTable('purchases')) {
+        if (! Schema::hasTable('purchases')) {
             abort(501, 'Data pembelian belum tersedia di website.');
         }
 
@@ -1046,7 +1431,7 @@ class OperationsController extends Controller
                 'suppliers.name as supplier_name',
             ]);
         abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
-        if (!Schema::hasTable('product_variants')) {
+        if (! Schema::hasTable('product_variants')) {
             $items = DB::table('purchase_items')
                 ->join('products', 'products.id', '=', 'purchase_items.product_id')
                 ->where('purchase_items.purchase_id', $purchase)
@@ -1092,10 +1477,10 @@ class OperationsController extends Controller
 
     public function storePurchase(Request $request): JsonResponse
     {
-        if (!Schema::hasTable('purchases')) {
+        if (! Schema::hasTable('purchases')) {
             abort(501, 'Pencatatan pembelian belum tersedia di website.');
         }
-        if (!Schema::hasTable('product_variants')) {
+        if (! Schema::hasTable('product_variants')) {
             return $this->storeWebsitePurchase($request);
         }
 
@@ -1128,7 +1513,7 @@ class OperationsController extends Controller
             ->whereNull('deleted_at')
             ->exists();
         abort_unless($supplierExists && $warehouseExists, 404, 'Supplier atau gudang tidak ditemukan.');
-        if (!empty($validated['outlet_id'])) {
+        if (! empty($validated['outlet_id'])) {
             abort_unless(
                 DB::table('outlets')->where('id', $validated['outlet_id'])->where('tenant_id', $tenantId)->exists(),
                 404,
@@ -1147,7 +1532,7 @@ class OperationsController extends Controller
                     ->where('products.tenant_id', $tenantId)
                     ->whereNull('products.deleted_at')
                     ->first(['product_variants.id', 'products.name']);
-                if (!$variant) {
+                if (! $variant) {
                     throw ValidationException::withMessages(['items' => 'Varian produk tidak termasuk tenant ini.']);
                 }
                 $lineTotal = (float) $item['quantity'] * (float) $item['unit_cost'];
@@ -1206,7 +1591,7 @@ class OperationsController extends Controller
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
         ]);
         $tenantId = (int) $request->user()->tenant_id;
-        if (!empty($validated['outlet_id'])) {
+        if (! empty($validated['outlet_id'])) {
             abort_unless((int) $validated['outlet_id'] === $tenantId, 404, 'Outlet tidak ditemukan.');
         }
 
@@ -1251,7 +1636,7 @@ class OperationsController extends Controller
                 $productQuery->whereNull('deleted_at');
             }
             $product = $productQuery->first(['id', 'name']);
-            if (!$product) {
+            if (! $product) {
                 throw ValidationException::withMessages([
                     'items' => 'Produk tidak ditemukan atau tidak aktif.',
                 ]);
@@ -1296,12 +1681,45 @@ class OperationsController extends Controller
         return response()->json(['success' => true, 'data' => $purchase], 201);
     }
 
+    public function recordPurchasePayment(Request $request, int $purchase): JsonResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'reference_number' => ['nullable', 'string', 'max:150'],
+        ]);
+        $tenantId = $request->user()->tenant_id;
+        $purchaseRow = DB::table('purchases')
+            ->where('id', $purchase)
+            ->where('tenant_id', $tenantId)
+            ->lockForUpdate()
+            ->first();
+        abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
+        $paidBefore = (float) ($purchaseRow->paid_amount ?? 0);
+        $paidAfter = $paidBefore + (float) $validated['amount'];
+        $total = (float) $purchaseRow->total_amount;
+        abort_if($paidAfter > $total + 0.0001, 422, 'Jumlah pembayaran melebihi total pembelian.');
+        $paymentStatus = $paidAfter >= $total ? 'paid' : 'partial';
+        $updates = [
+            'payment_status' => $paymentStatus,
+            'updated_at' => now(),
+        ];
+        if (isset($purchaseRow->paid_amount)) {
+            $updates['paid_amount'] = $paidAfter;
+        }
+        DB::table('purchases')->where('id', $purchase)->update($updates);
+
+        return response()->json([
+            'success' => true,
+            'data' => DB::table('purchases')->find($purchase),
+        ]);
+    }
+
     public function receivePurchase(Request $request, int $purchase): JsonResponse
     {
-        if (!Schema::hasTable('purchases')) {
+        if (! Schema::hasTable('purchases')) {
             abort(501, 'Penerimaan pembelian belum tersedia di website.');
         }
-        if (!Schema::hasTable('product_variants')) {
+        if (! Schema::hasTable('product_variants')) {
             return $this->receiveWebsitePurchase($request, $purchase);
         }
 
@@ -1319,6 +1737,11 @@ class OperationsController extends Controller
                 ->lockForUpdate()
                 ->first();
             abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
+            abort_if(
+                $purchaseRow->payment_status !== 'paid',
+                422,
+                'Pembayaran pembelian harus dikonfirmasi sebelum stok diterima.'
+            );
             abort_if(in_array($purchaseRow->status, ['received', 'cancelled'], true), 422, 'Pembelian tidak dapat diterima lagi.');
 
             $receiptNumber = 'GRN-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
@@ -1441,6 +1864,11 @@ class OperationsController extends Controller
                 ->first();
             abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
             abort_if(
+                $purchaseRow->payment_status !== 'paid',
+                422,
+                'Pembayaran pembelian harus dikonfirmasi sebelum stok diterima.'
+            );
+            abort_if(
                 in_array($purchaseRow->status, ['received', 'cancelled'], true),
                 422,
                 'Pembelian tidak dapat diterima lagi.'
@@ -1495,11 +1923,54 @@ class OperationsController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'outlet_id' => ['nullable', 'integer'],
+            'type' => ['nullable', 'string', 'in:sales,attendance,purchases'],
         ]);
         $tenantId = $request->user()->tenant_id;
         $from = $validated['from'] ?? now()->startOfMonth()->toDateString();
         $to = $validated['to'] ?? now()->toDateString();
-        if (!Schema::hasTable('sales')) {
+        $type = $validated['type'] ?? 'sales';
+        if ($type === 'attendance') {
+            abort_unless(Schema::hasTable('attendances'), 501, 'Data absensi belum tersedia.');
+            $query = DB::table('attendances')
+                ->join('employees', 'employees.id', '=', 'attendances.employee_id')
+                ->where('attendances.tenant_id', $tenantId)
+                ->whereBetween('attendances.attendance_date', [$from, $to])
+                ->orderBy('attendances.attendance_date')
+                ->orderBy('employees.name');
+            if (! empty($validated['outlet_id'])) {
+                $this->assertOutletIsAccessible((int) $validated['outlet_id'], $tenantId);
+                if (Schema::hasColumn('attendances', 'outlet_id')) {
+                    $query->where('attendances.outlet_id', $validated['outlet_id']);
+                }
+            }
+            $rows = $query->get([
+                'attendances.attendance_date',
+                'employees.name as employee_name',
+                'attendances.status',
+                'attendances.check_in_at',
+                'attendances.check_out_at',
+                'attendances.notes',
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'data' => ['from' => $from, 'to' => $to, 'type' => 'attendance', 'rows' => $rows],
+            ]);
+        }
+        if ($type === 'purchases') {
+            abort_unless(Schema::hasTable('purchases'), 501, 'Data pembelian belum tersedia.');
+            $rows = DB::table('purchases')
+                ->where('tenant_id', $tenantId)
+                ->whereBetween('purchase_date', [$from, $to])
+                ->orderByDesc('purchase_date')
+                ->get(['id', 'purchase_number', 'purchase_date', 'status', 'payment_status', 'total_amount', 'paid_amount']);
+
+            return response()->json([
+                'success' => true,
+                'data' => ['from' => $from, 'to' => $to, 'type' => 'purchases', 'rows' => $rows],
+            ]);
+        }
+        if (! Schema::hasTable('sales')) {
             abort_unless(
                 empty($validated['outlet_id']) ||
                     (int) $validated['outlet_id'] === (int) $tenantId,
@@ -1536,7 +2007,7 @@ class OperationsController extends Controller
             ->where('tenant_id', $tenantId)
             ->whereBetween('sold_at', [$from.' 00:00:00', $to.' 23:59:59'])
             ->where('status', 'completed');
-        if (!empty($validated['outlet_id'])) {
+        if (! empty($validated['outlet_id'])) {
             abort_unless(
                 DB::table('outlets')->where('id', $validated['outlet_id'])->where('tenant_id', $tenantId)->exists(),
                 404,
@@ -1569,7 +2040,7 @@ class OperationsController extends Controller
     public function settings(Request $request, int $outlet): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasTable('outlets')) {
+        if (! Schema::hasTable('outlets')) {
             $this->assertOutletIsAccessible($outlet, $tenantId);
             $tenant = DB::table('tenants')
                 ->where('id', $tenantId)
@@ -1609,7 +2080,7 @@ class OperationsController extends Controller
             'receipt_note' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]);
         $tenantId = $request->user()->tenant_id;
-        if (!Schema::hasTable('outlets')) {
+        if (! Schema::hasTable('outlets')) {
             $this->assertOutletIsAccessible($outlet, $tenantId);
             $supportedFields = ['name', 'phone', 'email', 'address'];
             if (array_diff(array_keys($validated), $supportedFields)) {
@@ -1652,7 +2123,7 @@ class OperationsController extends Controller
             ]));
             if ($settingsFields) {
                 $settingsFields['updated_at'] = now();
-                if (!DB::table('outlet_settings')->where('outlet_id', $outlet)->exists()) {
+                if (! DB::table('outlet_settings')->where('outlet_id', $outlet)->exists()) {
                     $settingsFields['created_at'] = now();
                 }
                 DB::table('outlet_settings')->updateOrInsert(['outlet_id' => $outlet], $settingsFields);

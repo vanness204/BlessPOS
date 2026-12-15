@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/api/connectivity_monitor.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/login_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -23,6 +24,23 @@ class MainNavigationPage extends StatefulWidget {
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int selectedIndex = 0;
   bool loggingOut = false;
+  late final ConnectivityMonitor connectivity;
+
+  @override
+  void initState() {
+    super.initState();
+    connectivity = ConnectivityMonitor(
+      probe: ApiClient.checkConnection,
+      synchronize: ApiClient.syncPendingSales,
+      pendingCount: ApiClient.pendingSalesCount,
+    ).start();
+  }
+
+  @override
+  void dispose() {
+    connectivity.dispose();
+    super.dispose();
+  }
 
   final List<NavigationItem> menuItems = const [
     NavigationItem('Dashboard', Icons.dashboard_outlined),
@@ -114,10 +132,16 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             ),
           ),
           const Spacer(),
-          Text(
-            widget.outlet['name'] ?? 'Outlet',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          Flexible(
+            child: Text(
+              widget.outlet['name'] ?? 'Outlet',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
           ),
+          const SizedBox(width: 8),
+          _buildConnectivityIndicator(),
           const SizedBox(width: 12),
           CircleAvatar(
             radius: 16,
@@ -140,6 +164,75 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildConnectivityIndicator() {
+    return AnimatedBuilder(
+      animation: connectivity,
+      builder: (context, _) {
+        final status = connectivity.status;
+        final color = switch (status) {
+          ApiConnectivity.online => const Color(0xFF168A66),
+          ApiConnectivity.offline => const Color(0xFFC2410C),
+          ApiConnectivity.checking => const Color(0xFF64748B),
+        };
+        final icon = switch (status) {
+          ApiConnectivity.online => Icons.cloud_done_outlined,
+          ApiConnectivity.offline => Icons.cloud_off_outlined,
+          ApiConnectivity.checking => Icons.cloud_sync_outlined,
+        };
+        final label = switch (status) {
+          ApiConnectivity.online => 'Online',
+          ApiConnectivity.offline => 'Offline',
+          ApiConnectivity.checking => 'Memeriksa',
+        };
+        final details = [
+          label,
+          if (connectivity.queuedSales > 0)
+            '${connectivity.queuedSales} antrean',
+          if (connectivity.syncError != null) connectivity.syncError!,
+        ].join(' • ');
+        final showLabel = MediaQuery.sizeOf(context).width >= 520;
+        return Tooltip(
+          message: details,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 17, color: color),
+                if (showLabel) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (connectivity.queuedSales > 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${connectivity.queuedSales}',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
