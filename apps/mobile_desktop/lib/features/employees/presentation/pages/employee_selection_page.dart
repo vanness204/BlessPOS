@@ -1,6 +1,7 @@
 ﻿
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/pin_page.dart';
 
 const Color employeeNavy = Color(0xFF142D4E);
@@ -91,28 +92,12 @@ class _EmployeeSelectionPageState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 20),
-                  const Icon(
-                    Icons.people_alt_rounded,
-                    color: employeeTeal,
-                    size: 42,
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Pilih Karyawan',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: employeeNavy,
-                    ),
-                  ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Pilih akun karyawan untuk melanjutkan di ${widget.outlet['name']}.',
-                    style: const TextStyle(
-                      color: Colors.black54,
-                      fontSize: 14,
-                    ),
+                  BrandGradientHeader(
+                    icon: Icons.people_alt_rounded,
+                    title: 'Pilih Karyawan',
+                    subtitle:
+                        'Pilih akun karyawan untuk melanjutkan di ${widget.outlet['name']}.',
                   ),
                   const SizedBox(height: 28),
                   const Text(
@@ -169,14 +154,22 @@ class _EmployeeSelectionPageState
                           child: Container(
                             padding: const EdgeInsets.all(18),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              gradient: isSelected ? brandGradient : null,
+                              color: isSelected ? null : Colors.white,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: isSelected
-                                    ? employeeTeal
+                                    ? Colors.white.withValues(alpha: 0.4)
                                     : Colors.grey.shade200,
                                 width: isSelected ? 2 : 1,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.035),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ],
                             ),
                             child: Row(
                               children: [
@@ -184,12 +177,16 @@ class _EmployeeSelectionPageState
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFE6F4F2),
+                                    color: isSelected
+                                        ? Colors.white.withValues(alpha: 0.18)
+                                        : const Color(0xFFE6F4F2),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.person_rounded,
-                                    color: employeeTeal,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : employeeTeal,
                                   ),
                                 ),
                                 const SizedBox(width: 14),
@@ -200,18 +197,22 @@ class _EmployeeSelectionPageState
                                     children: [
                                       Text(
                                         employee['name']!,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 16,
-                                          color: employeeNavy,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : employeeNavy,
                                         ),
                                       ),
                                       const SizedBox(height: 5),
                                       Text(
                                         employee['position']!,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.black54,
+                                          color: isSelected
+                                              ? const Color(0xFFE2F4F4)
+                                              : Colors.black54,
                                         ),
                                       ),
                                     ],
@@ -222,7 +223,7 @@ class _EmployeeSelectionPageState
                                       ? Icons.check_circle
                                       : Icons.circle_outlined,
                                   color: isSelected
-                                      ? employeeTeal
+                                      ? Colors.white
                                       : Colors.grey,
                                 ),
                               ],
@@ -235,25 +236,33 @@ class _EmployeeSelectionPageState
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
+                    child: BrandGradientButton(
+                      height: 52,
                       onPressed: selectedEmployee == null
                           ? null
                           : continueSelection,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: employeeTeal,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey.shade300,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Lanjutkan',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Lanjutkan',
+                            style: TextStyle(
+                              color: selectedEmployee == null
+                                  ? Colors.blueGrey
+                                  : Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 19,
+                            color: selectedEmployee == null
+                                ? Colors.blueGrey
+                                : Colors.white,
+                          ),
+                        ],
                       ),
                     ),
                   ),

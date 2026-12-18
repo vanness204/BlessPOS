@@ -43,6 +43,31 @@ class PosController extends Controller
             ->whereNull('deleted_at')
             ->orderBy('name')
             ->get(['id', 'tenant_id', 'name', 'points_balance']);
+        $claimedVouchers = DB::table('voucher_claims')
+            ->join('vouchers', 'vouchers.id', '=', 'voucher_claims.voucher_id')
+            ->whereIn('voucher_claims.tenant_id', $tenantIds)
+            ->whereNull('voucher_claims.used_at')
+            ->where('vouchers.is_active', true)
+            ->where(function ($query) {
+                $query->whereNull('vouchers.starts_at')
+                    ->orWhere('vouchers.starts_at', '<=', today()->toDateString());
+            })
+            ->where(function ($query) {
+                $query->whereNull('vouchers.expires_at')
+                    ->orWhere('vouchers.expires_at', '>=', today()->toDateString());
+            })
+            ->get([
+                'voucher_claims.customer_id',
+                'vouchers.code',
+                'vouchers.discount_type',
+                'vouchers.discount_value',
+            ])
+            ->groupBy('customer_id')
+            ->map(fn ($vouchers) => $vouchers->map(fn ($voucher) => [
+                'code' => $voucher->code,
+                'discount_type' => $voucher->discount_type,
+                'discount_value' => (float) $voucher->discount_value,
+            ])->values()->all());
         $loyaltyPrograms = DB::table('loyalty_programs')
             ->whereIn('tenant_id', $tenantIds)
             ->where('is_active', true)
@@ -50,10 +75,11 @@ class PosController extends Controller
             ->get()
             ->groupBy('tenant_id')
             ->map(fn ($programs) => $programs->last());
-        $customers->transform(function ($customer) use ($loyaltyPrograms) {
+        $customers->transform(function ($customer) use ($loyaltyPrograms, $claimedVouchers) {
             $program = $loyaltyPrograms->get($customer->tenant_id);
             $customer->reward_points = $program?->reward_points ?? 0;
             $customer->reward_amount = $program?->reward_amount ?? 0;
+            $customer->claimed_vouchers = $claimedVouchers->get($customer->id, []);
 
             return $customer;
         });
@@ -67,8 +93,8 @@ class PosController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
-            'payment_method' => ['required', 'in:cash,qris,card,mixed'],
-            'paid_amount' => ['required', 'numeric', 'min:0'],
+            'payment_method' => ['required', 'in:cash,qris,card'],
+            'paid_amount' => ['nullable', 'required_unless:payment_method,qris', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'customer_id' => ['nullable', 'integer'],
             'redeem_points' => ['nullable', 'integer', 'min:0'],
@@ -192,7 +218,9 @@ class PosController extends Controller
 
             $discount = $manualDiscount + $voucherDiscount + $rewardDiscount;
             $total = max(0, $subtotal - $discount);
-            $paid = (float) $validated['paid_amount'];
+            $paid = $validated['payment_method'] === 'qris'
+                ? $total
+                : (float) $validated['paid_amount'];
             if ($paid < $total) {
                 throw ValidationException::withMessages([
                     'paid_amount' => 'Jumlah pembayaran kurang dari total transaksi.',

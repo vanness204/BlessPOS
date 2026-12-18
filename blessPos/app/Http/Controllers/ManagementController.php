@@ -21,6 +21,7 @@ use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -788,6 +789,79 @@ class ManagementController extends Controller
         $plans = SubscriptionPlan::orderBy('name')->paginate(15);
 
         return view('management.subscription-plans', compact('plans'));
+    }
+
+    public function subscriptionPayments(): View
+    {
+        $payments = DB::table('subscription_payment_requests')
+            ->join('tenants', 'tenants.id', '=', 'subscription_payment_requests.tenant_id')
+            ->whereIn('subscription_payment_requests.tenant_id', $this->tenantIds())
+            ->orderByDesc('subscription_payment_requests.id')
+            ->select('subscription_payment_requests.*', 'tenants.name as tenant_name')
+            ->paginate(20);
+
+        return view('management.subscription-payments', compact('payments'));
+    }
+
+    public function reviewSubscriptionPayment(Request $request, int $paymentRequest): RedirectResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:approve,reject'],
+            'review_note' => [
+                'required_if:decision,reject',
+                'nullable',
+                'string',
+                'max:2000',
+            ],
+        ]);
+        $tenantIds = $this->tenantIds();
+
+        DB::transaction(function () use ($paymentRequest, $validated, $tenantIds): void {
+            $payment = DB::table('subscription_payment_requests')
+                ->where('id', $paymentRequest)
+                ->whereIn('tenant_id', $tenantIds)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($payment, 404);
+            abort_if($payment->status !== 'pending', 409, 'Permintaan ini sudah ditinjau.');
+
+            $reviewedAt = now();
+            if ($validated['decision'] === 'approve') {
+                $tenant = DB::table('tenants')->where('id', $payment->tenant_id)->lockForUpdate()->first();
+                abort_unless($tenant, 404);
+
+                $periodStart = $tenant->subscription_ends_at && Carbon::parse($tenant->subscription_ends_at)->isFuture()
+                    ? Carbon::parse($tenant->subscription_ends_at)
+                    : $reviewedAt->copy();
+                $periodEnd = $payment->billing_period === 'monthly'
+                    ? $periodStart->addMonthNoOverflow()
+                    : $periodStart->addYearNoOverflow();
+
+                DB::table('tenants')
+                    ->where('id', $payment->tenant_id)
+                    ->update([
+                        'subscription_ends_at' => $periodEnd,
+                        'updated_at' => $reviewedAt,
+                    ]);
+            }
+
+            DB::table('subscription_payment_requests')
+                ->where('id', $paymentRequest)
+                ->update([
+                    'status' => $validated['decision'] === 'approve' ? 'approved' : 'rejected',
+                    'reviewed_by' => auth()->id(),
+                    'reviewed_at' => $reviewedAt,
+                    'review_note' => $validated['review_note'] ?? null,
+                    'updated_at' => $reviewedAt,
+                ]);
+        });
+
+        return back()->with(
+            'success',
+            $validated['decision'] === 'approve'
+                ? 'Pembayaran disetujui dan masa langganan tenant diperpanjang.'
+                : 'Permintaan pembayaran ditolak.'
+        );
     }
 
     public function storeSubscriptionPlan(Request $request): RedirectResponse

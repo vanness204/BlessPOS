@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 
 const Color navy = Color(0xFF142D4E);
 const Color teal = Color(0xFF0D9488);
@@ -78,21 +79,12 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 20),
-                  const Icon(Icons.storefront_rounded, color: teal, size: 42),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Pilih Outlet',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: navy,
-                    ),
-                  ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Pilih outlet yang ingin digunakan untuk memulai operasional.',
-                    style: TextStyle(color: Colors.black54, fontSize: 14),
+                  const BrandGradientHeader(
+                    icon: Icons.storefront_rounded,
+                    title: 'Pilih Outlet',
+                    subtitle:
+                        'Pilih outlet yang ingin digunakan untuk memulai operasional.',
                   ),
                   const SizedBox(height: 28),
                   const Text(
@@ -148,14 +140,26 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                                 child: Container(
                                   padding: const EdgeInsets.all(18),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    gradient: isSelected
+                                        ? brandGradient
+                                        : null,
+                                    color: isSelected ? null : Colors.white,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: isSelected
-                                          ? teal
+                                          ? Colors.white.withValues(alpha: 0.4)
                                           : Colors.grey.shade200,
                                       width: isSelected ? 2 : 1,
                                     ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.035,
+                                        ),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 5),
+                                      ),
+                                    ],
                                   ),
                                   child: Row(
                                     children: [
@@ -163,14 +167,20 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                                         width: 48,
                                         height: 48,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFE6F4F2),
+                                          color: isSelected
+                                              ? Colors.white.withValues(
+                                                  alpha: 0.18,
+                                                )
+                                              : const Color(0xFFE6F4F2),
                                           borderRadius: BorderRadius.circular(
                                             12,
                                           ),
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.store_rounded,
-                                          color: teal,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : teal,
                                         ),
                                       ),
                                       const SizedBox(width: 14),
@@ -181,18 +191,22 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                                           children: [
                                             Text(
                                               outlet['name']!,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 16,
-                                                color: navy,
+                                                color: isSelected
+                                                    ? Colors.white
+                                                    : navy,
                                               ),
                                             ),
                                             const SizedBox(height: 5),
                                             Text(
                                               '${outlet['type']} • ${outlet['address']}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 12,
-                                                color: Colors.black54,
+                                                color: isSelected
+                                                    ? const Color(0xFFE2F4F4)
+                                                    : Colors.black54,
                                               ),
                                             ),
                                           ],
@@ -202,7 +216,9 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                                         isSelected
                                             ? Icons.check_circle
                                             : Icons.circle_outlined,
-                                        color: isSelected ? teal : Colors.grey,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.grey,
                                       ),
                                     ],
                                   ),
@@ -214,25 +230,33 @@ class _OutletSelectionPageState extends State<OutletSelectionPage> {
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
+                    child: BrandGradientButton(
+                      height: 52,
                       onPressed: selectedOutlet == null
                           ? null
                           : continueSelection,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: teal,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey.shade300,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Lanjutkan',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Lanjutkan',
+                            style: TextStyle(
+                              color: selectedOutlet == null
+                                  ? Colors.blueGrey
+                                  : Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 19,
+                            color: selectedOutlet == null
+                                ? Colors.blueGrey
+                                : Colors.white,
+                          ),
+                        ],
                       ),
                     ),
                   ),

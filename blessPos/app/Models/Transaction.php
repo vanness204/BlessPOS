@@ -10,7 +10,7 @@ class Transaction extends Model
 {
     protected $fillable = [
         'tenant_id', 'cashier_id', 'customer_id', 'voucher_id', 'voucher_claim_id',
-        'invoice_number', 'subtotal', 'discount',
+        'table_session_id', 'invoice_number', 'subtotal', 'discount',
         'tax', 'service_fee', 'total', 'paid_amount', 'change_amount',
         'payment_method', 'status',
     ];

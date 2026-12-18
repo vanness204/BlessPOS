@@ -37,6 +37,12 @@ return [
 
     'blesspos_support_whatsapp' => env('BLESSPOS_SUPPORT_WHATSAPP'),
 
-    'blesspos_subscription_payment_mode' => env('BLESSPOS_SUBSCRIPTION_PAYMENT_MODE', 'demo'),
+    'subscription_payment' => [
+        'bank_name' => env('BLESSPOS_SUBSCRIPTION_BANK_NAME'),
+        'account_name' => env('BLESSPOS_SUBSCRIPTION_ACCOUNT_NAME'),
+        'account_number' => env('BLESSPOS_SUBSCRIPTION_ACCOUNT_NUMBER'),
+    ],
+
+    'website_url' => env('WEBSITE_URL'),
 
 ];

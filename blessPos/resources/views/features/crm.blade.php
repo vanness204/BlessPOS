@@ -21,13 +21,14 @@
         </form>
         <div class="overflow-x-auto rounded-2xl border bg-white">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Kode</th><th class="px-5 py-3">Nama</th><th class="px-5 py-3">Kontak</th><th class="px-5 py-3">Alamat</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Aksi</th></tr></thead>
+                <thead class="bg-slate-50 text-slate-500"><tr><th class="px-5 py-3">Kode</th><th class="px-5 py-3">Nama</th><th class="px-5 py-3">Kontak</th><th class="px-5 py-3">Poin</th><th class="px-5 py-3">Alamat</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Aksi</th></tr></thead>
                 <tbody class="divide-y">
                     @forelse($customers as $customer)
                         <tr>
                             <td class="px-5 py-4">{{ $customer->code ?: '-' }}</td>
                             <td class="px-5 py-4 font-semibold">{{ $customer->name }}</td>
                             <td class="px-5 py-4">{{ $customer->phone ?: '-' }}<br><span class="text-slate-500">{{ $customer->email ?: '-' }}</span></td>
+                            <td class="px-5 py-4">{{ number_format($customer->points_balance ?? 0) }}</td>
                             <td class="px-5 py-4">{{ $customer->address ?: '-' }}</td>
                             <td class="px-5 py-4"><span class="rounded-full px-2 py-1 text-xs {{ $customer->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $customer->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                             <td class="px-5 py-4">
@@ -40,7 +41,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">Belum ada pelanggan.</td></tr>
+                        <tr><td colspan="7" class="px-5 py-10 text-center text-slate-400">Belum ada pelanggan.</td></tr>
                     @endforelse
                 </tbody>
             </table>

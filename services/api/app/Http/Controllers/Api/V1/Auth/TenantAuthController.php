@@ -7,10 +7,12 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class TenantAuthController extends Controller
 {
@@ -25,14 +27,14 @@ class TenantAuthController extends Controller
             ->where('email', $credentials['email'])
             ->first();
 
-        if (!$user || !Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Email atau password yang Anda masukkan salah. Silakan coba lagi.',
             ], 401);
         }
 
-        if (!$this->isActive($user)) {
+        if (! $this->isActive($user)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akun atau tenant tidak aktif.',
@@ -43,14 +45,14 @@ class TenantAuthController extends Controller
             // Super admin dapat memilih seluruh tenant/outlet.
         } elseif ($user->tenant_id) {
             $tenant = $user->tenant;
-            if (!$tenant || !$this->isActive($tenant)) {
+            if (! $tenant || ! $this->isActive($tenant)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Akun atau tenant tidak aktif.',
                 ], 403);
             }
         } elseif ($user->foodcourt_id) {
-            if (!Schema::hasTable('foodcourts')) {
+            if (! Schema::hasTable('foodcourts')) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Akun foodcourt tidak memiliki data tenant.',
@@ -61,7 +63,7 @@ class TenantAuthController extends Controller
                 ->where('id', $user->foodcourt_id)
                 ->first();
 
-            if (!$foodcourtActive) {
+            if (! $foodcourtActive) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Akun atau tenant tidak aktif.',
@@ -72,13 +74,13 @@ class TenantAuthController extends Controller
                 ? (bool) $foodcourtActive->is_active
                 : (($foodcourtActive->status ?? 'active') === 'active');
 
-            if (!$isActive) {
+            if (! $isActive) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Akun atau tenant tidak aktif.',
                 ], 403);
             }
-        } elseif (!$this->isSuperAdmin($user)) {
+        } elseif (! $this->isSuperAdmin($user)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akun belum ditautkan ke tenant atau foodcourt.',
@@ -104,6 +106,75 @@ class TenantAuthController extends Controller
 
         return response()->json([
             'success' => true,
+            'data' => $this->userData($user),
+        ]);
+    }
+
+    public function updateUser(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'lowercase',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user->getKey()),
+            ],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'avatar' => ['nullable', 'image', 'max:2048'],
+            'remove_avatar' => ['nullable', 'boolean'],
+        ]);
+
+        $changesAvatar = $request->hasFile('avatar') || $request->boolean('remove_avatar');
+        if ($changesAvatar && ! Schema::hasColumn('users', 'avatar_path')) {
+            abort(503, 'Kolom foto profil belum tersedia. Jalankan migrasi website terlebih dahulu.');
+        }
+        if (
+            filled($validated['phone'] ?? null) &&
+            ! Schema::hasColumn('users', 'phone')
+        ) {
+            abort(503, 'Kolom nomor telepon belum tersedia. Jalankan migrasi profil website terlebih dahulu.');
+        }
+
+        $storage = $changesAvatar ? Storage::disk('website_public') : null;
+        $previousAvatarPath = $user->getAttribute('avatar_path');
+        $newAvatarPath = $request->hasFile('avatar')
+            ? $request->file('avatar')->store('avatars', 'website_public')
+            : null;
+
+        $user->name = $validated['name'];
+        if ($user->email !== $validated['email']) {
+            $user->email = $validated['email'];
+            $user->email_verified_at = null;
+        }
+        if (Schema::hasColumn('users', 'phone')) {
+            $user->phone = $validated['phone'] ?? null;
+        }
+
+        if ($newAvatarPath !== null) {
+            $user->setAttribute('avatar_path', $newAvatarPath);
+        } elseif ($request->boolean('remove_avatar')) {
+            $user->setAttribute('avatar_path', null);
+        }
+
+        $user->save();
+
+        if (
+            $storage !== null &&
+            $previousAvatarPath &&
+            ($newAvatarPath !== null || $request->boolean('remove_avatar'))
+        ) {
+            $storage->delete($previousAvatarPath);
+        }
+
+        $user->load('tenant');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Profil berhasil diperbarui.',
             'data' => $this->userData($user),
         ]);
     }
@@ -139,7 +210,7 @@ class TenantAuthController extends Controller
             return true;
         }
 
-        if (!$user->role_id || !Schema::hasTable('roles')) {
+        if (! $user->role_id || ! Schema::hasTable('roles')) {
             return false;
         }
 
@@ -151,12 +222,21 @@ class TenantAuthController extends Controller
 
     private function userData(User $user): array
     {
+        $avatarPath = $user->getAttribute('avatar_path');
+        $websiteUrl = rtrim(
+            (string) (config('services.website_url') ?: config('app.url')),
+            '/'
+        );
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'account_type' => $user->account_type,
             'phone' => $user->phone,
+            'avatar_url' => is_string($avatarPath) && $avatarPath !== ''
+                ? $websiteUrl.'/storage/'.ltrim($avatarPath, '/')
+                : null,
             'status' => $this->isActive($user) ? 'active' : 'inactive',
             'tenant' => $user->tenant ? [
                 'id' => $user->tenant->id,

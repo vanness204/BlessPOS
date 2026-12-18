@@ -24,6 +24,7 @@ Core routes include:
 - `GET|POST /outlets/{outlet}/employees`, `POST /outlets/{outlet}/employees/{employee}/verify-pin`
 - `GET|POST /outlets/{outlet}/attendances`
 - `GET /outlets/{outlet}/products`, `POST /products`, `GET|POST /categories`
+- `GET /outlets/{outlet}/tables`, `POST /tables/{table}/sessions`, `POST /table-sessions/{session}/move`, `POST /table-sessions/{session}/close`
 - `GET /outlets/{outlet}/inventory`, `POST /outlets/{outlet}/inventory/adjustments`
 - `GET /warehouses`, `GET|POST /suppliers`, `GET|POST /customers`
 - `GET|POST /purchases`, `GET /purchases/{purchase}`, `POST /purchases/{purchase}/receive`
@@ -34,6 +35,12 @@ Start the API locally with `php artisan serve --host 0.0.0.0 --port 8010`.
 The Flutter Android emulator uses `http://10.0.2.2:8010/api/v1`; override this
 for another environment with
 `--dart-define=API_BASE_URL=https://your-api.example/api/v1`.
+
+The table endpoints return the tenant-scoped floor map and active customer
+sessions. Sales may include `table_session_id` to associate checkout with a
+table. Manage floors, tables, QR links, and customer QR orders from the website
+menu **Meja & QR Pelanggan**; customers submit orders in their browser and pay
+at the cashier.
 
 The local demo seeder creates `tenant@blesspos.test` / `password` and the
 employee PIN `123456`. Run the API test suite with `php artisan test`.

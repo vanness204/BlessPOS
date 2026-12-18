@@ -6,6 +6,43 @@
         </div>
     </x-slot>
 
+    <div class="mx-auto mb-6 max-w-5xl space-y-4">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="font-black text-slate-900">Status Langganan</h2>
+            <p class="mt-2 text-sm text-slate-600">
+                @if($tenant->subscription_ends_at && \Illuminate\Support\Carbon::parse($tenant->subscription_ends_at)->isFuture())
+                    Paket {{ $activePlan->plan_name ?? 'langganan' }} aktif
+                    sampai {{ \Illuminate\Support\Carbon::parse($tenant->subscription_ends_at)->format('d M Y') }}.
+                @elseif($tenant->subscription_ends_at)
+                    Masa langganan berakhir pada {{ \Illuminate\Support\Carbon::parse($tenant->subscription_ends_at)->format('d M Y') }}.
+                @else
+                    Belum ada masa langganan aktif yang tercatat.
+                @endif
+            </p>
+        </section>
+        @if($paymentRequests->isNotEmpty())
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="font-black text-slate-900">Riwayat Permintaan Pembayaran</h2>
+                <div class="mt-4 divide-y divide-slate-100">
+                    @foreach($paymentRequests as $paymentRequest)
+                        <div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                            <div>
+                                <p class="font-bold text-slate-800">{{ $paymentRequest->plan_name }} · Rp {{ number_format($paymentRequest->amount, 0, ',', '.') }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ $paymentRequest->payment_method === 'cash' ? 'Tunai' : 'Transfer bank' }} · {{ $paymentRequest->created_at }}</p>
+                                @if($paymentRequest->review_note)
+                                    <p class="mt-1 text-xs text-slate-500">Catatan admin: {{ $paymentRequest->review_note }}</p>
+                                @endif
+                            </div>
+                            <span class="rounded-full px-3 py-1 text-xs font-bold {{ $paymentRequest->status === 'approved' ? 'bg-emerald-100 text-emerald-700' : ($paymentRequest->status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
+                                {{ ['pending' => 'Menunggu verifikasi', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$paymentRequest->status] ?? $paymentRequest->status }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+    </div>
+
     <div class="mx-auto grid max-w-5xl gap-5 md:grid-cols-2">
         @forelse($plans as $plan)
             <section class="rounded-2xl border border-violet-200 bg-white p-6 shadow-sm sm:p-8">

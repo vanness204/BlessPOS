@@ -70,6 +70,11 @@ class VoucherPosTest extends TestCase
             'customer_id' => $customerId,
             'used_transaction_id' => $transaction->id,
         ]);
+        $this->get(route('vouchers.index'))
+            ->assertOk()
+            ->assertSee('Edit')
+            ->assertSee('Nonaktifkan')
+            ->assertSee('1 digunakan');
 
         $this->post(route('pos.store'), [
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
@@ -114,10 +119,141 @@ class VoucherPosTest extends TestCase
         $this->actingAs($user)
             ->post(route('vouchers.claim', $voucherId), ['customer_id' => $customerId])
             ->assertNotFound();
+        $this->put(route('vouchers.update', $voucherId), [
+            'code' => 'OTHER',
+            'name' => 'Voucher Lain',
+            'discount_type' => 'fixed',
+            'discount_value' => 1000,
+        ])->assertNotFound();
+        $this->patch(route('vouchers.status', $voucherId), ['is_active' => 0])
+            ->assertNotFound();
 
         $this->assertDatabaseMissing('voucher_claims', [
             'voucher_id' => $voucherId,
             'customer_id' => $customerId,
         ]);
+        $this->assertDatabaseHas('vouchers', ['id' => $voucherId, 'name' => 'Voucher Lain', 'is_active' => true]);
+    }
+
+    public function test_voucher_can_be_edited_and_deactivated_without_removing_claim_history(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $customerId = DB::table('customers')->insertGetId([
+            'tenant_id' => $user->tenant_id,
+            'name' => 'Pelanggan Setia',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $voucherId = DB::table('vouchers')->insertGetId([
+            'tenant_id' => $user->tenant_id,
+            'code' => 'HEMAT10',
+            'name' => 'Voucher Awal',
+            'discount_type' => 'fixed',
+            'discount_value' => 1000,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $claimId = DB::table('voucher_claims')->insertGetId([
+            'tenant_id' => $user->tenant_id,
+            'voucher_id' => $voucherId,
+            'customer_id' => $customerId,
+            'claimed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)->get(route('vouchers.index'))
+            ->assertOk()
+            ->assertSee('Edit')
+            ->assertSee('Nonaktifkan')
+            ->assertSee('1 klaim');
+        $this->actingAs($user)
+            ->put(route('vouchers.update', $voucherId), [
+                'code' => 'hemat20',
+                'name' => 'Voucher Hemat Baru',
+                'discount_type' => 'percentage',
+                'discount_value' => 20,
+                'usage_limit' => 5,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Voucher berhasil diperbarui.');
+        $this->patch(route('vouchers.status', $voucherId), ['is_active' => 0])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Voucher berhasil dinonaktifkan.');
+
+        $this->assertDatabaseHas('vouchers', [
+            'id' => $voucherId,
+            'code' => 'HEMAT20',
+            'name' => 'Voucher Hemat Baru',
+            'discount_value' => 20,
+            'is_active' => false,
+        ]);
+        $this->assertDatabaseHas('voucher_claims', ['id' => $claimId, 'voucher_id' => $voucherId]);
+    }
+
+    public function test_admin_can_select_only_tenants_within_their_scope_for_vouchers_and_loyalty(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@blesspos.test')->firstOrFail();
+        $allowedTenantId = DB::table('tenants')->insertGetId([
+            'foodcourt_id' => $admin->foodcourt_id,
+            'name' => 'Tenant Admin Kedua',
+            'slug' => 'tenant-admin-kedua',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherFoodcourtId = DB::table('foodcourts')->insertGetId([
+            'name' => 'Foodcourt Di Luar Cakupan',
+            'slug' => 'foodcourt-luar-cakupan',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $outsideTenantId = DB::table('tenants')->insertGetId([
+            'foodcourt_id' => $otherFoodcourtId,
+            'name' => 'Tenant Tidak Diizinkan',
+            'slug' => 'tenant-tidak-diizinkan',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('vouchers.index', ['tenant_id' => $allowedTenantId]))
+            ->assertOk();
+        $this->post(route('vouchers.store'), [
+            'tenant_id' => $allowedTenantId,
+            'code' => 'TENANTKEDUA',
+            'name' => 'Voucher Tenant Kedua',
+            'discount_type' => 'fixed',
+            'discount_value' => 1000,
+        ])->assertRedirect();
+        $this->get(route('loyalty.index', ['tenant_id' => $allowedTenantId]))->assertOk();
+        $this->post(route('loyalty.store'), [
+            'tenant_id' => $allowedTenantId,
+            'name' => 'Loyalti Tenant Kedua',
+            'spend_amount' => 10000,
+            'points_earned' => 1,
+            'reward_points' => 100,
+            'reward_amount' => 5000,
+        ])->assertRedirect();
+
+        $this->get(route('vouchers.index', ['tenant_id' => $outsideTenantId]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('tenant_id');
+        $this->post(route('vouchers.store'), [
+            'tenant_id' => $outsideTenantId,
+            'code' => 'OUTSIDECODE',
+            'name' => 'Voucher Tidak Diizinkan',
+            'discount_type' => 'fixed',
+            'discount_value' => 1000,
+        ])->assertRedirect()->assertSessionHasErrors('tenant_id');
+        $this->assertDatabaseHas('vouchers', ['tenant_id' => $allowedTenantId, 'code' => 'TENANTKEDUA']);
+        $this->assertDatabaseHas('loyalty_programs', ['tenant_id' => $allowedTenantId, 'name' => 'Loyalti Tenant Kedua']);
+        $this->assertDatabaseMissing('vouchers', ['tenant_id' => $outsideTenantId]);
     }
 }

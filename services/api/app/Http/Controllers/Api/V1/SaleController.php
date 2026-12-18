@@ -133,6 +133,7 @@ class SaleController extends Controller
             'gift_card_code' => ['nullable', 'string', 'max:20'],
             'local_id' => ['nullable', 'string', 'max:100'],
             'device_identifier' => ['nullable', 'string', 'max:100'],
+            'table_session_id' => ['nullable', 'integer'],
         ]);
 
         $tenantId = $request->user()->tenant_id;
@@ -232,10 +233,16 @@ class SaleController extends Controller
         }
 
         $sale = DB::transaction(function () use ($validated, $pricedItems, $tenantId, $outlet, $subtotal, $discount, $grandTotal, $paidAmount, $request) {
+            $tableSession = $this->tableSessionForSale(
+                $validated['table_session_id'] ?? null,
+                $tenantId,
+                (int) $outlet->id
+            );
             $invoice = 'INV-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
             $saleId = DB::table('sales')->insertGetId([
                 'tenant_id' => $tenantId,
                 'outlet_id' => $validated['outlet_id'],
+                'table_session_id' => $tableSession?->id,
                 'employee_id' => $validated['employee_id'] ?? null,
                 'cashier_user_id' => $request->user()->id,
                 'invoice_number' => $invoice,
@@ -414,6 +421,13 @@ class SaleController extends Controller
                 }
             }
 
+            if ($tableSession) {
+                DB::table('table_sessions')->where('id', $tableSession->id)->update([
+                    'total_amount' => (float) $tableSession->total_amount + $grandTotal,
+                    'updated_at' => now(),
+                ]);
+            }
+
             return DB::table('sales')->where('id', $saleId)->first();
         });
 
@@ -444,6 +458,7 @@ class SaleController extends Controller
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'local_id' => ['nullable', 'string', 'max:100'],
             'device_identifier' => ['nullable', 'string', 'max:100'],
+            'table_session_id' => ['nullable', 'integer'],
         ]);
 
         $tenantId = (int) $request->user()->tenant_id;
@@ -477,6 +492,11 @@ class SaleController extends Controller
         }
 
         $transaction = DB::transaction(function () use ($validated, $tenantId, $request) {
+            $tableSession = $this->tableSessionForSale(
+                $validated['table_session_id'] ?? null,
+                $tenantId,
+                (int) $validated['outlet_id']
+            );
             $pricedItems = [];
             $subtotal = 0.0;
             $requestedQuantities = [];
@@ -524,7 +544,7 @@ class SaleController extends Controller
             }
 
             $invoice = 'INV-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
-            $transactionId = DB::table('transactions')->insertGetId([
+            $transactionData = [
                 'tenant_id' => $tenantId,
                 'cashier_id' => $request->user()->id,
                 'employee_id' => $validated['employee_id'] ?? null,
@@ -543,7 +563,11 @@ class SaleController extends Controller
                 'status' => 'completed',
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ];
+            if (Schema::hasColumn('transactions', 'table_session_id')) {
+                $transactionData['table_session_id'] = $tableSession?->id;
+            }
+            $transactionId = DB::table('transactions')->insertGetId($transactionData);
 
             foreach ($pricedItems as $item) {
                 $product = $item['product'];
@@ -563,6 +587,13 @@ class SaleController extends Controller
                     ->decrement('stock', $item['quantity']);
             }
 
+            if ($tableSession) {
+                DB::table('table_sessions')->where('id', $tableSession->id)->update([
+                    'total_amount' => (float) $tableSession->total_amount + $total,
+                    'updated_at' => now(),
+                ]);
+            }
+
             return DB::table('transactions')->where('id', $transactionId)->first();
         });
 
@@ -571,5 +602,26 @@ class SaleController extends Controller
             'message' => 'Transaksi berhasil disimpan.',
             'data' => $transaction,
         ], 201);
+    }
+
+    private function tableSessionForSale(?int $sessionId, int $tenantId, int $outletId): ?object
+    {
+        if ($sessionId === null) {
+            return null;
+        }
+
+        $session = DB::table('table_sessions')
+            ->join('dining_tables', 'dining_tables.id', '=', 'table_sessions.dining_table_id')
+            ->where('table_sessions.id', $sessionId)
+            ->where('table_sessions.tenant_id', $tenantId)
+            ->where(function ($query) use ($outletId) {
+                $query->whereNull('dining_tables.outlet_id')
+                    ->orWhere('dining_tables.outlet_id', $outletId);
+            })
+            ->lockForUpdate()
+            ->first(['table_sessions.*']);
+        abort_if(! $session, 422, 'Sesi meja tidak valid untuk outlet ini.');
+
+        return $session;
     }
 }

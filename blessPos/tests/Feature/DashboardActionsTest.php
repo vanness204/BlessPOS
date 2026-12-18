@@ -59,7 +59,9 @@ class DashboardActionsTest extends TestCase
             ->assertSee('value="2026-12-05"', false)
             ->assertSee('INV-IN-RANGE')
             ->assertDontSee('INV-OUT-RANGE')
-            ->assertSee('Buka Riwayat Transaksi');
+            ->assertSee('Buka Riwayat Transaksi')
+            ->assertSee('from-indigo-700 via-violet-700 to-fuchsia-700')
+            ->assertSee('from-violet-600 to-indigo-700');
     }
 
     public function test_subscription_page_displays_the_available_plan(): void
@@ -76,19 +78,34 @@ class DashboardActionsTest extends TestCase
             ->assertDontSee('Hubungi Admin');
     }
 
-    public function test_subscription_selection_opens_checkout_without_claiming_payment_was_processed(): void
+    public function test_subscription_checkout_offers_cash_without_claiming_payment_was_processed(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
-        config()->set('services.blesspos_subscription_payment_mode', 'disabled');
+        config()->set('services.subscription_payment', [
+            'bank_name' => null,
+            'account_name' => null,
+            'account_number' => null,
+        ]);
 
         $this->actingAs($user)
             ->get('/subscription/checkout')
             ->assertOk()
             ->assertSee('Pembayaran Paket')
             ->assertSee('Rp 2.500.000')
-            ->assertSee('Metode pembayaran belum tersedia')
-            ->assertSee('Pembayaran belum diproses');
+            ->assertSee('Tunai')
+            ->assertSee('Admin akan memeriksa transfer atau menerima pembayaran tunai')
+            ->assertDontSee('value="bank_transfer"');
+
+        $this->from('/subscription/checkout')
+            ->post('/subscription/checkout', [
+                'plan_id' => 1,
+                'payment_method' => 'bank_transfer',
+                'reference_number' => 'TRF-12345',
+            ])
+            ->assertRedirect('/subscription/checkout')
+            ->assertSessionHasErrors('payment_method');
+        $this->assertDatabaseCount('subscription_payment_requests', 0);
     }
 
     public function test_reservations_loyalty_programs_and_gift_cards_can_be_created_from_their_pages(): void
@@ -242,16 +259,14 @@ class DashboardActionsTest extends TestCase
         ]);
     }
 
-    public function test_subscription_checkout_does_not_offer_or_accept_simulated_payments(): void
+    public function test_subscription_checkout_does_not_offer_simulated_payments(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
-        config()->set('services.blesspos_subscription_payment_mode', 'demo');
-
         $this->actingAs($user)
             ->get('/subscription/checkout')
             ->assertOk()
-            ->assertSee('Metode pembayaran belum tersedia')
+            ->assertSee('Tunai')
             ->assertDontSee('Simulasikan Berhasil')
             ->assertDontSee('Simulasikan Gagal');
 

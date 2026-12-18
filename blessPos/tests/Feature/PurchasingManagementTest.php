@@ -13,7 +13,7 @@ class PurchasingManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_received_purchase_adds_stock_only_after_payment_is_confirmed(): void
+    public function test_purchase_must_be_paid_before_receiving_stock(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
@@ -68,6 +68,15 @@ class PurchasingManagementTest extends TestCase
         ]);
         $this->assertSame(4, (int) $product->fresh()->stock);
 
+        $unpaidPurchasePage = $this->get(route('purchases.index'))
+            ->assertOk()
+            ->assertSee('Bayar Pembelian')
+            ->assertSee('Terima Barang')
+            ->assertSee('Bayar pembelian terlebih dahulu.');
+        $this->assertMatchesRegularExpression(
+            '/<button\b(?=[^>]*\sdisabled(?:\s|=|>))[^>]*>\s*Terima Barang\s*<\/button>/',
+            $unpaidPurchasePage->getContent()
+        );
         $purchaseItemId = DB::table('purchase_items')
             ->where('purchase_id', $purchaseId)
             ->value('id');
@@ -75,27 +84,50 @@ class PurchasingManagementTest extends TestCase
         $this->post(route('purchases.receive', $purchaseId), [
             'items' => [$purchaseItemId => 2],
             'expiry_dates' => [$purchaseItemId => $expiryDate],
-        ])
-            ->assertRedirect()
-            ->assertSessionHas('success', 'Pemeriksaan barang selesai. Konfirmasikan pembayaran untuk menambahkan barang ke stok.');
-        $this->assertDatabaseHas('purchases', [
-            'id' => $purchaseId,
-            'status' => 'received',
-            'total_amount' => 2200,
-        ]);
+        ])->assertStatus(422);
         $this->assertSame(4, (int) $product->fresh()->stock);
 
         $this->post(route('purchases.pay', $purchaseId))
             ->assertRedirect()
-            ->assertSessionHas('success', 'Pembayaran dikonfirmasi dan stok barang diperbarui.');
+            ->assertSessionHas('success', 'Pembayaran berhasil dicatat. Silakan periksa dan terima barang.');
+        $this->assertDatabaseHas('purchases', [
+            'id' => $purchaseId,
+            'status' => 'ordered',
+            'payment_status' => 'paid',
+        ]);
+        $this->assertSame(4, (int) $product->fresh()->stock);
+
+        $paidPurchasePage = $this->get(route('purchases.index'))
+            ->assertOk()
+            ->assertSee('Pembayaran Sudah Dicatat')
+            ->assertSee('Terima Barang');
+        $this->assertMatchesRegularExpression(
+            '/<button\b(?=[^>]*\sdisabled(?:\s|=|>))[^>]*>\s*Pembayaran Sudah Dicatat\s*<\/button>/',
+            $paidPurchasePage->getContent()
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/<button\b(?=[^>]*\sdisabled(?:\s|=|>))[^>]*>\s*Terima Barang\s*<\/button>/',
+            $paidPurchasePage->getContent()
+        );
+        $this->post(route('purchases.pay', $purchaseId))->assertStatus(422);
+
+        $this->post(route('purchases.receive', $purchaseId), [
+            'items' => [$purchaseItemId => 2],
+            'expiry_dates' => [$purchaseItemId => $expiryDate],
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Barang berhasil diterima dan stok telah diperbarui.');
         $this->assertDatabaseHas('purchases', [
             'id' => $purchaseId,
             'status' => 'paid',
             'payment_status' => 'paid',
+            'total_amount' => 3300,
         ]);
         $this->assertSame(6, (int) $product->fresh()->stock);
 
-        $this->post(route('purchases.pay', $purchaseId))->assertStatus(422);
+        $this->post(route('purchases.receive', $purchaseId), [
+            'items' => [$purchaseItemId => 2],
+        ])->assertStatus(422);
         $this->assertSame(6, (int) $product->fresh()->stock);
         $batchId = DB::table('product_batches')
             ->where('purchase_id', $purchaseId)

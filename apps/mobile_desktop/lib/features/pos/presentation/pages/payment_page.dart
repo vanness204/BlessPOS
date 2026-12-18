@@ -3,12 +3,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/offline/stock_conflict.dart';
+import 'package:mobile_desktop/core/printing/receipt_data.dart';
+import 'package:mobile_desktop/core/printing/receipt_print_service.dart';
 
 class PaymentPage extends StatefulWidget {
   final Map<String, String> outlet;
   final Map<String, String> employee;
   final List<Map<String, dynamic>> items;
   final int total;
+  final int? tableSessionId;
+  final Future<void> Function() onSaleCompleted;
 
   const PaymentPage({
     super.key,
@@ -16,6 +20,8 @@ class PaymentPage extends StatefulWidget {
     required this.employee,
     required this.items,
     required this.total,
+    this.tableSessionId,
+    required this.onSaleCompleted,
   });
 
   @override
@@ -29,6 +35,8 @@ class _PaymentPageState extends State<PaymentPage> {
   bool paymentCompleted = false;
   bool pendingSync = false;
   bool submitting = false;
+  String? cartClearError;
+  String? invoiceNumber;
   late final String localId = _newLocalId();
 
   int get cashReceived {
@@ -64,6 +72,22 @@ class _PaymentPageState extends State<PaymentPage> {
 
     return 'Rp ${result.toString()}';
   }
+
+  ReceiptData get receiptData => ReceiptData.fromLocal(
+    outletName: widget.outlet['name'] ?? '-',
+    cashierName: widget.employee['name'] ?? '-',
+    localId: localId,
+    invoiceNumber: invoiceNumber,
+    items: widget.items,
+    total: widget.total,
+    paid: paymentMethod == 'Tunai' ? cashReceived : widget.total,
+    change: paymentMethod == 'Tunai' ? change : 0,
+    paymentMethod: paymentMethod,
+    referenceNumber: paymentMethod == 'Tunai'
+        ? null
+        : referenceController.text.trim(),
+    pendingSync: pendingSync,
+  );
 
   Future<void> confirmPayment() async {
     if (submitting) return;
@@ -106,11 +130,14 @@ class _PaymentPageState extends State<PaymentPage> {
                     'diminta ${conflict.requested})',
               )
               .join(', ');
-          throw ApiException('Stok berubah dan tidak mencukupi: $details.', 409);
+          throw ApiException(
+            'Stok berubah dan tidak mencukupi: $details.',
+            409,
+          );
         }
       }
 
-      final synced = await ApiClient.submitSale({
+      final response = await ApiClient.submitSaleWithResponse({
         'outlet_id': outletId,
         'employee_id': int.parse(widget.employee['id'] ?? '0'),
         'items': widget.items
@@ -129,12 +156,23 @@ class _PaymentPageState extends State<PaymentPage> {
         'discount_amount': 0,
         'local_id': localId,
         'device_identifier': 'flutter-pos',
+        if (widget.tableSessionId != null)
+          'table_session_id': widget.tableSessionId,
       });
       if (!mounted) return;
       setState(() {
         paymentCompleted = true;
-        pendingSync = !synced;
+        pendingSync = response == null;
+        final data = response?['data'];
+        invoiceNumber = data is Map<String, dynamic>
+            ? data['invoice_number']?.toString()
+            : null;
       });
+      try {
+        await widget.onSaleCompleted();
+      } catch (error) {
+        if (mounted) setState(() => cartClearError = error.toString());
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -243,6 +281,20 @@ class _PaymentPageState extends State<PaymentPage> {
                     const Divider(height: 24),
                     _amountRow('Total Pembayaran', widget.total, bold: true),
                     if (paymentCompleted) ...[
+                      if (cartClearError != null) ...[
+                        const SizedBox(height: 12),
+                        Card(
+                          color: const Color(0xFFFFF7ED),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Text(
+                              'Transaksi tercatat, tetapi keranjang belum dapat '
+                              'dihapus dari penyimpanan perangkat: $cartClearError',
+                              style: const TextStyle(color: Color(0xFF9A3412)),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       _amountRow(
                         'Metode Pembayaran',
@@ -263,6 +315,18 @@ class _PaymentPageState extends State<PaymentPage> {
                   ],
                 ),
               ),
+              if (paymentCompleted) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        ReceiptPrintService.showOptions(context, receiptData),
+                    icon: const Icon(Icons.print_outlined),
+                    label: const Text('Cetak / Simpan Struk'),
+                  ),
+                ),
+              ],
               if (!paymentCompleted) ...[
                 const SizedBox(height: 20),
                 _section(
@@ -271,7 +335,9 @@ class _PaymentPageState extends State<PaymentPage> {
                     children: [
                       _methodTile('Tunai', Icons.payments),
                       const SizedBox(height: 8),
-                      _methodTile('Transfer / QRIS Manual', Icons.qr_code),
+                      _methodTile('Transfer Bank', Icons.account_balance),
+                      const SizedBox(height: 8),
+                      _methodTile('QRIS', Icons.qr_code),
                       if (paymentMethod != 'Tunai') ...[
                         const SizedBox(height: 12),
                         TextField(
@@ -282,9 +348,10 @@ class _PaymentPageState extends State<PaymentPage> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Pembayaran non-tunai dicatat setelah kasir memeriksa dana masuk. '
-                          'Aplikasi belum terhubung ke bank atau payment gateway.',
+                        Text(
+                          paymentMethod == 'QRIS'
+                              ? 'Pembayaran QRIS dicatat manual. Pastikan QRIS merchant telah dibayar dan dana masuk sebelum konfirmasi; aplikasi belum terhubung ke payment gateway.'
+                              : 'Transfer bank dicatat manual. Pastikan dana masuk sebelum konfirmasi.',
                           style: TextStyle(
                             color: Color(0xFF92400E),
                             fontSize: 12,
@@ -350,8 +417,10 @@ class _PaymentPageState extends State<PaymentPage> {
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () =>
-                        Navigator.pop(context, pendingSync ? 'pending' : 'synced'),
+                    onPressed: () => Navigator.pop(
+                      context,
+                      pendingSync ? 'pending' : 'synced',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0D9488),
                       foregroundColor: Colors.white,

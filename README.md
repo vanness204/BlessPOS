@@ -130,8 +130,9 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">16</td><td>Tenant, foodcourt, dan paket subscription</td><td align="center">🟢</td><td align="center">🟡</td><td align="center">🟡</td></tr>
         <tr><td align="center">17</td><td>Sinkronisasi penjualan offline</td><td align="center">➖</td><td align="center">🟢</td><td align="center">🟡</td></tr>
         <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🟢</td><td align="center">🟡</td><td align="center">🟡</td></tr>
-        <tr><td align="center">19</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
-        <tr><td align="center">20</td><td>Windows / iOS Flutter</td><td align="center" colspan="3">🟡 Windows target tersedia tetapi build belum diverifikasi; iOS belum dikonfigurasi</td></tr>
+        <tr><td align="center">19</td><td>Meja dan pemesanan QR pelanggan</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">20</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
+        <tr><td align="center">21</td><td>Windows / iOS Flutter</td><td align="center" colspan="3">🟡 Windows target tersedia tetapi build belum diverifikasi; iOS belum dikonfigurasi</td></tr>
     </tbody>
 </table>
 
@@ -170,6 +171,7 @@ Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF.
         <tr><td align="center">17</td><td>Penjualan offline</td><td align="center">🟡</td><td>Idempotensi transaksi tersedia, belum diuji end-to-end dengan MySQL</td></tr>
         <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🟡</td><td>Struk dan tiket tersedia di web; API/mobile belum menyediakan pencetakan</td></tr>
         <tr><td align="center">19</td><td>Pembayaran</td><td align="center">🟡</td><td>QRIS dan transfer masih dilakukan secara manual</td></tr>
+        <tr><td align="center">20</td><td>Meja dan pesanan QR</td><td align="center">🟢</td><td>Meja/sesi tenant-scoped; QR order masuk antrean kasir, pembayaran tetap di kasir</td></tr>
     </tbody>
 </table>
 
@@ -212,17 +214,31 @@ Adapter API menghubungkan data berikut:
 - Laporan.
 - Pengaturan tenant.
 - Daftar foodcourt.
+- Paket langganan dan permintaan pembayaran dari mobile.
+- Meja, sesi meja, dan transaksi POS yang ditautkan ke sesi meja.
+- Pesanan QR pelanggan yang dikelola melalui website dan dibayar di kasir.
+
+Pembayaran langganan diajukan melalui transfer bank atau tunai dan tetap
+menunggu verifikasi admin. Untuk menampilkan pengajuan mobile di panel admin
+website, API dan website harus menggunakan database yang sama; persetujuan admin
+yang memperpanjang masa langganan.
 
 ### 4.1 Migrasi Database
 
-Migrasi website berikut menambahkan tabel pelanggan, gudang, pembelian, dan penerimaan barang:
+Migrasi website berikut menyiapkan tabel pelanggan, inventori/pembelian, voucher, dan loyalitas:
 
 | File Migrasi | Keterangan |
 |---|---|
+| `2026_12_07_000003_create_reservation_loyalty_gift_card_tables.php` | Membuat tabel reservasi, program loyalitas, dan gift card |
 | `2026_12_07_000007_create_customers_table.php` | Membuat tabel pelanggan |
 | `2026_12_07_000008_create_purchasing_tables.php` | Membuat tabel pembelian dan gudang |
+| `2026_12_18_000002_create_dining_tables_and_qr_orders.php` | Membuat meja, sesi meja, pesanan QR, dan pengaitan transaksi ke sesi |
+| `2026_12_15_000003_create_gift_card_transactions_table.php` | Mencatat penukaran saldo gift card |
+| `2026_12_15_000005_add_customer_loyalty_to_transactions.php` | Menambahkan saldo poin pelanggan, relasi pelanggan-transaksi, dan ledger poin |
+| `2026_12_15_000006_create_vouchers_tables.php` | Membuat voucher dan klaim voucher serta menghubungkannya ke transaksi |
+| `2026_12_17_000001_add_admin_audit_fields_to_loyalty_point_transactions.php` | Menyimpan alasan penyesuaian poin dan akun pengelola |
 
-Migrasi website harus dijalankan sebelum menggunakan modul CRM dan pembelian.
+Jalankan `php artisan migrate` dari direktori `blessPos` untuk menerapkan migrasi sesuai urutan sebelum menggunakan modul CRM, voucher, dan loyalitas.
 
 > **Peringatan:**
 >
@@ -285,6 +301,8 @@ Hak akses ditentukan berdasarkan role akun serta cakupan tenant dan foodcourt ya
         <tr><td>Mengelola karyawan</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
         <tr><td>Mengelola stok dan inventory</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
         <tr><td>Mengelola CRM</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Mengelola voucher dan program loyalitas</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
+        <tr><td>Melihat riwayat dan menyesuaikan poin pelanggan</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
         <tr><td>Mengelola pembelian</td><td align="center">Ya</td><td align="center">Ya</td><td align="center">Ya</td></tr>
         <tr><td>Mengelola foodcourt</td><td align="center">Ya</td><td align="center">Miliknya</td><td align="center">Tidak</td></tr>
         <tr><td>Menambah tenant</td><td align="center">Ya</td><td align="center">Foodcourt miliknya</td><td align="center">Tidak</td></tr>
@@ -315,13 +333,33 @@ Admin Foodcourt hanya dapat mengelola tenant yang berada dalam foodcourt milikny
 ### 5.4 Ketentuan Tambahan
 
 - Admin Foodcourt saat ini dapat mengelola paket langganan yang berlaku secara global.
-- Pada web, beberapa halaman operasional untuk admin dengan lebih dari satu tenant menggunakan tenant pertama yang dapat diakses sebagai tenant kerja.
+- Halaman voucher dan loyalitas menyediakan pemilih tenant untuk admin; tenant yang dapat dipilih tetap dibatasi berdasarkan cakupan akun.
+- Modul operasional lain yang belum menyediakan pemilih tenant masih dapat menggunakan tenant pertama yang dapat diakses sebagai tenant kerja.
 - Periksa tenant sasaran sebelum menyimpan data.
 - Aplikasi mobile menyediakan pemilih tenant sesuai cakupan role.
 - Pemilik tenant mengikuti `users.tenant_id` untuk akses melalui web.
 - Pada mobile, pemilik tenant juga dapat melihat tenant lain dengan email kontak yang sama dengan email login.
 - Tenant baru harus berstatus aktif.
 - Untuk akun Admin Foodcourt, tenant juga harus memiliki `foodcourt_id` yang sama dengan akun pengelola.
+
+### 5.5 Voucher dan Loyalitas Pelanggan
+
+#### Voucher
+
+- Pengelola dapat membuat dan mengedit kode/nama voucher, diskon nominal atau persentase, tanggal berlaku, dan batas penggunaan.
+- Voucher dapat diaktifkan atau dinonaktifkan tanpa menghapus riwayat klaimnya.
+- Halaman voucher menampilkan jumlah klaim dan jumlah penggunaan, serta menyediakan riwayat pelanggan yang mengklaim dan status pemakaiannya.
+- Pengelola mengklaimkan voucher untuk pelanggan aktif di tenant yang dipilih. Saat transaksi POS, pelanggan harus dipilih dan menggunakan kode voucher yang sudah diklaim; satu klaim hanya dapat digunakan sekali.
+- Voucher yang nonaktif, belum mulai berlaku, kedaluwarsa, atau telah mencapai batas penggunaan tidak dapat diklaim/digunakan.
+
+#### Poin loyalitas
+
+- Program menentukan nilai belanja untuk memperoleh poin, poin yang diperoleh, dan nilai reward saat penukaran.
+- Transaksi POS dapat menambah poin dan menukarkan poin pelanggan; saldo diperbarui bersama riwayat transaksi poin.
+- CRM menampilkan saldo poin pelanggan. Halaman Program Loyalitas menampilkan saldo per pelanggan dan riwayat poin.
+- Pengelola dapat menambah atau mengurangi saldo secara manual. Jumlah dan alasan wajib diisi; setiap perubahan dicatat dengan akun pengelola yang melakukan penyesuaian.
+
+Admin dengan akses ke beberapa tenant memilih tenant terlebih dahulu di halaman Voucher atau Program Loyalitas. Data, pelanggan, dan aksi pada halaman tersebut dibatasi ke tenant terpilih serta cakupan akun.
 
 ---
 
@@ -389,7 +427,7 @@ npm run dev
 Jalankan Laravel pada terminal kedua:
 
 ```powershell
-php artisan serve
+php artisan serve --host 0.0.0.0 --port 8000
 ```
 
 Website dapat diakses melalui:
@@ -397,6 +435,11 @@ Website dapat diakses melalui:
 ```text
 http://127.0.0.1:8000
 ```
+
+Untuk akses dari aplikasi pada HP di jaringan lokal, gunakan
+`http://<IP-KOMPUTER>:8000` dan izinkan port `8000` di firewall jaringan
+privat. Hentikan server lalu jalankan ulang dengan perintah di atas jika
+sebelumnya hanya terikat ke `127.0.0.1`.
 
 ### 6.5 Setup Terintegrasi
 
@@ -476,13 +519,26 @@ php artisan migrate --path=database/migrations/2026_12_07_000007_create_customer
 php artisan migrate --path=database/migrations/2026_12_07_000008_create_purchasing_tables.php
 
 php artisan migrate --path=database/migrations/2026_12_07_000009_add_image_path_to_products_table.php
+
+php artisan migrate --path=database/migrations/2026_12_18_000001_create_subscription_payment_requests_table.php
+
+php artisan migrate --path=database/migrations/2026_12_18_000002_create_dining_tables_and_qr_orders.php
 ```
 
 Migrasi harus dijalankan menggunakan server PHP dan database yang sama dengan website.
 
 > **Penting:** Jangan menjalankan seluruh migrasi dalam folder `services/api` pada database website.
 
-Jika API dan website diakses melalui alamat berbeda, atur `WEBSITE_URL` di `services/api/.env` ke URL dasar website (misalnya `http://127.0.0.1:8000`). URL ini digunakan API agar aplikasi mobile dapat memuat foto dari public storage website. Untuk deployment, pastikan direktori `storage/app/public` ikut tersedia dan `public/storage` sudah ditautkan pada server website.
+Atur `WEBSITE_URL` di `services/api/.env` ke URL dasar website yang dapat dijangkau dari perangkat Android (misalnya `http://192.168.1.20:8000`, bukan `localhost`). URL ini digunakan API untuk memberikan tautan foto produk dan avatar profil dari public storage website. Jalankan website dengan host `0.0.0.0`, izinkan port website di firewall, pastikan direktori `storage/app/public` tersedia, dan jalankan `php artisan storage:link` pada folder website agar `public/storage` terhubung.
+Gunakan alamat website yang sama pada `blessPos/.env`; API memakainya untuk URL gambar dan website memakainya untuk membentuk link QR meja.
+Pengubahan profil dari aplikasi HP memakai database website yang sama dan menyimpan foto pada `blessPos/storage/app/public`. API menggunakan lokasi tersebut secara default; jika website berada di lokasi berbeda, atur `WEBSITE_PUBLIC_STORAGE_PATH` pada `services/api/.env` dan pastikan proses API memiliki izin tulis.
+
+Isi `BLESSPOS_SUBSCRIPTION_BANK_NAME`, `BLESSPOS_SUBSCRIPTION_ACCOUNT_NAME`,
+dan `BLESSPOS_SUBSCRIPTION_ACCOUNT_NUMBER` di `.env` website serta
+`services/api/.env`. Transfer hanya ditampilkan jika ketiga nilai rekening
+diatur; tunai tetap tersedia. Jangan masukkan nomor rekening ke kode sumber.
+Admin memeriksa pengajuan di **Verifikasi Pembayaran** sebelum paket
+diperpanjang.
 
 ---
 
@@ -493,6 +549,12 @@ Masuk ke folder aplikasi Flutter:
 ```powershell
 cd apps/mobile_desktop
 ```
+
+Flutter SDK dijalankan dari komputer, bukan dipasang langsung di HP. Untuk
+menjalankan aplikasi di HP, aktifkan USB debugging dan gunakan
+`flutter run` seperti langkah di bawah. Petunjuk setup SDK, API lokal, dan
+pemasangan APK tersedia di
+[apps/mobile_desktop/README.md](./apps/mobile_desktop/README.md).
 
 Instalasi dependency:
 
@@ -538,6 +600,19 @@ netsh advfirewall firewall add rule name="BlessPOS API TCP 8010" dir=in action=a
 Detail konfigurasi jaringan tersedia pada:
 
 `apps/mobile_desktop/README.md`
+
+### 9.4 Membuat APK untuk HP Android
+
+Untuk pengujian pada jaringan lokal, buat APK debug dengan URL IPv4 komputer:
+
+```powershell
+cd apps/mobile_desktop
+flutter build apk --debug --dart-define=API_BASE_URL=http://<IP-LAN-KOMPUTER>:8010/api/v1
+```
+
+Salin `apps/mobile_desktop/build/app/outputs/flutter-apk/app-debug.apk` ke HP
+lalu buka file tersebut untuk memasangnya. Untuk distribusi rilis, gunakan URL
+API HTTPS dan build `--release`; jangan gunakan APK debug untuk produksi.
 
 ---
 
@@ -594,6 +669,8 @@ Seluruh endpoint berikut menggunakan prefix:
         <tr><td align="center">POST</td><td><code>/logout</code></td><td>Logout pengguna</td></tr>
         <tr><td align="center">GET</td><td><code>/user</code></td><td>Informasi pengguna</td></tr>
         <tr><td align="center">GET</td><td><code>/dashboard</code></td><td>Data dashboard</td></tr>
+        <tr><td align="center">GET</td><td><code>/subscription</code></td><td>Paket, status, rekening transfer, dan riwayat pembayaran tenant</td></tr>
+        <tr><td align="center">POST</td><td><code>/subscription/requests</code></td><td>Mengajukan pembayaran tunai atau transfer untuk verifikasi admin</td></tr>
         <tr><td align="center">GET</td><td><code>/outlets</code></td><td>Daftar tenant/outlet</td></tr>
     </tbody>
 </table>
@@ -728,7 +805,7 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
     <tbody>
         <tr><td align="center">1</td><td>Tambahkan fitur cetak struk</td><td align="center">🟡 Web tersedia; API/mobile belum</td></tr>
         <tr><td align="center">2</td><td>Tambahkan fitur cetak tiket dapur</td><td align="center">🟡 Web tersedia; API/mobile belum</td></tr>
-        <tr><td align="center">3</td><td>Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create</td><td align="center">🟡 Produk, kategori, dan supplier mendukung edit; CRUD modul lain belum seluruhnya lengkap</td></tr>
+        <tr><td align="center">3</td><td>Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create</td><td align="center">🟡 Voucher mendukung edit/nonaktif; CRUD modul lain belum seluruhnya lengkap</td></tr>
         <tr><td align="center">4</td><td>Selesaikan fitur shift karyawan</td><td align="center">🔴</td></tr>
         <tr><td align="center">5</td><td>Selesaikan status reservasi</td><td align="center">🟢</td></tr>
         <tr><td align="center">6</td><td>Selesaikan penukaran poin loyalitas</td><td align="center">🟢</td></tr>
@@ -826,7 +903,7 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
         <tr><td align="center">8</td><td>Absensi</td><td>Tambahkan tampilan riwayat absensi karyawan agar dapat dilihat oleh pengelola tenant</td><td align="center">🟢</td></tr>
         <tr><td align="center">9</td><td>Absensi</td><td>Tampilkan jam masuk dan jam keluar dalam bentuk tabel untuk Admin dan Pemilik Tenant</td><td align="center">🟢</td></tr>
         <tr><td align="center">10</td><td>Karyawan</td><td>Ubah pilihan jabatan menjadi dropdown dan simpan ke database dengan jabatan default Kasir</td><td align="center">🟢</td></tr>
-        <tr><td align="center">11</td><td>Admin</td><td>Berikan hak akses kepada Admin untuk menambahkan dan mengelola seluruh data yang diperlukan</td><td align="center">🟡 Hak akses perlu diverifikasi per modul dan role</td></tr>
+        <tr><td align="center">11</td><td>Admin</td><td>Berikan hak akses kepada Admin untuk menambahkan dan mengelola seluruh data yang diperlukan</td><td align="center">🟡 Voucher dan poin pelanggan tersedia dengan pembatasan tenant; modul lain perlu diverifikasi</td></tr>
         <tr><td align="center">12</td><td>Produk</td><td>Tambahkan dropdown kategori default untuk produk tanpa kategori, yaitu Makanan atau Minuman</td><td align="center">🟢</td></tr>
         <tr><td align="center">13</td><td>Inventory</td><td>Jika stok berada di bawah atau sama dengan batas minimum, tampilkan status Stok Menipis</td><td align="center">🟢</td></tr>
         <tr><td align="center">14</td><td>Inventory</td><td>Jika stok mencapai 0, tampilkan status Habis tanpa menonaktifkan produk</td><td align="center">🟢</td></tr>

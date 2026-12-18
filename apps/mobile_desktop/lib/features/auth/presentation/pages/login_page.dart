@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_desktop/features/outlets/presentation/pages/outlet_selection_page.dart';
 import 'package:mobile_desktop/features/employees/presentation/pages/employee_selection_page.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 
 const navy = Color(0xFF142D4E);
@@ -121,13 +122,7 @@ class _LoginPageState extends State<LoginPage> {
       width: double.infinity,
       height: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 55, vertical: 45),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0B2343), Color(0xFF173F69), Color(0xFF102D50)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
+      decoration: const BoxDecoration(gradient: brandGradient),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -171,11 +166,7 @@ class _LoginPageState extends State<LoginPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 35),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [navy, Color(0xFF20527B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: brandGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Column(
@@ -352,21 +343,16 @@ class _LoginPageState extends State<LoginPage> {
 
               const SizedBox(height: 30),
 
-              SizedBox(
+              BrandGradientButton(
                 height: 55,
-                child: ElevatedButton(
-                  onPressed: login,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: teal,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                  ),
-                  child: const Text(
-                    'Masuk',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                borderRadius: 13,
+                onPressed: login,
+                child: const Text(
+                  'Masuk',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),

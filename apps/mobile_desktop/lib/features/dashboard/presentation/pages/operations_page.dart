@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/printing/receipt_data.dart';
+import 'package:mobile_desktop/core/printing/receipt_print_service.dart';
 import 'package:mobile_desktop/core/reports/report_summary.dart';
+import 'package:mobile_desktop/core/utils/api_number.dart';
 
 enum OperationsModule {
   products,
@@ -40,8 +43,7 @@ class _OperationsPageState extends State<OperationsPage> {
   DateTime reportTo = DateTime.now();
 
   int get outletId => int.tryParse(widget.outlet['id'] ?? '') ?? 0;
-  ReportSummary get reportSummary =>
-      ReportSummary.fromApi(responseData, rows);
+  ReportSummary get reportSummary => ReportSummary.fromApi(responseData, rows);
 
   String get title => switch (widget.module) {
     OperationsModule.products => 'Produk',
@@ -95,20 +97,31 @@ class _OperationsPageState extends State<OperationsPage> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant OperationsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.module != widget.module ||
+        oldWidget.outlet['id'] != widget.outlet['id']) {
+      _load();
+    }
+  }
+
   Future<void> _load() async {
+    final module = widget.module;
+    final requestOutletId = outletId;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final requestEndpoint = widget.module == OperationsModule.reports
+      final requestEndpoint = module == OperationsModule.reports
           ? '$endpoint?from=${_dateOnly(reportFrom)}&to=${_dateOnly(reportTo)}'
           : endpoint;
       final result = await ApiClient.get(requestEndpoint);
       List<Map<String, dynamic>> attendance = [];
-      if (widget.module == OperationsModule.employees) {
+      if (module == OperationsModule.employees) {
         final attendanceResult = await ApiClient.get(
-          '/outlets/$outletId/attendances',
+          '/outlets/$requestOutletId/attendances',
         );
         final attendanceData = attendanceResult['data'];
         if (attendanceData is List<dynamic>) {
@@ -123,7 +136,7 @@ class _OperationsPageState extends State<OperationsPage> {
       if (raw is List<dynamic>) {
         items = raw.whereType<Map<String, dynamic>>().toList();
       } else {
-        final listKey = switch (widget.module) {
+        final listKey = switch (module) {
           OperationsModule.inventory => 'items',
           OperationsModule.reports => 'by_day',
           _ => '',
@@ -133,7 +146,9 @@ class _OperationsPageState extends State<OperationsPage> {
             ? dataList.whereType<Map<String, dynamic>>().toList()
             : [];
       }
-      if (!mounted) return;
+      if (!mounted || widget.module != module || outletId != requestOutletId) {
+        return;
+      }
       setState(() {
         responseData = parsed;
         rows = items;
@@ -141,7 +156,9 @@ class _OperationsPageState extends State<OperationsPage> {
         loading = false;
       });
     } catch (exception) {
-      if (!mounted) return;
+      if (!mounted || widget.module != module || outletId != requestOutletId) {
+        return;
+      }
       setState(() {
         error = exception.toString();
         loading = false;
@@ -404,9 +421,7 @@ class _OperationsPageState extends State<OperationsPage> {
         title: Text(
           isActive ? 'Nonaktifkan $recordName?' : 'Aktifkan $recordName?',
         ),
-        content: Text(
-          isActive ? inactiveDescription : activeDescription,
-        ),
+        content: Text(isActive ? inactiveDescription : activeDescription),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -437,9 +452,8 @@ class _OperationsPageState extends State<OperationsPage> {
       await _load();
     } catch (exception) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(exception.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
     }
   }
 
@@ -501,15 +515,13 @@ class _OperationsPageState extends State<OperationsPage> {
       final items = (data['items'] as List<dynamic>)
           .whereType<Map<String, dynamic>>()
           .where((item) {
-            final ordered = (item['quantity_ordered'] as num? ?? 0).toDouble();
-            final received = (item['quantity_received'] as num? ?? 0)
-                .toDouble();
+            final ordered = apiNumber(item['quantity_ordered']).toDouble();
+            final received = apiNumber(item['quantity_received']).toDouble();
             return ordered > received;
           })
           .map((item) {
-            final ordered = (item['quantity_ordered'] as num? ?? 0).toDouble();
-            final received = (item['quantity_received'] as num? ?? 0)
-                .toDouble();
+            final ordered = apiNumber(item['quantity_ordered']).toDouble();
+            final received = apiNumber(item['quantity_received']).toDouble();
             return {
               'purchase_item_id': item['id'],
               'quantity': ordered - received,
@@ -777,7 +789,10 @@ class _OperationsPageState extends State<OperationsPage> {
               children: [
                 _summary('Penjualan', _money(summary.grossSales)),
                 _summary('Transaksi', '${summary.transactionCount}'),
-                _summary('Rata-rata transaksi', _money(summary.averageTransaction)),
+                _summary(
+                  'Rata-rata transaksi',
+                  _money(summary.averageTransaction),
+                ),
                 _summary('Diskon', _money(summary.discounts)),
                 _summary(
                   'Hari tertinggi',
@@ -835,8 +850,10 @@ class _OperationsPageState extends State<OperationsPage> {
                                 builder: (context, constraints) {
                                   final ratio = maximumSales == 0
                                       ? 0.0
-                                      : (day.sales / maximumSales)
-                                          .clamp(0.0, 1.0);
+                                      : (day.sales / maximumSales).clamp(
+                                          0.0,
+                                          1.0,
+                                        );
                                   return Container(
                                     width: constraints.maxWidth * ratio,
                                     height: 7,
@@ -913,28 +930,28 @@ class _OperationsPageState extends State<OperationsPage> {
                 icon: const Icon(Icons.tune),
               )
             : widget.module == OperationsModule.employees
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: row['is_active'] == true
-                          ? 'Nonaktifkan karyawan'
-                          : 'Aktifkan karyawan',
-                      onPressed: () => _toggleEmployeeStatus(row),
-                      icon: Icon(
-                        row['is_active'] == true
-                            ? Icons.pause_circle_outline
-                            : Icons.play_circle_outline,
-                      ),
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: row['is_active'] == true
+                        ? 'Nonaktifkan karyawan'
+                        : 'Aktifkan karyawan',
+                    onPressed: () => _toggleEmployeeStatus(row),
+                    icon: Icon(
+                      row['is_active'] == true
+                          ? Icons.pause_circle_outline
+                          : Icons.play_circle_outline,
                     ),
-                    IconButton(
-                      tooltip: 'Catat masuk atau pulang',
-                      onPressed: row['is_active'] == true
-                          ? () => _recordAttendance(row)
-                          : null,
-                      icon: const Icon(Icons.access_time),
-                    ),
-                  ],
+                  ),
+                  IconButton(
+                    tooltip: 'Catat masuk atau pulang',
+                    onPressed: row['is_active'] == true
+                        ? () => _recordAttendance(row)
+                        : null,
+                    icon: const Icon(Icons.access_time),
+                  ),
+                ],
               )
             : widget.module == OperationsModule.customers
             ? IconButton(
@@ -972,6 +989,11 @@ class _OperationsPageState extends State<OperationsPage> {
       final items = (sale['items'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();
+      final receipt = ReceiptData.fromApi(
+        sale: sale,
+        items: items,
+        outletName: widget.outlet['name'] ?? '-',
+      );
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -983,9 +1005,15 @@ class _OperationsPageState extends State<OperationsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Status: ${sale['status'] ?? sale['payment_status'] ?? '-'}'),
-                  Text('Waktu: ${sale['sold_at'] ?? sale['created_at'] ?? '-'}'),
-                  Text('Pembayaran: ${sale['payment_method'] ?? _paymentName(sale)}'),
+                  Text(
+                    'Status: ${sale['status'] ?? sale['payment_status'] ?? '-'}',
+                  ),
+                  Text(
+                    'Waktu: ${sale['sold_at'] ?? sale['created_at'] ?? '-'}',
+                  ),
+                  Text(
+                    'Pembayaran: ${sale['payment_method'] ?? _paymentName(sale)}',
+                  ),
                   const Divider(height: 24),
                   ...items.map(
                     (item) => Padding(
@@ -1016,6 +1044,12 @@ class _OperationsPageState extends State<OperationsPage> {
             ),
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () =>
+                  ReceiptPrintService.showOptions(context, receipt),
+              icon: const Icon(Icons.print_outlined),
+              label: const Text('Cetak struk'),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Tutup'),
@@ -1025,9 +1059,8 @@ class _OperationsPageState extends State<OperationsPage> {
       );
     } catch (exception) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(exception.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.toString())));
     }
   }
 
@@ -1152,7 +1185,7 @@ class _OperationsPageState extends State<OperationsPage> {
   };
 
   String _money(dynamic raw) {
-    final amount = (raw as num? ?? 0).round().toString();
+    final amount = apiNumber(raw).round().toString();
     final result = StringBuffer();
     for (var index = 0; index < amount.length; index++) {
       result.write(amount[index]);

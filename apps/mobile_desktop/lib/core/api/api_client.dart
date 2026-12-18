@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:mobile_desktop/core/api/api_config.dart';
 import 'package:mobile_desktop/core/offline/pending_sale_store.dart';
 import 'package:mobile_desktop/core/offline/pending_sale_synchronizer.dart';
+import 'package:mobile_desktop/core/utils/api_number.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -123,16 +124,56 @@ class ApiClient {
     return _decode(response);
   }
 
+  static Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+    String? avatarPath,
+    bool removeAvatar = false,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/user/profile'),
+    );
+    final requestHeaders = await _headers();
+    requestHeaders.remove('Content-Type');
+    request.headers.addAll(requestHeaders);
+    request.fields.addAll({
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'remove_avatar': removeAvatar ? '1' : '0',
+    });
+    if (avatarPath != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath('avatar', avatarPath),
+      );
+    }
+
+    final streamedResponse = await request.send().timeout(_requestTimeout);
+    final response = await http.Response.fromStream(streamedResponse)
+        .timeout(_requestTimeout);
+    return _decode(response);
+  }
+
   static Future<bool> submitSale(Map<String, dynamic> payload) async {
+    return await submitSaleWithResponse(payload) != null;
+  }
+
+  static Future<Map<String, dynamic>?> submitSaleWithResponse(
+    Map<String, dynamic> payload,
+  ) async {
     try {
-      await post('/sales', payload);
-      return true;
+      return await post('/sales', payload);
     } on SocketException {
-      return _enqueueAfterConnectionFailure(payload);
+      await _enqueueAfterConnectionFailure(payload);
+      return null;
     } on TimeoutException {
-      return _enqueueAfterConnectionFailure(payload);
+      await _enqueueAfterConnectionFailure(payload);
+      return null;
     } on http.ClientException {
-      return _enqueueAfterConnectionFailure(payload);
+      await _enqueueAfterConnectionFailure(payload);
+      return null;
     }
   }
 
@@ -249,7 +290,7 @@ class ApiClient {
         );
         final reserved = productId == null ? 0 : quantities[productId] ?? 0;
         if (reserved > 0) {
-          final stock = (product['stock'] as num? ?? 0).floor();
+          final stock = apiNumber(product['stock']).floor();
           product['stock'] = (stock - reserved).clamp(0, stock);
         }
         return product;

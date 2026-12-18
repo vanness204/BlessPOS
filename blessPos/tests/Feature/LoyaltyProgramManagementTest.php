@@ -89,4 +89,98 @@ class LoyaltyProgramManagementTest extends TestCase
             ->assertNotFound();
         $this->assertDatabaseHas('loyalty_programs', ['id' => $programId, 'name' => 'Program Privat', 'is_active' => true]);
     }
+
+    public function test_customer_points_can_be_adjusted_with_an_audited_reason(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $customerId = DB::table('customers')->insertGetId([
+            'tenant_id' => $user->tenant_id,
+            'name' => 'Pelanggan Poin',
+            'points_balance' => 100,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('loyalty.points.adjust', $customerId), [
+                'adjustment' => 'add',
+                'points' => 25,
+                'note' => 'Kompensasi layanan',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Saldo poin pelanggan berhasil disesuaikan.');
+        $this->post(route('loyalty.points.adjust', $customerId), [
+            'adjustment' => 'deduct',
+            'points' => 40,
+            'note' => 'Koreksi duplikasi',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('customers', ['id' => $customerId, 'points_balance' => 85]);
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'customer_id' => $customerId,
+            'type' => 'earned',
+            'points' => 25,
+            'note' => 'Kompensasi layanan',
+            'created_by' => $user->id,
+        ]);
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'customer_id' => $customerId,
+            'type' => 'redeemed',
+            'points' => 40,
+            'note' => 'Koreksi duplikasi',
+            'created_by' => $user->id,
+        ]);
+        $this->get(route('loyalty.index'))
+            ->assertOk()
+            ->assertSee('Saldo dan Penyesuaian Poin')
+            ->assertSee('Pelanggan Poin')
+            ->assertSee('Kompensasi layanan')
+            ->assertSee('Riwayat Poin');
+        $this->get(route('crm.index'))
+            ->assertOk()
+            ->assertSee('Pelanggan Poin')
+            ->assertSee('85');
+
+        $this->post(route('loyalty.points.adjust', $customerId), [
+            'adjustment' => 'deduct',
+            'points' => 86,
+            'note' => 'Saldo tidak cukup',
+        ])->assertStatus(422);
+        $this->assertDatabaseHas('customers', ['id' => $customerId, 'points_balance' => 85]);
+    }
+
+    public function test_user_cannot_adjust_customer_points_for_another_tenant(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $otherTenantId = DB::table('tenants')->insertGetId([
+            'foodcourt_id' => $user->foodcourt_id,
+            'name' => 'Tenant Poin Lain',
+            'slug' => 'tenant-poin-lain',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $customerId = DB::table('customers')->insertGetId([
+            'tenant_id' => $otherTenantId,
+            'name' => 'Pelanggan Privat',
+            'points_balance' => 50,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('loyalty.points.adjust', $customerId), [
+                'adjustment' => 'add',
+                'points' => 10,
+                'note' => 'Tidak berwenang',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('customers', ['id' => $customerId, 'points_balance' => 50]);
+        $this->assertDatabaseMissing('loyalty_point_transactions', ['customer_id' => $customerId]);
+    }
 }

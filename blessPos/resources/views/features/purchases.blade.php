@@ -5,6 +5,9 @@
         <p>Tenant aktif: <strong>{{ $tenantName }}</strong></p>
         <a href="{{ route('supplier-returns.index') }}" class="rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-700">Retur Supplier</a>
     </div>
+    <p class="mb-4 rounded-xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-900">
+        Alur pembelian: konfirmasi pembayaran terlebih dahulu, lalu periksa dan terima barang. Stok bertambah setelah barang diterima.
+    </p>
     <div class="grid gap-6 xl:grid-cols-[340px_1fr]">
         <div class="space-y-6">
             <form method="POST" action="{{ route('warehouses.store') }}" class="rounded-2xl border bg-white p-5">
@@ -63,34 +66,47 @@
                             <td class="px-5 py-4">Rp {{ number_format($purchase->total_amount, 0, ',', '.') }}</td>
                             <td class="px-5 py-4">
                                 @switch($purchase->status)
-                                    @case('ordered') Menunggu pemeriksaan @break
-                                    @case('received') Sudah diperiksa · menunggu pembayaran @break
-                                    @case('paid') Dibayar · stok diperbarui @break
+                                    @case('ordered')
+                                        {{ $purchase->payment_status === 'paid' ? 'Sudah dibayar · menunggu penerimaan' : 'Menunggu pembayaran' }}
+                                        @break
+                                    @case('received') Barang diterima · menunggu pembayaran @break
+                                    @case('paid') Dibayar dan barang diterima @break
                                     @default {{ ucfirst($purchase->status) }}
                                 @endswitch
                             </td>
                             <td class="px-5 py-4">
                                 @if($purchase->status === 'ordered')
-                                    <form method="POST" action="{{ route('purchases.receive', $purchase->id) }}" onsubmit="return confirm('Simpan hasil pemeriksaan barang? Stok belum akan bertambah.')">
-                                        @csrf
-                                        <div class="mb-2 space-y-2">
-                                            @foreach($purchaseItems->get($purchase->id, collect()) as $item)
-                                                <label class="block whitespace-nowrap text-xs">
-                                                    {{ $item->product_name }} (dipesan {{ $item->quantity_ordered }})
-                                                    <input name="items[{{ $item->id }}]" type="number" min="0" max="{{ $item->quantity_ordered }}" value="{{ $item->quantity_ordered }}" required class="mt-1 w-20 rounded border-slate-300 text-xs">
-                                                    <input name="expiry_dates[{{ $item->id }}]" type="date" value="{{ old('expiry_dates.'.$item->id) }}" aria-label="Tanggal kedaluwarsa {{ $item->product_name }}" class="mt-1 rounded border-slate-300 text-xs">
-                                                </label>
-                                            @endforeach
-                                        </div>
-                                        <button class="whitespace-nowrap rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">Simpan Pemeriksaan</button>
-                                    </form>
+                                    <div class="min-w-[13rem] space-y-3">
+                                        <form method="POST" action="{{ route('purchases.pay', $purchase->id) }}" onsubmit="return confirm('Catat pembayaran sebesar Rp {{ number_format($purchase->total_amount, 0, ',', '.') }}? Barang dapat diterima setelah pembayaran dicatat.')">
+                                            @csrf
+                                            <button @disabled($purchase->payment_status === 'paid') class="w-full rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                                                {{ $purchase->payment_status === 'paid' ? 'Pembayaran Sudah Dicatat' : 'Bayar Pembelian' }}
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ route('purchases.receive', $purchase->id) }}" onsubmit="return confirm('Terima barang sesuai jumlah yang lolos pemeriksaan dan tambahkan ke stok?')">
+                                            @csrf
+                                            <div class="mb-2 space-y-2">
+                                                @foreach($purchaseItems->get($purchase->id, collect()) as $item)
+                                                    <label class="block text-xs">
+                                                        {{ $item->product_name }} (dipesan {{ $item->quantity_ordered }})
+                                                        <input name="items[{{ $item->id }}]" type="number" min="0" max="{{ $item->quantity_ordered }}" value="{{ $item->quantity_ordered }}" required @disabled($purchase->payment_status !== 'paid') class="mt-1 w-20 rounded border-slate-300 text-xs disabled:bg-slate-100">
+                                                        <input name="expiry_dates[{{ $item->id }}]" type="date" value="{{ old('expiry_dates.'.$item->id) }}" aria-label="Tanggal kedaluwarsa {{ $item->product_name }}" @disabled($purchase->payment_status !== 'paid') class="mt-1 rounded border-slate-300 text-xs disabled:bg-slate-100">
+                                                    </label>
+                                                @endforeach
+                                            </div>
+                                            <button @disabled($purchase->payment_status !== 'paid') class="w-full whitespace-nowrap rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 disabled:cursor-not-allowed disabled:opacity-50">Terima Barang</button>
+                                            @if($purchase->payment_status !== 'paid')
+                                                <p class="mt-1 text-xs text-slate-500">Bayar pembelian terlebih dahulu.</p>
+                                            @endif
+                                        </form>
+                                    </div>
                                 @elseif($purchase->status === 'received')
-                                    <form method="POST" action="{{ route('purchases.pay', $purchase->id) }}" onsubmit="return confirm('Konfirmasi pembayaran sebesar Rp {{ number_format($purchase->total_amount, 0, ',', '.') }} dan tambahkan barang yang lolos pemeriksaan ke stok?')">
+                                    <form method="POST" action="{{ route('purchases.pay', $purchase->id) }}" onsubmit="return confirm('Konfirmasi pembayaran sebesar Rp {{ number_format($purchase->total_amount, 0, ',', '.') }} dan perbarui stok untuk barang yang sudah diperiksa?')">
                                         @csrf
                                         <button class="whitespace-nowrap rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">Konfirmasi Pembayaran</button>
                                     </form>
                                 @else
-                                    <span class="text-xs text-emerald-700">Selesai</span>
+                                    <span class="text-xs font-semibold text-emerald-700">Selesai</span>
                                 @endif
                             </td>
                         </tr>

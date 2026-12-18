@@ -3,8 +3,11 @@ import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/api/connectivity_monitor.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/login_page.dart';
+import 'package:mobile_desktop/features/auth/presentation/pages/profile_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/operations_page.dart';
+import 'package:mobile_desktop/features/dashboard/presentation/pages/subscription_page.dart';
+import 'package:mobile_desktop/features/pos/presentation/pages/dining_tables_page.dart';
 import 'package:mobile_desktop/features/pos/presentation/pages/pos_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -24,6 +27,12 @@ class MainNavigationPage extends StatefulWidget {
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int selectedIndex = 0;
   bool loggingOut = false;
+  bool loadingProfile = true;
+  bool avatarImageFailed = false;
+  bool isTenantOwner = false;
+  String? profileName;
+  String? avatarUrl;
+  String? profileError;
   late final ConnectivityMonitor connectivity;
 
   @override
@@ -34,6 +43,57 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       synchronize: ApiClient.syncPendingSales,
       pendingCount: ApiClient.pendingSalesCount,
     ).start();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile({bool refresh = false}) async {
+    if (refresh && mounted) {
+      setState(() => loadingProfile = true);
+    }
+    try {
+      final response = await ApiClient.get('/user');
+      final user = response['data'];
+      if (user is! Map<String, dynamic>) {
+        throw const FormatException('Data profil dari API tidak valid.');
+      }
+      if (!mounted) return;
+      setState(() {
+        profileName = user['name']?.toString();
+        avatarUrl = user['avatar_url']?.toString();
+        isTenantOwner = user['account_type'] == 'tenant';
+        avatarImageFailed = false;
+        loadingProfile = false;
+        profileError = avatarUrl == null || avatarUrl!.isEmpty
+            ? 'Foto profil belum diunggah pada akun website.'
+            : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        loadingProfile = false;
+        profileError = error.toString();
+      });
+    }
+  }
+
+  Future<void> _openProfile() async {
+    final updated = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const ProfilePage()));
+    if (!mounted) return;
+    if (updated == true) await _loadProfile(refresh: true);
+  }
+
+  void _markAvatarImageFailed() {
+    if (avatarImageFailed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || avatarImageFailed) return;
+      setState(() {
+        avatarImageFailed = true;
+        profileError =
+            'Foto profil gagal dimuat. Periksa WEBSITE_URL, storage:link, '
+            'dan akses website dari HP.';
+      });
+    });
   }
 
   @override
@@ -42,7 +102,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     super.dispose();
   }
 
-  final List<NavigationItem> menuItems = const [
+  List<NavigationItem> get menuItems => [
     NavigationItem('Dashboard', Icons.dashboard_outlined),
     NavigationItem('Transaksi POS', Icons.point_of_sale_outlined),
     NavigationItem('Riwayat Transaksi', Icons.receipt_long_outlined),
@@ -59,6 +119,9 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     NavigationItem('Karyawan', Icons.people_outline),
     NavigationItem('Laporan', Icons.bar_chart_outlined),
     NavigationItem('Pengaturan', Icons.settings_outlined),
+    const NavigationItem('Meja & Pesanan QR', Icons.table_restaurant_outlined),
+    if (isTenantOwner)
+      const NavigationItem('Pembayaran Paket', Icons.credit_card_outlined),
   ];
 
   Future<void> logout() async {
@@ -143,12 +206,42 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           const SizedBox(width: 8),
           _buildConnectivityIndicator(),
           const SizedBox(width: 12),
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: const Color(0xFF6D45D8),
-            child: Text(
-              (widget.employee['name'] ?? 'U').substring(0, 1).toUpperCase(),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+          Tooltip(
+            message: profileError == null
+                ? 'Tekan untuk mengubah profil'
+                : 'Tekan untuk mengubah profil. $profileError',
+            child: GestureDetector(
+              onTap: _openProfile,
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: const Color(0xFF6D45D8),
+                child: loadingProfile
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : avatarUrl == null ||
+                          avatarUrl!.isEmpty ||
+                          avatarImageFailed
+                    ? _avatarInitial
+                    : ClipOval(
+                        child: Image.network(
+                          avatarUrl!,
+                          key: ValueKey(avatarUrl),
+                          width: 32,
+                          height: 32,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) {
+                            _markAvatarImageFailed();
+                            return _avatarInitial;
+                          },
+                        ),
+                      ),
+              ),
             ),
           ),
           IconButton(
@@ -164,6 +257,20 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget get _avatarInitial {
+    final profile = profileName?.trim();
+    final employee = widget.employee['name']?.trim();
+    final name = profile?.isNotEmpty == true
+        ? profile!
+        : employee?.isNotEmpty == true
+        ? employee!
+        : 'U';
+    return Text(
+      name.substring(0, 1).toUpperCase(),
+      style: const TextStyle(color: Colors.white, fontSize: 12),
     );
   }
 
@@ -306,7 +413,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   }
 
   Widget _buildBottomNavigation() {
-    const mobileIndexes = [0, 1, 2];
+    final paymentIndex = menuItems.indexWhere(
+      (item) => item.title == 'Pembayaran Paket',
+    );
+    final mobileIndexes = paymentIndex >= 0 ? [0, 1, paymentIndex] : [0, 1, 2];
     final selected = mobileIndexes.indexOf(selectedIndex);
     return NavigationBar(
       selectedIndex: selected < 0 ? mobileIndexes.length : selected,
@@ -414,6 +524,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         module: OperationsModule.settings,
         outlet: widget.outlet,
       ),
+      16 => DiningTablesPage(outlet: widget.outlet),
+      17 => const SubscriptionPage(),
       _ => const Center(child: Text('Menu tidak ditemukan.')),
     };
   }

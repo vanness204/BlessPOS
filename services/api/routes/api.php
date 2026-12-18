@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\Api\V1\Auth\TenantAuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\DiningTableController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\OperationsController;
 use App\Http\Controllers\Api\V1\OutletController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\SaleController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Middleware\EnsureTenantIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -26,9 +28,12 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', EnsureTenantIsActive::class])->group(function () {
 
         Route::get('/user', [TenantAuthController::class, 'user']);
+        Route::post('/user/profile', [TenantAuthController::class, 'updateUser']);
 
         Route::post('/logout', [TenantAuthController::class, 'logout']);
         Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/subscription', [SubscriptionController::class, 'index']);
+        Route::post('/subscription/requests', [SubscriptionController::class, 'store']);
         Route::get('/foodcourts', [OutletController::class, 'foodcourts']);
         Route::get('/outlets', [OutletController::class, 'index']);
         Route::get('/outlets/{outlet}/employees', [EmployeeController::class, 'index']);
@@ -40,6 +45,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/sales', [SaleController::class, 'store']);
         Route::get('/sales', [SaleController::class, 'index']);
         Route::get('/sales/{sale}', [SaleController::class, 'show']);
+        Route::get('/outlets/{outlet}/tables', [DiningTableController::class, 'index']);
+        Route::post('/tables/{table}/sessions', [DiningTableController::class, 'openSession']);
+        Route::post('/table-sessions/{session}/close', [DiningTableController::class, 'closeSession']);
+        Route::post('/table-sessions/{session}/move', [DiningTableController::class, 'moveSession']);
         Route::get('/categories', [OperationsController::class, 'categories']);
         Route::post('/categories', [OperationsController::class, 'storeCategory']);
         Route::get('/warehouses', [OperationsController::class, 'warehouses']);

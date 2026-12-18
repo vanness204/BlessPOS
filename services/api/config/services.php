@@ -3,6 +3,11 @@
 return [
 
     'website_url' => env('WEBSITE_URL'),
+    'subscription_payment' => [
+        'bank_name' => env('BLESSPOS_SUBSCRIPTION_BANK_NAME'),
+        'account_name' => env('BLESSPOS_SUBSCRIPTION_ACCOUNT_NAME'),
+        'account_number' => env('BLESSPOS_SUBSCRIPTION_ACCOUNT_NUMBER'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

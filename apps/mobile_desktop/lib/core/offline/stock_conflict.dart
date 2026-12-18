@@ -1,3 +1,5 @@
+import 'package:mobile_desktop/core/utils/api_number.dart';
+
 class StockConflict {
   final String productName;
   final int requested;
@@ -48,7 +50,7 @@ List<StockConflict> findStockConflicts({
   for (final entry in requested.entries) {
     final product =
         rowsByVariant[entry.key] ?? rowsByProduct[productIds[entry.key]];
-    final stock = (product?['stock'] as num? ?? 0).floor();
+    final stock = apiNumber(product?['stock']).floor();
     final available = (stock - (reservedQuantities[entry.key] ?? 0)).clamp(
       0,
       stock,

@@ -174,6 +174,7 @@ class FeatureController extends Controller
                 'purchases.purchase_number',
                 'purchases.purchase_date',
                 'purchases.status',
+                'purchases.payment_status',
                 'purchases.total_amount',
                 'suppliers.name as supplier_name',
             ])
@@ -312,7 +313,11 @@ class FeatureController extends Controller
                 ->lockForUpdate()
                 ->first();
             abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
-            abort_if($purchaseRow->status !== 'ordered', 422, 'Pembelian tidak dapat diperiksa lagi.');
+            abort_unless(
+                $purchaseRow->status === 'ordered' && $purchaseRow->payment_status === 'paid',
+                422,
+                'Pembelian harus dibayar sebelum barang dapat diterima.'
+            );
             $items = DB::table('purchase_items')
                 ->where('purchase_id', $purchase)
                 ->lockForUpdate()
@@ -320,7 +325,6 @@ class FeatureController extends Controller
             abort_if($items->isEmpty(), 422, 'Pembelian tidak memiliki item.');
 
             $acceptedItems = 0;
-            $acceptedTotal = 0;
             foreach ($items as $item) {
                 $quantity = $validated['items'][$item->id] ?? 0;
                 abort_if(
@@ -329,40 +333,72 @@ class FeatureController extends Controller
                     'Jumlah barang diterima melebihi jumlah pesanan.'
                 );
                 $acceptedItems += $quantity;
-                $acceptedTotal += $quantity * (float) $item->unit_cost;
                 DB::table('purchase_items')->where('id', $item->id)->update([
                     'quantity_received' => $quantity,
                     'expiry_date' => $validated['expiry_dates'][$item->id] ?? null,
+                    'updated_at' => now(),
+                ]);
+                if ($quantity === 0) {
+                    continue;
+                }
+
+                $product = DB::table('products')
+                    ->where('id', $item->product_id)
+                    ->where('tenant_id', $tenantId)
+                    ->lockForUpdate()
+                    ->first(['id', 'stock']);
+                abort_unless($product, 404, 'Produk pembelian tidak ditemukan.');
+                DB::table('products')->where('id', $product->id)->update([
+                    'stock' => $product->stock + $quantity,
+                    'updated_at' => now(),
+                ]);
+                DB::table('product_batches')->insert([
+                    'tenant_id' => $tenantId,
+                    'product_id' => $product->id,
+                    'purchase_id' => $purchase,
+                    'purchase_item_id' => $item->id,
+                    'expiry_date' => $validated['expiry_dates'][$item->id] ?? null,
+                    'quantity_received' => $quantity,
+                    'quantity_available' => $quantity,
+                    'created_at' => now(),
                     'updated_at' => now(),
                 ]);
             }
             abort_if($acceptedItems === 0, 422, 'Minimal satu barang harus lolos pemeriksaan.');
 
             DB::table('purchases')->where('id', $purchase)->update([
-                'status' => 'received',
-                'total_amount' => $acceptedTotal,
+                'status' => 'paid',
                 'inspected_at' => now(),
                 'updated_at' => now(),
             ]);
         });
 
-        return back()->with('success', 'Pemeriksaan barang selesai. Konfirmasikan pembayaran untuk menambahkan barang ke stok.');
+        return back()->with('success', 'Barang berhasil diterima dan stok telah diperbarui.');
     }
 
     public function payPurchase(int $purchase): RedirectResponse
     {
         $tenantId = $this->currentTenantId();
-        DB::transaction(function () use ($tenantId, $purchase) {
+        $completedLegacyPurchase = DB::transaction(function () use ($tenantId, $purchase) {
             $purchaseRow = DB::table('purchases')
                 ->where('id', $purchase)
                 ->where('tenant_id', $tenantId)
                 ->lockForUpdate()
                 ->first();
             abort_unless($purchaseRow, 404, 'Pembelian tidak ditemukan.');
+            if ($purchaseRow->status === 'ordered' && $purchaseRow->payment_status === 'unpaid') {
+                DB::table('purchases')->where('id', $purchase)->update([
+                    'payment_status' => 'paid',
+                    'paid_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return false;
+            }
             abort_unless(
                 $purchaseRow->status === 'received' && $purchaseRow->payment_status === 'unpaid',
                 422,
-                'Pembelian belum selesai diperiksa atau sudah dibayar.'
+                'Pembelian sudah dibayar atau belum siap untuk dibayar.'
             );
 
             $items = DB::table('purchase_items')
@@ -402,9 +438,16 @@ class FeatureController extends Controller
                 'paid_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            return true;
         });
 
-        return back()->with('success', 'Pembayaran dikonfirmasi dan stok barang diperbarui.');
+        return back()->with(
+            'success',
+            $completedLegacyPurchase
+                ? 'Pembayaran dikonfirmasi dan stok barang diperbarui.'
+                : 'Pembayaran berhasil dicatat. Silakan periksa dan terima barang.'
+        );
     }
 
     public function supplierReturns(): View
@@ -699,16 +742,41 @@ class FeatureController extends Controller
 
     public function loyalty(): View
     {
+        $tenantId = $this->tenantForRequest(request(), false);
+        $tenants = Tenant::whereIn('id', $this->tenantIds())->orderBy('name')->get(['id', 'name']);
         $programs = DB::table('loyalty_programs')
-            ->whereIn('tenant_id', $this->tenantIds())
+            ->where('tenant_id', $tenantId)
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
+        $customers = DB::table('customers')
+            ->where('tenant_id', $tenantId)
+            ->whereNull('deleted_at')
+            ->orderBy('name')
+            ->get(['id', 'name', 'points_balance']);
+        $pointTransactions = DB::table('loyalty_point_transactions')
+            ->join('customers', 'customers.id', '=', 'loyalty_point_transactions.customer_id')
+            ->leftJoin('users', 'users.id', '=', 'loyalty_point_transactions.created_by')
+            ->where('loyalty_point_transactions.tenant_id', $tenantId)
+            ->latest('loyalty_point_transactions.created_at')
+            ->select([
+                'loyalty_point_transactions.id',
+                'loyalty_point_transactions.type',
+                'loyalty_point_transactions.points',
+                'loyalty_point_transactions.note',
+                'loyalty_point_transactions.created_at',
+                'customers.name as customer_name',
+                'users.name as administrator_name',
+            ])
+            ->paginate(15, ['*'], 'points_page')
+            ->withQueryString();
 
-        return view('features.loyalty', compact('programs'));
+        return view('features.loyalty', compact('tenantId', 'tenants', 'programs', 'customers', 'pointTransactions'));
     }
 
     public function storeLoyaltyProgram(Request $request): RedirectResponse
     {
+        $tenantId = $this->tenantForRequest($request);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'spend_amount' => ['required', 'integer', 'min:1'],
@@ -716,7 +784,7 @@ class FeatureController extends Controller
             'reward_points' => ['required', 'integer', 'min:1'],
             'reward_amount' => ['required', 'integer', 'min:1'],
         ]);
-        $validated['tenant_id'] = $this->currentTenantId();
+        $validated['tenant_id'] = $tenantId;
         $validated['is_active'] = true;
         $validated['created_at'] = now();
         $validated['updated_at'] = now();
@@ -727,9 +795,10 @@ class FeatureController extends Controller
 
     public function updateLoyaltyProgram(Request $request, int $program): RedirectResponse
     {
+        $tenantId = $this->tenantForRequest($request);
         $programRow = DB::table('loyalty_programs')
             ->where('id', $program)
-            ->whereIn('tenant_id', $this->tenantIds())
+            ->where('tenant_id', $tenantId)
             ->first();
         abort_unless($programRow, 404, 'Program loyalitas tidak ditemukan.');
 
@@ -750,10 +819,11 @@ class FeatureController extends Controller
 
     public function updateLoyaltyProgramStatus(Request $request, int $program): RedirectResponse
     {
+        $tenantId = $this->tenantForRequest($request);
         $validated = $request->validate(['is_active' => ['required', 'boolean']]);
         $programRow = DB::table('loyalty_programs')
             ->where('id', $program)
-            ->whereIn('tenant_id', $this->tenantIds())
+            ->where('tenant_id', $tenantId)
             ->first(['id']);
         abort_unless($programRow, 404, 'Program loyalitas tidak ditemukan.');
         $isActive = (bool) $validated['is_active'];
@@ -766,6 +836,54 @@ class FeatureController extends Controller
             'success',
             $isActive ? 'Program loyalitas diaktifkan.' : 'Program loyalitas dinonaktifkan.'
         );
+    }
+
+    public function adjustLoyaltyPoints(Request $request, int $customer): RedirectResponse
+    {
+        $tenantId = $this->tenantForRequest($request);
+        $validated = $request->validate([
+            'adjustment' => ['required', 'in:add,deduct'],
+            'points' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'note' => ['required', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($validated, $tenantId, $customer) {
+            $customerRow = DB::table('customers')
+                ->where('id', $customer)
+                ->where('tenant_id', $tenantId)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->first(['id', 'points_balance']);
+            abort_unless($customerRow, 404, 'Pelanggan tidak ditemukan.');
+
+            $points = (int) $validated['points'];
+            $balance = (int) $customerRow->points_balance;
+            if ($validated['adjustment'] === 'deduct') {
+                abort_if($points > $balance, 422, 'Saldo poin pelanggan tidak mencukupi.');
+                $newBalance = $balance - $points;
+                $type = 'redeemed';
+            } else {
+                abort_if($balance > PHP_INT_MAX - $points, 422, 'Saldo poin melebihi batas yang didukung.');
+                $newBalance = $balance + $points;
+                $type = 'earned';
+            }
+
+            DB::table('customers')->where('id', $customerRow->id)->update([
+                'points_balance' => $newBalance,
+                'updated_at' => now(),
+            ]);
+            DB::table('loyalty_point_transactions')->insert([
+                'tenant_id' => $tenantId,
+                'customer_id' => $customerRow->id,
+                'type' => $type,
+                'points' => $points,
+                'note' => $validated['note'],
+                'created_by' => auth()->id(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Saldo poin pelanggan berhasil disesuaikan.');
     }
 
     public function giftCards(): View
@@ -851,12 +969,19 @@ class FeatureController extends Controller
 
     public function vouchers(): View
     {
-        $tenantId = $this->currentTenantId();
+        $tenantId = $this->tenantForRequest(request(), false);
         $tenantIds = $this->tenantIds();
         $vouchers = DB::table('vouchers')
-            ->whereIn('tenant_id', $tenantIds)
+            ->where('tenant_id', $tenantId)
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
+        $usage = DB::table('voucher_claims')
+            ->whereIn('voucher_id', $vouchers->getCollection()->pluck('id'))
+            ->selectRaw('voucher_id, COUNT(*) as claim_count, SUM(CASE WHEN used_at IS NOT NULL THEN 1 ELSE 0 END) as used_count')
+            ->groupBy('voucher_id')
+            ->get()
+            ->keyBy('voucher_id');
         $claimedCustomerIds = DB::table('voucher_claims')
             ->whereIn('voucher_id', $vouchers->getCollection()->pluck('id'))
             ->get(['voucher_id', 'customer_id'])
@@ -871,7 +996,7 @@ class FeatureController extends Controller
         $claims = DB::table('voucher_claims')
             ->join('vouchers', 'vouchers.id', '=', 'voucher_claims.voucher_id')
             ->join('customers', 'customers.id', '=', 'voucher_claims.customer_id')
-            ->whereIn('voucher_claims.tenant_id', $tenantIds)
+            ->where('voucher_claims.tenant_id', $tenantId)
             ->latest('voucher_claims.claimed_at')
             ->select([
                 'voucher_claims.id',
@@ -880,13 +1005,17 @@ class FeatureController extends Controller
                 'voucher_claims.claimed_at',
                 'voucher_claims.used_at',
             ])
-            ->paginate(15, ['*'], 'claims_page');
+            ->paginate(15, ['*'], 'claims_page')
+            ->withQueryString();
 
-        return view('features.vouchers', compact('vouchers', 'customers', 'claims', 'claimedCustomerIds'));
+        $tenants = Tenant::whereIn('id', $tenantIds)->orderBy('name')->get(['id', 'name']);
+
+        return view('features.vouchers', compact('tenantId', 'tenants', 'vouchers', 'usage', 'customers', 'claims', 'claimedCustomerIds'));
     }
 
     public function storeVoucher(Request $request): RedirectResponse
     {
+        $tenantId = $this->tenantForRequest($request);
         $validated = $request->validate([
             'code' => ['required', 'alpha_dash', 'max:40'],
             'name' => ['required', 'string', 'max:150'],
@@ -902,7 +1031,6 @@ class FeatureController extends Controller
             ]);
         }
 
-        $tenantId = $this->currentTenantId();
         $code = Str::upper($validated['code']);
         abort_if(
             DB::table('vouchers')->where('tenant_id', $tenantId)->where('code', $code)->exists(),
@@ -926,10 +1054,63 @@ class FeatureController extends Controller
         return back()->with('success', 'Voucher berhasil dibuat.');
     }
 
+    public function updateVoucher(Request $request, int $voucher): RedirectResponse
+    {
+        $tenantId = $this->tenantForRequest($request);
+        $validated = $request->validate([
+            'code' => [
+                'required',
+                'alpha_dash',
+                'max:40',
+                Rule::unique('vouchers', 'code')->where('tenant_id', $tenantId)->ignore($voucher),
+            ],
+            'name' => ['required', 'string', 'max:150'],
+            'discount_type' => ['required', 'in:fixed,percentage'],
+            'discount_value' => ['required', 'numeric', 'gt:0'],
+            'starts_at' => ['nullable', 'date'],
+            'expires_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'usage_limit' => ['nullable', 'integer', 'min:1'],
+        ]);
+        if ($validated['discount_type'] === 'percentage' && $validated['discount_value'] > 100) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'discount_value' => 'Diskon persentase tidak boleh lebih dari 100%.',
+            ]);
+        }
+
+        $voucherRow = DB::table('vouchers')->where('id', $voucher)->where('tenant_id', $tenantId)->first(['id']);
+        abort_unless($voucherRow, 404, 'Voucher tidak ditemukan.');
+
+        DB::table('vouchers')->where('id', $voucher)->update([
+            ...$validated,
+            'code' => Str::upper($validated['code']),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Voucher berhasil diperbarui.');
+    }
+
+    public function updateVoucherStatus(Request $request, int $voucher): RedirectResponse
+    {
+        $tenantId = $this->tenantForRequest($request);
+        $validated = $request->validate(['is_active' => ['required', 'boolean']]);
+        $voucherRow = DB::table('vouchers')->where('id', $voucher)->where('tenant_id', $tenantId)->first(['id']);
+        abort_unless($voucherRow, 404, 'Voucher tidak ditemukan.');
+
+        DB::table('vouchers')->where('id', $voucher)->update([
+            'is_active' => (bool) $validated['is_active'],
+            'updated_at' => now(),
+        ]);
+
+        return back()->with(
+            'success',
+            $validated['is_active'] ? 'Voucher berhasil diaktifkan.' : 'Voucher berhasil dinonaktifkan.'
+        );
+    }
+
     public function claimVoucher(Request $request, int $voucher): RedirectResponse
     {
         $validated = $request->validate(['customer_id' => ['required', 'integer']]);
-        $tenantId = $this->currentTenantId();
+        $tenantId = $this->tenantForRequest($request);
         DB::transaction(function () use ($validated, $tenantId, $voucher) {
             $voucherRow = DB::table('vouchers')
                 ->where('id', $voucher)
@@ -985,8 +1166,20 @@ class FeatureController extends Controller
         $plans = SubscriptionPlan::where('is_active', true)
             ->orderBy('price')
             ->get();
+        $tenantId = $this->currentTenantId();
+        $tenant = DB::table('tenants')->where('id', $tenantId)->first();
+        $activePlan = DB::table('subscription_payment_requests')
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'approved')
+            ->orderByDesc('reviewed_at')
+            ->first(['plan_name', 'billing_period']);
+        $paymentRequests = DB::table('subscription_payment_requests')
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
 
-        return view('features.subscription', compact('plans'));
+        return view('features.subscription', compact('plans', 'tenant', 'activePlan', 'paymentRequests'));
     }
 
     public function subscriptionCheckout(Request $request): View
@@ -1002,14 +1195,98 @@ class FeatureController extends Controller
             $plan = $plans->findOrFail($validated['plan']);
         }
 
+        $bank = config('services.subscription_payment');
+        $bankTransferAvailable = filled($bank['bank_name'] ?? null)
+            && filled($bank['account_name'] ?? null)
+            && filled($bank['account_number'] ?? null);
+
         return view('features.subscription-checkout', [
             'plan' => $plan,
+            'bank' => $bank,
+            'bankTransferAvailable' => $bankTransferAvailable,
         ]);
+    }
+
+    public function storeSubscriptionPaymentRequest(Request $request): RedirectResponse
+    {
+        $user = auth()->user();
+        abort_unless(
+            $user->tenant_id && $user->role?->slug === 'tenant-owner',
+            403,
+            'Pengajuan pembayaran hanya tersedia untuk pemilik tenant.'
+        );
+        $tenantId = (int) $user->tenant_id;
+        $validated = $request->validate([
+            'plan_id' => ['required', 'integer', 'min:1'],
+            'payment_method' => ['required', 'in:cash,bank_transfer'],
+            'reference_number' => [
+                'required_if:payment_method,bank_transfer',
+                'nullable',
+                'string',
+                'max:100',
+            ],
+        ]);
+
+        $bank = config('services.subscription_payment');
+        $bankTransferAvailable = filled($bank['bank_name'] ?? null)
+            && filled($bank['account_name'] ?? null)
+            && filled($bank['account_number'] ?? null);
+        if ($validated['payment_method'] === 'bank_transfer' && ! $bankTransferAvailable) {
+            return back()
+                ->withInput()
+                ->withErrors(['payment_method' => 'Pembayaran transfer belum dikonfigurasi. Silakan pilih tunai.']);
+        }
+
+        $plan = SubscriptionPlan::where('is_active', true)->findOrFail($validated['plan_id']);
+
+        DB::transaction(function () use ($tenantId, $plan, $validated): void {
+            DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
+            $hasPendingRequest = DB::table('subscription_payment_requests')
+                ->where('tenant_id', $tenantId)
+                ->where('status', 'pending')
+                ->exists();
+            abort_if($hasPendingRequest, 409, 'Masih ada pembayaran yang menunggu verifikasi.');
+
+            DB::table('subscription_payment_requests')->insert([
+                'tenant_id' => $tenantId,
+                'subscription_plan_id' => $plan->id,
+                'plan_name' => $plan->name,
+                'billing_period' => $plan->billing_period,
+                'amount' => $plan->price,
+                'payment_method' => $validated['payment_method'],
+                'reference_number' => $validated['reference_number'] ?? null,
+                'status' => 'pending',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('subscription.index')
+            ->with('success', 'Permintaan pembayaran berhasil dikirim dan menunggu verifikasi admin.');
     }
 
     private function currentTenantId(): int
     {
         $tenantId = auth()->user()->tenant_id ?? ($this->tenantIds()[0] ?? null);
+        abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
+
+        return (int) $tenantId;
+    }
+
+    private function tenantForRequest(Request $request, bool $required = true): int
+    {
+        $user = auth()->user();
+        $validated = $request->validate([
+            'tenant_id' => $user->tenant_id
+                ? ['prohibited']
+                : [
+                    $required ? 'required' : 'nullable',
+                    'integer',
+                    Rule::in(array_map('intval', $this->tenantIds())),
+                ],
+        ]);
+        $tenantId = $user->tenant_id ?? ($validated['tenant_id'] ?? $this->tenantIds()[0] ?? null);
         abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
 
         return (int) $tenantId;

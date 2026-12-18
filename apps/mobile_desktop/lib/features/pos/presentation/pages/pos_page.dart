@@ -1,8 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/offline/pos_cart_store.dart';
+import 'package:mobile_desktop/core/utils/api_number.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
+
 import 'payment_page.dart';
+import 'dining_tables_page.dart';
 
 const Color posNavy = Color(0xFF142D4E);
 const Color posTeal = Color(0xFF0D9488);
@@ -34,11 +37,7 @@ class PosPage extends StatefulWidget {
   final Map<String, String> outlet;
   final Map<String, String> employee;
 
-  const PosPage({
-    super.key,
-    required this.outlet,
-    required this.employee,
-  });
+  const PosPage({super.key, required this.outlet, required this.employee});
 
   @override
   State<PosPage> createState() => _PosPageState();
@@ -46,6 +45,7 @@ class PosPage extends StatefulWidget {
 
 class _PosPageState extends State<PosPage> {
   String selectedCategory = 'Semua';
+  Map<String, dynamic>? selectedTableSession;
 
   final Map<int, int> cart = {};
   final PosCartStore _cartStore = PosCartStore();
@@ -53,9 +53,12 @@ class _PosPageState extends State<PosPage> {
   bool loadingProducts = true;
   String? productsError;
   List<String> get categories => [
-        'Semua',
-        ...products.map((product) => product.category).where((category) => category.isNotEmpty).toSet(),
-      ];
+    'Semua',
+    ...products
+        .map((product) => product.category)
+        .where((category) => category.isNotEmpty)
+        .toSet(),
+  ];
 
   @override
   void initState() {
@@ -68,23 +71,28 @@ class _PosPageState extends State<PosPage> {
       final outletId = widget.outlet['id'] ?? '0';
       final response = await ApiClient.get('/outlets/$outletId/products');
       final rows = response['data'] as List<dynamic>;
-      final loadedProducts = rows.map((row) {
-        final item = row as Map<String, dynamic>;
-        return PosProduct(
-          id: int.parse(item['id'].toString()),
-          variantId: int.parse(item['variant_id'].toString()),
-          name: item['name']?.toString() ?? '-',
-          category: item['category']?.toString() ?? 'Lainnya',
-          price: (item['selling_price'] as num? ?? 0).round(),
-          stock: (item['stock'] as num? ?? 0).floor(),
-          icon: Icons.restaurant_menu_rounded,
-          imageUrl: item['image_url']?.toString(),
-        );
-      }).where((product) => product.stock > 0).toList();
+      final loadedProducts = rows
+          .map((row) {
+            final item = row as Map<String, dynamic>;
+            return PosProduct(
+              id: int.parse(item['id'].toString()),
+              variantId: int.parse(item['variant_id'].toString()),
+              name: item['name']?.toString() ?? '-',
+              category: item['category']?.toString() ?? 'Lainnya',
+              price: apiNumber(item['selling_price']).round(),
+              stock: apiNumber(item['stock']).floor(),
+              icon: Icons.restaurant_menu_rounded,
+              imageUrl: item['image_url']?.toString(),
+            );
+          })
+          .where((product) => product.stock > 0)
+          .toList();
       final savedCart = await _cartStore.load(outletId);
       final restoredCart = <int, int>{};
       for (final entry in savedCart.entries) {
-        final matching = loadedProducts.where((product) => product.id == entry.key);
+        final matching = loadedProducts.where(
+          (product) => product.id == entry.key,
+        );
         if (matching.isEmpty) continue;
         final available = matching.first.stock;
         restoredCart[entry.key] = entry.value.clamp(1, available).toInt();
@@ -162,7 +170,9 @@ class _PosPageState extends State<PosPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Keranjang belum tersimpan di perangkat: $error')),
+        SnackBar(
+          content: Text('Keranjang belum tersimpan di perangkat: $error'),
+        ),
       );
     }
   }
@@ -172,13 +182,15 @@ class _PosPageState extends State<PosPage> {
 
     final items = products
         .where((product) => (cart[product.id] ?? 0) > 0)
-        .map((product) => {
-              'id': product.id,
-              'variant_id': product.variantId,
-              'name': product.name,
-              'price': product.price,
-              'quantity': cart[product.id]!,
-            })
+        .map(
+          (product) => {
+            'id': product.id,
+            'variant_id': product.variantId,
+            'name': product.name,
+            'price': product.price,
+            'quantity': cart[product.id]!,
+          },
+        )
         .toList();
 
     final result = await Navigator.push<String>(
@@ -189,6 +201,10 @@ class _PosPageState extends State<PosPage> {
           employee: widget.employee,
           items: items,
           total: subtotal,
+          tableSessionId: selectedTableSession == null
+              ? null
+              : int.parse(selectedTableSession!['id'].toString()),
+          onSaleCompleted: _clearCartAfterSale,
         ),
       ),
     );
@@ -200,118 +216,205 @@ class _PosPageState extends State<PosPage> {
       } catch (error) {
         clearError = error.toString();
       }
+
       if (!mounted) return;
       setState(cart.clear);
       if (clearError == null) await _loadProducts();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(clearError != null
-              ? 'Transaksi selesai, tetapi keranjang lokal gagal dihapus: $clearError'
-              : result == 'pending'
-                  ? 'Transaksi tersimpan offline dan menunggu sinkronisasi.'
-                  : 'Transaksi berhasil diselesaikan.'),
+          content: Text(
+            clearError != null
+                ? 'Transaksi selesai, tetapi keranjang lokal gagal dihapus: $clearError'
+                : result == 'pending'
+                ? 'Transaksi tersimpan offline dan menunggu sinkronisasi.'
+                : 'Transaksi berhasil diselesaikan.',
+          ),
         ),
       );
     }
   }
 
+  Future<void> chooseTable() async {
+    final selected = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            DiningTablesPage(outlet: widget.outlet, selectionMode: true),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => selectedTableSession = selected);
+  }
+
+  Future<void> _clearCartAfterSale() async {
+    if (mounted) setState(cart.clear);
+    await _cartStore.clear(widget.outlet['id'] ?? '0');
+  }
+
   Widget buildProductCard(PosProduct product) {
     final quantity = cart[product.id] ?? 0;
 
-    return InkWell(
-      onTap: () => addProduct(product),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Center(
-                child: Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6F4F2),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: product.imageUrl == null || product.imageUrl!.isEmpty
-                      ? Icon(product.icon, size: 32, color: posTeal)
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.network(
-                            product.imageUrl!,
-                            width: 62,
-                            height: 62,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Icon(
-                              product.icon,
-                              size: 32,
-                              color: posTeal,
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              product.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: posNavy,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              formatRupiah(product.price),
-              style: const TextStyle(
-                fontSize: 13,
-                color: posTeal,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Tambah produk',
-                    style: TextStyle(fontSize: 10, color: Colors.black54),
-                  ),
-                ),
-                if (quantity > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: posTeal,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '$quantity',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => addProduct(product),
+              borderRadius: BorderRadius.circular(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox.expand(
+                        child:
+                            product.imageUrl == null ||
+                                product.imageUrl!.isEmpty
+                            ? ColoredBox(
+                                color: const Color(0xFFE6F4F2),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      product.icon,
+                                      size: 34,
+                                      color: posTeal,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Foto belum tersedia',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        color: Colors.black54,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : Image.network(
+                                product.imageUrl!,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return const ColoredBox(
+                                    color: Color(0xFFE6F4F2),
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (context, error, stackTrace) =>
+                                    ColoredBox(
+                                      color: const Color(0xFFE6F4F2),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(
+                                            Icons.broken_image_outlined,
+                                            size: 34,
+                                            color: posTeal,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          const Text(
+                                            'Gambar gagal dimuat',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              color: Colors.black54,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                              ),
                       ),
                     ),
                   ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: posNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    formatRupiah(product.price),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: posTeal,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: 'Kurangi ${product.name}',
+                onPressed: quantity == 0
+                    ? null
+                    : () => decreaseProduct(product),
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.remove_circle_outline, size: 22),
+                color: posTeal,
+              ),
+              Text(
+                '$quantity',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: posNavy,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tambah ${product.name}',
+                onPressed: () => addProduct(product),
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.add_circle_outline, size: 22),
+                color: posTeal,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -325,9 +428,7 @@ class _PosPageState extends State<PosPage> {
       width: 340,
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          left: BorderSide(color: Color(0xFFE5E7EB)),
-        ),
+        border: Border(left: BorderSide(color: Color(0xFFE5E7EB))),
       ),
       child: Column(
         children: [
@@ -377,8 +478,7 @@ class _PosPageState extends State<PosPage> {
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: cartProducts.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 14),
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
                     itemBuilder: (context, index) {
                       final product = cartProducts[index];
                       final quantity = cart[product.id] ?? 0;
@@ -414,9 +514,7 @@ class _PosPageState extends State<PosPage> {
                           ),
                           Text(
                             '$quantity',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           IconButton(
                             onPressed: () => addProduct(product),
@@ -532,8 +630,8 @@ class _PosPageState extends State<PosPage> {
             final filteredProducts = selectedCategory == 'Semua'
                 ? products
                 : products
-                    .where((p) => p.category == selectedCategory)
-                    .toList();
+                      .where((p) => p.category == selectedCategory)
+                      .toList();
 
             return Column(
               children: [
@@ -569,6 +667,32 @@ class _PosPageState extends State<PosPage> {
                           ],
                         ),
                       ),
+                      IconButton(
+                        tooltip: selectedTableSession == null
+                            ? 'Pilih meja'
+                            : 'Ganti meja',
+                        onPressed: chooseTable,
+                        icon: Icon(
+                          Icons.table_restaurant_outlined,
+                          color: selectedTableSession == null
+                              ? posNavy
+                              : posTeal,
+                        ),
+                      ),
+                      if (selectedTableSession != null)
+                        Flexible(
+                          child: Text(
+                            '${selectedTableSession!['floor']} · '
+                            '${selectedTableSession!['table_number']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: posTeal,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                       if (isDesktop)
                         const Text(
                           'BLESS POS',
@@ -624,8 +748,7 @@ class _PosPageState extends State<PosPage> {
                                       const SizedBox(width: 8),
                                   itemBuilder: (context, index) {
                                     final category = categories[index];
-                                    final active =
-                                        selectedCategory == category;
+                                    final active = selectedCategory == category;
 
                                     return ChoiceChip(
                                       label: Text(category),
@@ -638,9 +761,7 @@ class _PosPageState extends State<PosPage> {
                                       selectedColor: posTeal,
                                       backgroundColor: Colors.white,
                                       labelStyle: TextStyle(
-                                        color: active
-                                            ? Colors.white
-                                            : posNavy,
+                                        color: active ? Colors.white : posNavy,
                                         fontWeight: FontWeight.w600,
                                       ),
                                       side: BorderSide(
@@ -655,26 +776,34 @@ class _PosPageState extends State<PosPage> {
                               const SizedBox(height: 16),
                               Expanded(
                                 child: loadingProducts
-                                    ? const Center(child: CircularProgressIndicator())
+                                    ? const Center(
+                                        child: CircularProgressIndicator(),
+                                      )
                                     : productsError != null
-                                        ? Center(child: Text(productsError!))
-                                        : filteredProducts.isEmpty
-                                            ? const Center(child: Text('Belum ada produk tersedia di outlet ini.'))
-                                            : GridView.builder(
-                                  itemCount: filteredProducts.length,
-                                  gridDelegate:
-                                      SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: isDesktop ? 3 : 2,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
-                                    childAspectRatio: isDesktop ? 1.05 : 0.9,
-                                  ),
-                                  itemBuilder: (context, index) {
-                                    return buildProductCard(
-                                      filteredProducts[index],
-                                    );
-                                  },
-                                ),
+                                    ? Center(child: Text(productsError!))
+                                    : filteredProducts.isEmpty
+                                    ? const Center(
+                                        child: Text(
+                                          'Belum ada produk tersedia di outlet ini.',
+                                        ),
+                                      )
+                                    : GridView.builder(
+                                        itemCount: filteredProducts.length,
+                                        gridDelegate:
+                                            SliverGridDelegateWithFixedCrossAxisCount(
+                                              crossAxisCount: isDesktop ? 3 : 2,
+                                              crossAxisSpacing: 12,
+                                              mainAxisSpacing: 12,
+                                              childAspectRatio: isDesktop
+                                                  ? 1.05
+                                                  : 0.9,
+                                            ),
+                                        itemBuilder: (context, index) {
+                                          return buildProductCard(
+                                            filteredProducts[index],
+                                          );
+                                        },
+                                      ),
                               ),
                               if (!isDesktop)
                                 SizedBox(
@@ -710,4 +839,3 @@ class _PosPageState extends State<PosPage> {
     );
   }
 }
-

@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/main_navigation_page.dart';
 
 const Color pinNavy = Color(0xFF142D4E);
@@ -86,9 +87,20 @@ class _PinPageState extends State<PinPage> {
       borderRadius: BorderRadius.circular(50),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          gradient: const LinearGradient(
+            colors: [Colors.white, Color(0xFFF0F7F8)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: const Color(0xFFDCE8EC)),
+          boxShadow: [
+            BoxShadow(
+              color: pinNavy.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: Center(
           child: isBackspace
@@ -118,8 +130,11 @@ class _PinPageState extends State<PinPage> {
     return Scaffold(
       backgroundColor: pinBg,
       appBar: AppBar(
-        backgroundColor: pinBg,
-        foregroundColor: pinNavy,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: brandGradient),
+        ),
+        foregroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           'PIN Karyawan',
@@ -134,39 +149,14 @@ class _PinPageState extends State<PinPage> {
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: Column(
                 children: [
-                  const SizedBox(height: 20),
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE6F4F2),
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Icon(
-                      Icons.person_rounded,
-                      color: pinTeal,
-                      size: 42,
-                    ),
+                  const SizedBox(height: 16),
+                  BrandGradientHeader(
+                    icon: Icons.person_rounded,
+                    title: widget.employee['name'] ?? '',
+                    subtitle:
+                        '${widget.employee['position']} • ${widget.outlet['name']}',
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    widget.employee['name'] ?? '',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: pinNavy,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${widget.employee['position']} • ${widget.outlet['name']}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.black54,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
                   const Text(
                     'Masukkan PIN 6 Digit',
                     style: TextStyle(
@@ -216,32 +206,32 @@ class _PinPageState extends State<PinPage> {
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: pin.length == 6 && !verifying ? verifyPin : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: pinTeal,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey.shade300,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
+                    child: BrandGradientButton(
+                      height: 52,
+                      onPressed: pin.length == 6 && !verifying
+                          ? verifyPin
+                          : null,
                       child: verifying
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : const Text(
+                          : Text(
                               'Konfirmasi PIN',
                               style: TextStyle(
+                                color: pin.length == 6
+                                    ? Colors.white
+                                    : Colors.blueGrey,
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 20),
                 ],
               ),

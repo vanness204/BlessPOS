@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/utils/api_number.dart';
 
 class DashboardPage extends StatefulWidget {
   final Map<String, String> outlet;
@@ -53,7 +54,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   String _money(dynamic raw) {
-    final amount = (raw as num? ?? 0).round().toString();
+    final amount = apiNumber(raw).round().toString();
     final result = StringBuffer();
     for (var index = 0; index < amount.length; index++) {
       result.write(amount[index]);
@@ -117,10 +118,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         syncError != null
                             ? 'Sinkronisasi gagal: $syncError'
                             : pendingSales > 0
-                                ? '$pendingSales transaksi menunggu koneksi '
-                                    'untuk disinkronkan.'
-                                : 'Menampilkan data terakhir yang tersimpan di '
-                                    'perangkat. Tarik layar ke bawah untuk mencoba lagi.',
+                            ? '$pendingSales transaksi menunggu koneksi '
+                                  'untuk disinkronkan.'
+                            : 'Menampilkan data terakhir yang tersimpan di '
+                                  'perangkat. Tarik layar ke bawah untuk mencoba lagi.',
                         style: const TextStyle(color: Color(0xFF9A3412)),
                       ),
                     ),
@@ -226,7 +227,10 @@ class _DashboardPageState extends State<DashboardPage> {
           children: [
             Icon(icon, color: color),
             const SizedBox(height: 12),
-            Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
             const SizedBox(height: 5),
             Text(
               value,

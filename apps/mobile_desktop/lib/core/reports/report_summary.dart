@@ -1,3 +1,5 @@
+import 'package:mobile_desktop/core/utils/api_number.dart';
+
 class ReportSummary {
   final int grossSales;
   final int transactionCount;
@@ -29,9 +31,7 @@ class ReportSummary {
       ..writeln('Rata-rata per Transaksi,${_csvValue(averageTransaction)}')
       ..writeln('Diskon,${_csvValue(discounts)}')
       ..writeln()
-      ..writeln(
-        'Tanggal,Jumlah Transaksi,Penjualan,Rata-rata per Transaksi',
-      );
+      ..writeln('Tanggal,Jumlah Transaksi,Penjualan,Rata-rata per Transaksi');
     for (final day in days) {
       csv.writeln(
         '${_csvValue(day.date)},'
@@ -54,8 +54,8 @@ class ReportSummary {
         .map(
           (row) => DailyReport(
             date: row['date']?.toString() ?? '-',
-            transactions: (row['transactions'] as num? ?? 0).round(),
-            sales: (row['sales'] as num? ?? 0).round(),
+            transactions: apiNumber(row['transactions']).round(),
+            sales: apiNumber(row['sales']).round(),
           ),
         )
         .toList();
@@ -65,10 +65,13 @@ class ReportSummary {
       (total, row) => total + row.transactions,
     );
     return ReportSummary(
-      grossSales: (data['gross_sales'] as num?)?.round() ?? salesFromDays,
-      transactionCount:
-          (data['transaction_count'] as num?)?.round() ?? transactionsFromDays,
-      discounts: (data['discounts'] as num? ?? 0).round(),
+      grossSales: data['gross_sales'] == null
+          ? salesFromDays
+          : apiNumber(data['gross_sales']).round(),
+      transactionCount: data['transaction_count'] == null
+          ? transactionsFromDays
+          : apiNumber(data['transaction_count']).round(),
+      discounts: apiNumber(data['discounts']).round(),
       days: days,
     );
   }

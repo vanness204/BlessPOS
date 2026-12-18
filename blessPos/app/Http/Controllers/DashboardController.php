@@ -9,6 +9,8 @@ use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -18,6 +20,20 @@ class DashboardController extends Controller
         $user = auth()->user();
         $tenantId = $user->tenant_id;
         $foodcourtId = $user->foodcourt_id;
+        $subscriptionEndsAt = $tenantId
+            ? Tenant::query()->whereKey($tenantId)->value('subscription_ends_at')
+            : null;
+        $subscriptionEndsAt = $subscriptionEndsAt
+            ? Carbon::parse($subscriptionEndsAt)
+            : null;
+        $subscriptionActive = $subscriptionEndsAt?->isFuture() ?? false;
+        $activePlanName = $subscriptionActive
+            ? DB::table('subscription_payment_requests')
+                ->where('tenant_id', $tenantId)
+                ->where('status', 'approved')
+                ->orderByDesc('reviewed_at')
+                ->value('plan_name')
+            : null;
 
         $filters = request()->validate([
             'from' => ['nullable', 'date'],
@@ -25,10 +41,10 @@ class DashboardController extends Controller
             'period' => ['nullable', 'integer', 'in:7,30,90,365'],
         ]);
         $dateFrom = isset($filters['from'])
-            ? \Illuminate\Support\Carbon::parse($filters['from'])->startOfDay()
+            ? Carbon::parse($filters['from'])->startOfDay()
             : now()->startOfDay();
         $dateTo = isset($filters['to'])
-            ? \Illuminate\Support\Carbon::parse($filters['to'])->endOfDay()
+            ? Carbon::parse($filters['to'])->endOfDay()
             : (isset($filters['from']) ? $dateFrom->copy()->endOfDay() : now()->endOfDay());
         $query = Transaction::query();
         if ($tenantId) {
@@ -143,6 +159,9 @@ class DashboardController extends Controller
             'transactionChange' => $transactionChange,
             'chartLabels' => $chartLabels,
             'chartValues' => $chartValues,
+            'subscriptionEndsAt' => $subscriptionEndsAt,
+            'subscriptionActive' => $subscriptionActive,
+            'activePlanName' => $activePlanName,
         ]);
     }
 }

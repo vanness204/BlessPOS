@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MobileApiTest extends TestCase
@@ -42,6 +44,140 @@ class MobileApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.stock', 100)
             ->assertJsonPath('data.0.image_url', 'https://blesspos.example/storage/products/sample.jpg');
+    }
+
+    public function test_tenant_can_view_plans_and_submit_a_cash_payment_request_for_admin_review(): void
+    {
+        config(['services.subscription_payment' => [
+            'bank_name' => 'Bank Demo',
+            'account_name' => 'Bless POS',
+            'account_number' => '1234567890',
+        ]]);
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        $this->getJson('/api/v1/subscription', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.payment_methods.cash', true)
+            ->assertJsonPath('data.payment_methods.bank_transfer', true)
+            ->assertJsonPath('data.bank_account.account_number', '1234567890')
+            ->assertJsonPath('data.plans.0.name', 'Bless POS All in One');
+
+        $planId = DB::table('subscription_plans')->where('is_active', true)->value('id');
+        $this->postJson('/api/v1/subscription/requests', [
+            'plan_id' => $planId,
+            'payment_method' => 'bank_transfer',
+        ], $headers)->assertUnprocessable()
+            ->assertJsonValidationErrors('reference_number');
+
+        config(['services.subscription_payment' => [
+            'bank_name' => null,
+            'account_name' => null,
+            'account_number' => null,
+        ]]);
+        $this->postJson('/api/v1/subscription/requests', [
+            'plan_id' => $planId,
+            'payment_method' => 'bank_transfer',
+            'reference_number' => 'TRF-12345',
+        ], $headers)->assertUnprocessable()
+            ->assertJsonValidationErrors('payment_method');
+
+        $this->postJson('/api/v1/subscription/requests', [
+            'plan_id' => $planId,
+            'payment_method' => 'cash',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->postJson('/api/v1/subscription/requests', [
+            'plan_id' => $planId,
+            'payment_method' => 'cash',
+        ], $headers)->assertStatus(409);
+    }
+
+    public function test_user_endpoint_returns_the_profile_image_url_when_available(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('avatar_path')->nullable();
+        });
+        DB::table('users')
+            ->where('email', 'tenant@blesspos.test')
+            ->update(['avatar_path' => 'avatars/cashier.jpg']);
+        config(['services.website_url' => 'https://blesspos.example']);
+
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+
+        $this->getJson('/api/v1/user', $headers)
+            ->assertOk()
+            ->assertJsonPath(
+                'data.avatar_url',
+                'https://blesspos.example/storage/avatars/cashier.jpg'
+            );
+    }
+
+    public function test_mobile_user_can_update_profile_and_upload_or_remove_avatar(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            if (! Schema::hasColumn('users', 'phone')) {
+                $table->string('phone', 30)->nullable();
+            }
+            if (! Schema::hasColumn('users', 'avatar_path')) {
+                $table->string('avatar_path')->nullable();
+            }
+        });
+        Storage::fake('website_public');
+        config(['services.website_url' => 'https://blesspos.example']);
+        DB::table('users')
+            ->where('email', 'tenant@blesspos.test')
+            ->update(['email_verified_at' => now()]);
+
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = [
+            'Authorization' => 'Bearer '.$login->json('data.token'),
+            'Accept' => 'application/json',
+        ];
+
+        $response = $this->post('/api/v1/user/profile', [
+            'name' => 'Pemilik Baru',
+            'email' => 'pemilik.baru@blesspos.test',
+            'phone' => '08123456789',
+            'avatar' => UploadedFile::fake()->image('profile.png'),
+        ], $headers)->assertOk()
+            ->assertJsonPath('data.name', 'Pemilik Baru')
+            ->assertJsonPath('data.email', 'pemilik.baru@blesspos.test')
+            ->assertJsonPath('data.phone', '08123456789');
+
+        $avatarPath = DB::table('users')
+            ->where('email', 'pemilik.baru@blesspos.test')
+            ->value('avatar_path');
+        $this->assertStringStartsWith('avatars/', $avatarPath);
+        $this->assertSame(
+            'https://blesspos.example/storage/'.$avatarPath,
+            $response->json('data.avatar_url')
+        );
+        Storage::disk('website_public')->assertExists($avatarPath);
+        $this->assertNull(DB::table('users')
+            ->where('email', 'pemilik.baru@blesspos.test')
+            ->value('email_verified_at'));
+
+        $this->post('/api/v1/user/profile', [
+            'name' => 'Pemilik Baru',
+            'email' => 'pemilik.baru@blesspos.test',
+            'phone' => '08123456789',
+            'remove_avatar' => '1',
+        ], $headers)->assertOk()
+            ->assertJsonPath('data.avatar_url', null);
+        Storage::disk('website_public')->assertMissing($avatarPath);
     }
 
     public function test_tenant_can_select_active_tenants_with_the_same_contact_email(): void
@@ -211,10 +347,31 @@ class MobileApiTest extends TestCase
             'password' => 'password',
         ])->assertOk();
         $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tableId = DB::table('dining_tables')->insertGetId([
+            'tenant_id' => 1,
+            'outlet_id' => 1,
+            'floor' => 'Lantai 1',
+            'table_number' => 'A-01',
+            'capacity' => 4,
+            'qr_token' => str_repeat('b', 64),
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $sessionId = DB::table('table_sessions')->insertGetId([
+            'tenant_id' => 1,
+            'dining_table_id' => $tableId,
+            'customer_count' => 2,
+            'status' => 'open',
+            'opened_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $payload = [
             'outlet_id' => 1,
             'employee_id' => 1,
+            'table_session_id' => $sessionId,
             'items' => [[
                 'product_id' => 1,
                 'variant_id' => 1,
@@ -236,6 +393,8 @@ class MobileApiTest extends TestCase
 
         $this->assertSame(50000.0, (float) $sale->json('data.grand_total'));
         $this->assertSame(98.0, (float) DB::table('stock_balances')->where('product_variant_id', 1)->value('quantity_on_hand'));
+        $this->assertSame($sessionId, (int) DB::table('sales')->where('id', $sale->json('data.id'))->value('table_session_id'));
+        $this->assertSame(50000.0, (float) DB::table('table_sessions')->where('id', $sessionId)->value('total_amount'));
 
         $again = $this->postJson('/api/v1/sales', $payload, $headers)
             ->assertOk()
@@ -243,6 +402,59 @@ class MobileApiTest extends TestCase
 
         $this->assertSame($sale->json('data.id'), $again->json('data.id'));
         $this->assertSame(1, DB::table('sales')->count());
+    }
+
+    public function test_mobile_staff_can_open_move_and_close_a_tenant_scoped_table_session(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tableIds = [];
+        foreach (['A-01', 'A-02'] as $index => $number) {
+            $tableIds[] = DB::table('dining_tables')->insertGetId([
+                'tenant_id' => 1,
+                'outlet_id' => 1,
+                'floor' => 'Lantai 1',
+                'table_number' => $number,
+                'capacity' => 4,
+                'qr_token' => str_repeat($index === 0 ? 'c' : 'd', 64),
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->getJson('/api/v1/outlets/1/tables', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.is_occupied', false);
+
+        $opened = $this->postJson('/api/v1/tables/'.$tableIds[0].'/sessions', [
+            'outlet_id' => 1,
+            'customer_count' => 2,
+        ], $headers)->assertCreated()
+            ->assertJsonPath('data.customer_count', 2);
+        $sessionId = $opened->json('data.id');
+
+        $this->postJson('/api/v1/tables/'.$tableIds[0].'/sessions', [
+            'outlet_id' => 1,
+            'customer_count' => 1,
+        ], $headers)->assertStatus(409);
+
+        $this->postJson('/api/v1/table-sessions/'.$sessionId.'/move', [
+            'outlet_id' => 1,
+            'table_id' => $tableIds[1],
+        ], $headers)->assertOk()
+            ->assertJsonPath('data.dining_table_id', $tableIds[1]);
+
+        $this->postJson('/api/v1/table-sessions/'.$sessionId.'/close', [], $headers)
+            ->assertOk();
+        $this->getJson('/api/v1/outlets/1/tables', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.1.is_occupied', false);
+
+        $this->getJson('/api/v1/outlets/999/tables', $headers)->assertNotFound();
     }
 
     public function test_shared_website_schema_saves_mobile_sales_as_web_transactions(): void

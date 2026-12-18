@@ -25,7 +25,9 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Katalog produk untuk transaksi kasir.
 - Pembuatan transaksi dan penyimpanan detail item.
 - Perhitungan subtotal, diskon, pajak/biaya layanan sesuai konfigurasi alur kasir, pembayaran, dan kembalian.
+- Metode web POS: tunai, QRIS, dan kartu. Untuk QRIS, nominal bayar otomatis mengikuti total akhir setelah diskon, voucher, dan penukaran poin; metode lain tetap memakai nominal bayar yang dimasukkan kasir.
 - Riwayat transaksi.
+- Meja pelanggan per lantai dengan QR unik, peta status meja, serta antrean pesanan QR yang dibayar di kasir.
 
 ### Produk dan persediaan
 - Pengelolaan produk, kategori, SKU, barcode, harga modal, harga jual, dan foto produk.
@@ -40,16 +42,27 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Absensi karyawan.
 - CRM/pelanggan.
 - Reservasi.
-- Program loyalitas.
+- Program loyalitas, saldo/riwayat poin pelanggan, dan penyesuaian poin yang diaudit.
 - Gift card.
+- Voucher dengan riwayat klaim, pengeditan, dan kontrol status.
 - Pengaturan tenant, foodcourt, pengguna, peran, dan paket langganan.
+- Dashboard tenant menampilkan nama paket dan tanggal akhir langganan setelah pembayaran disetujui admin.
+- Profil pengguna dapat diperbarui dari aplikasi mobile; perubahan nama, email, telepon, dan foto tersimpan ke database dan public storage website yang sama.
 - Laporan penjualan serta ekspor Excel/PDF.
 - Ekspor laporan penjualan dan daftar karyawan mengikuti cakupan tenant; baris Excel diberi warna berdasarkan metode pembayaran (tunai/QRIS) atau jabatan karyawan.
+
+#### Alur voucher dan poin
+
+- Voucher mendukung diskon nominal/persentase, tanggal berlaku, batas penggunaan, edit, aktivasi/nonaktivasi, klaim pelanggan, dan riwayat pemakaian. Menonaktifkan voucher tidak menghapus riwayat klaim.
+- Pengelola mengklaimkan voucher untuk pelanggan aktif sebelum dipakai di POS. Klaim hanya dapat digunakan sekali dan tunduk pada masa berlaku serta batas penggunaan voucher.
+- Program loyalitas mengatur perolehan dan penukaran poin. POS mencatat poin yang didapat/ditukar, sementara CRM dan halaman Program Loyalitas menampilkan saldo pelanggan.
+- Pengelola dapat menyesuaikan poin secara manual dengan mengisi jumlah dan alasan. Riwayat mencatat arah penyesuaian, alasan, waktu, dan akun pengelola.
 
 ### Akses dan isolasi data
 - Autentikasi berbasis sesi Laravel.
 - Middleware status tenant dan pembatasan peran.
 - Data operasional difilter berdasarkan tenant atau foodcourt yang menjadi cakupan pengguna.
+- Admin multi-tenant dapat memilih tenant pada modul voucher dan loyalitas; daftar, pelanggan, dan aksi dibatasi sesuai cakupan akun dan tenant terpilih.
 
 ## Teknologi
 
@@ -135,6 +148,10 @@ npm --version
    php artisan migrate --seed
    ```
 
+   Pada instalasi yang sudah berjalan, jalankan `php artisan migrate` dari direktori aplikasi untuk menerapkan migrasi yang belum diterapkan, termasuk meja, sesi meja, dan pesanan QR.
+
+   Atur `WEBSITE_URL` di `.env` website ke alamat host/domain yang bisa dibuka dari HP pelanggan. Alamat ini digunakan sebagai tujuan QR meja; untuk pengujian LAN gunakan IP komputer, bukan `localhost`.
+
 7. Pasang dependensi frontend dan buat aset:
 
    ```bash
@@ -192,9 +209,16 @@ Buat database dan user MySQL terlebih dahulu, lalu jalankan migrasi.
 | Variabel | Kegunaan |
 |---|---|
 | `BLESSPOS_SUPPORT_WHATSAPP` | Nomor WhatsApp pusat bantuan; gunakan format nomor internasional tanpa tanda `+` dan spasi. |
-| `BLESSPOS_SUBSCRIPTION_PAYMENT_MODE` | Mode halaman checkout langganan. Mode demo tidak memproses pembayaran sungguhan. |
+| `BLESSPOS_SUBSCRIPTION_BANK_NAME` | Nama bank untuk transfer langganan; kosongkan untuk menonaktifkan transfer. |
+| `BLESSPOS_SUBSCRIPTION_ACCOUNT_NAME` | Nama pemilik rekening pembayaran langganan. |
+| `BLESSPOS_SUBSCRIPTION_ACCOUNT_NUMBER` | Nomor rekening tujuan transfer langganan. |
 | `DB_BACKUP_PATH` | Direktori untuk menyimpan backup database terkompresi. |
 | `MYSQL_DUMP_BINARY` | Nama/path utilitas `mysqldump` untuk backup MySQL/MariaDB. |
+
+Isi tiga variabel rekening pada `.env` website dan `services/api/.env`.
+Transfer hanya tersedia jika semua nilainya diisi. Semua pengajuan pembayaran
+tetap menunggu verifikasi admin; jangan menaruh informasi rekening dalam kode
+sumber.
 
 Setelah mengubah konfigurasi, jalankan:
 
@@ -202,6 +226,9 @@ Setelah mengubah konfigurasi, jalankan:
 php artisan config:clear
 php artisan cache:clear
 ```
+
+Jika mengubah `.env` API, jalankan perintah yang sama dari folder
+`services/api`, lalu mulai ulang server API.
 
 ## Akun Demo
 

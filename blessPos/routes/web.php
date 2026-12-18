@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiningTableController;
 use App\Http\Controllers\FeatureController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\PosController;
@@ -8,6 +9,11 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
+
+Route::get('/order/{token}', [DiningTableController::class, 'customerOrder'])->name('customer-order.show');
+Route::post('/order/{token}', [DiningTableController::class, 'storeCustomerOrder'])
+    ->middleware('throttle:10,1')
+    ->name('customer-order.store');
 
 Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -36,6 +42,13 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/dining-tables', [DiningTableController::class, 'index'])->name('dining-tables.index');
+    Route::post('/dining-tables', [DiningTableController::class, 'store'])->name('dining-tables.store');
+    Route::put('/dining-tables/{table}', [DiningTableController::class, 'update'])->name('dining-tables.update');
+    Route::delete('/dining-tables/{table}', [DiningTableController::class, 'destroy'])->name('dining-tables.destroy');
+    Route::get('/dining-tables/{table}/qr', [DiningTableController::class, 'qr'])->name('dining-tables.qr');
+    Route::post('/table-sessions/{session}/close', [DiningTableController::class, 'closeSession'])->name('dining-tables.sessions.close');
+    Route::patch('/customer-qr-orders/{order}/status', [DiningTableController::class, 'updateOrderStatus'])->name('customer-qr-orders.status');
     Route::get('/transactions', [PosController::class, 'history'])->name('transactions.index');
     Route::get('/transactions/{transaction}', [PosController::class, 'show'])->name('transactions.show');
 
@@ -65,19 +78,25 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::post('/loyalty', [FeatureController::class, 'storeLoyaltyProgram'])->name('loyalty.store');
     Route::put('/loyalty/{program}', [FeatureController::class, 'updateLoyaltyProgram'])->name('loyalty.update');
     Route::patch('/loyalty/{program}/status', [FeatureController::class, 'updateLoyaltyProgramStatus'])->name('loyalty.status');
+    Route::post('/loyalty/customers/{customer}/points', [FeatureController::class, 'adjustLoyaltyPoints'])->name('loyalty.points.adjust');
     Route::get('/gift-cards', [FeatureController::class, 'giftCards'])->name('gift-cards.index');
     Route::post('/gift-cards', [FeatureController::class, 'storeGiftCard'])->name('gift-cards.store');
     Route::post('/gift-cards/{giftCard}/redeem', [FeatureController::class, 'redeemGiftCard'])->name('gift-cards.redeem');
     Route::get('/vouchers', [FeatureController::class, 'vouchers'])->name('vouchers.index');
     Route::post('/vouchers', [FeatureController::class, 'storeVoucher'])->name('vouchers.store');
+    Route::put('/vouchers/{voucher}', [FeatureController::class, 'updateVoucher'])->name('vouchers.update');
+    Route::patch('/vouchers/{voucher}/status', [FeatureController::class, 'updateVoucherStatus'])->name('vouchers.status');
     Route::post('/vouchers/{voucher}/claim', [FeatureController::class, 'claimVoucher'])->name('vouchers.claim');
     Route::get('/subscription', [FeatureController::class, 'subscription'])->name('subscription.index');
     Route::get('/subscription/checkout', [FeatureController::class, 'subscriptionCheckout'])->name('subscription.checkout');
+    Route::post('/subscription/checkout', [FeatureController::class, 'storeSubscriptionPaymentRequest'])->name('subscription.payment-requests.store');
 
     Route::middleware('role:bless-pos-super-admin,foodcourt-owner-admin')->group(function () {
         Route::get('/subscription-plans', [ManagementController::class, 'subscriptionPlans'])->name('subscription-plans.index');
         Route::post('/subscription-plans', [ManagementController::class, 'storeSubscriptionPlan'])->name('subscription-plans.store');
         Route::put('/subscription-plans/{subscriptionPlan}', [ManagementController::class, 'updateSubscriptionPlan'])->name('subscription-plans.update');
+        Route::get('/subscription-payments', [ManagementController::class, 'subscriptionPayments'])->name('subscription-payments.index');
+        Route::patch('/subscription-payments/{paymentRequest}/review', [ManagementController::class, 'reviewSubscriptionPayment'])->name('subscription-payments.review');
         Route::get('/foodcourts', [ManagementController::class, 'foodcourts'])->name('foodcourts.index');
         Route::post('/foodcourts', [ManagementController::class, 'storeFoodcourt'])->name('foodcourts.store');
         Route::put('/foodcourts/{foodcourt}', [ManagementController::class, 'updateFoodcourt'])->name('foodcourts.update');

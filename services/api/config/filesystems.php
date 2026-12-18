@@ -47,6 +47,15 @@ return [
             'report' => false,
         ],
 
+        'website_public' => [
+            'driver' => 'local',
+            'root' => env('WEBSITE_PUBLIC_STORAGE_PATH')
+                ?: base_path('../../blessPos/storage/app/public'),
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
