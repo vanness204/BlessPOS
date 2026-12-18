@@ -35,7 +35,10 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Halaman Inventory dengan pencarian nama/SKU/barcode dan filter status.
 - Ringkasan stok menipis, stok habis, dan stok cukup.
 - Peringatan stok pada dashboard untuk tenant yang sedang masuk.
-- Penerimaan pembelian melalui modul pembelian dan gudang.
+- Pembelian dan gudang dengan alur bayar sebelum terima: tombol bayar aktif
+  saat pesanan belum dibayar; setelah pembayaran dicatat, tombol bayar
+  dinonaktifkan dan tombol terima barang diaktifkan. Stok bertambah setelah
+  barang diterima dan lolos pemeriksaan.
 
 ### Modul bisnis
 - Supplier dan karyawan, dengan jabatan karyawan yang ditandai menggunakan warna.
@@ -46,6 +49,9 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Gift card.
 - Voucher dengan riwayat klaim, pengeditan, dan kontrol status.
 - Pengaturan tenant, foodcourt, pengguna, peran, dan paket langganan.
+- Menu **Pembayaran Paket** untuk pemilik tenant serta **Verifikasi
+  Pembayaran** untuk admin. Pengajuan tunai/transfer menunggu persetujuan
+  sebelum masa langganan diperpanjang.
 - Dashboard tenant menampilkan nama paket dan tanggal akhir langganan setelah pembayaran disetujui admin.
 - Profil pengguna dapat diperbarui dari aplikasi mobile; perubahan nama, email, telepon, dan foto tersimpan ke database dan public storage website yang sama.
 - Laporan penjualan serta ekspor Excel/PDF.
@@ -327,6 +333,20 @@ Halaman Inventory mendukung:
 - Urutan daftar yang memprioritaskan produk habis dan menipis.
 
 Dashboard menampilkan peringatan dan daftar produk menipis sesuai cakupan tenant/foodcourt pengguna.
+
+### Alur pembelian stok
+
+1. Buat catatan pembelian dari menu **Pembelian** dan pilih supplier, gudang,
+   produk, jumlah, serta harga modal.
+2. Pilih **Bayar Pembelian** untuk mencatat bahwa pembayaran telah dilakukan.
+   Pembayaran tidak menambah stok.
+3. Setelah pembayaran dicatat, periksa jumlah barang yang datang dan tanggal
+   kedaluwarsanya, lalu pilih **Terima Barang**.
+4. Hanya jumlah yang diterima yang ditambahkan ke stok dan batch persediaan.
+
+Tombol **Terima Barang** tidak dapat digunakan sebelum pembayaran dicatat.
+Server juga memeriksa status agar penerimaan atau pembayaran tidak dapat
+diulang melalui permintaan langsung.
 
 ## Pengujian
 

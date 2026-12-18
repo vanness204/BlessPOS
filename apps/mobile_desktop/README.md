@@ -15,6 +15,13 @@ untuk menjalankan aplikasi Bless POS.
    flutter doctor
    ```
 
+   Pada Windows, bila Flutter menampilkan pesan bahwa plugin memerlukan
+   dukungan symlink, aktifkan **Developer Mode** dengan:
+
+   ```powershell
+   start ms-settings:developers
+   ```
+
 2. Di HP, aktifkan **Opsi developer** (ketuk *Build number* tujuh kali dari
    menu Tentang Ponsel), lalu aktifkan **USB debugging**. Sambungkan HP ke
    komputer dengan kabel USB dan setujui permintaan debugging. Periksa
@@ -79,44 +86,55 @@ untuk menjalankan aplikasi Bless POS.
    APK debug dengan HTTP hanya untuk jaringan lokal/pengujian. Untuk rilis,
    gunakan URL API HTTPS dan build `--release`.
 
-   ## Mencetak struk dan menampilkan foto
+## Fitur Mobile
 
-   - Setelah pembayaran, pilih **Cetak / Simpan Struk**. **Cetak Android / Simpan
-     PDF** membuka dialog cetak Android; pilih printer yang tersedia atau **Save
-     as PDF**. Struk transaksi juga dapat dicetak kembali dari menu **Riwayat
-     Transaksi**.
-   - Untuk **Printer Bluetooth ESC/POS**, pasangkan printer terlebih dahulu dari
-     pengaturan Bluetooth Android. Pilih opsi printer di aplikasi, pilih printer
-     yang sudah dipasangkan, lalu tentukan lebar kertas 58 mm atau 80 mm.
-     Android akan meminta izin Bluetooth saat pertama kali digunakan. Printer
-     harus mendukung ESC/POS melalui Bluetooth klasik; printer BLE saja atau
-     protokol khusus mungkin tidak kompatibel.
-   - Transaksi yang belum tersinkron tetap dapat dicetak. Struknya menampilkan
-     nomor lokal dan status menunggu sinkronisasi; nomor invoice server tersedia
-     setelah transaksi tersimpan secara online.
-   - Ketuk foto profil di header untuk mengubah nama, email, nomor telepon, dan
-     foto dari HP. Perubahan disimpan ke database yang sama dengan website;
-     foto disimpan ke public storage website. Periksa `WEBSITE_URL`, jalankan
-     `php artisan storage:link` dari folder website, dan pastikan API memiliki
-     akses tulis ke `blessPos/storage/app/public`. Jika folder itu berada di
-     lokasi lain, atur `WEBSITE_PUBLIC_STORAGE_PATH` pada `.env` API.
-     Website dan file foto tetap harus dapat dijangkau dari jaringan HP.
-   - Pada katalog POS, tombol minus dan plus di setiap kartu produk mengurangi
-     atau menambah jumlah barang di keranjang; foto yang gagal dimuat akan
-     menampilkan indikator agar mudah dibedakan dari produk tanpa foto.
-   - Pemilik tenant dapat membuka **Paket Langganan** dari menu **Lainnya**
-     untuk melihat masa aktif, memilih paket, mengajukan pembayaran tunai atau
-     transfer, dan memeriksa status verifikasi. Transfer hanya ditampilkan jika
-     rekening dikonfigurasi pada `.env` website dan API. Pengajuan harus
-     disetujui admin melalui website sebelum masa langganan diperpanjang; API
-     dan website harus menggunakan database yang sama.
+### Cetak struk
+
+- Setelah pembayaran, pilih **Cetak / Simpan Struk**, lalu pilih **Cetak
+  Android / Simpan PDF** untuk membuka dialog cetak Android. Struk transaksi
+  juga dapat dicetak dari **Riwayat Transaksi**.
+- Untuk **Printer Bluetooth ESC/POS**, pasangkan printer di pengaturan
+  Bluetooth Android, pilih printer tersebut dari aplikasi, lalu pilih lebar
+  kertas 58 mm atau 80 mm. Printer harus mendukung ESC/POS melalui Bluetooth
+  klasik; printer BLE saja atau protokol khusus mungkin tidak kompatibel.
+- Cetak struk transaksi yang masih menunggu sinkronisasi menampilkan nomor
+  lokal. Nomor invoice server tersedia setelah transaksi tersimpan online.
+- Jika layanan cetak Android tidak tersedia atau pengguna membatalkan,
+  aplikasi menampilkan pemberitahuan. Uji dengan printer/perangkat yang akan
+  digunakan saat operasional.
+
+### Foto profil dan produk
+
+- Ketuk foto profil pada header untuk mengubah nama, email, nomor telepon, dan
+  foto. Perubahan disimpan ke database website; foto disimpan di public
+  storage website.
+- Pastikan `WEBSITE_URL` mengarah ke website yang dapat diakses dari HP,
+  jalankan `php artisan storage:link` dari folder `blessPos`, dan pastikan API
+  memiliki izin tulis ke `blessPos/storage/app/public`. Jika lokasi berbeda,
+  atur `WEBSITE_PUBLIC_STORAGE_PATH` pada `.env` API.
+- Tombol minus dan plus pada kartu produk mengubah jumlah barang di keranjang.
+  Foto yang gagal dimuat menampilkan indikator tersendiri.
+
+### Meja dan pembayaran
+
 - Menu **Meja & Pesanan QR** menampilkan peta lantai, status meja, sesi
-  pelanggan, dan pesanan QR yang belum selesai. Kasir bisa membuka,
-  memindahkan, atau mengosongkan meja. Dari **Transaksi POS**, pilih ikon
-  meja untuk menautkan pembayaran ke sesi aktif.
-- Metode pembayaran mobile memisahkan **Tunai**, **Transfer Bank**, dan
-  **QRIS**. Transfer/QRIS saat ini dicatat manual; belum ada payment gateway
-  atau QR pembayaran dinamis.
+  pelanggan, dan pesanan QR. Kasir dapat membuka, memindahkan, atau
+  mengosongkan meja. Saat membuka sesi, jumlah tamu harus sesuai kapasitas
+  meja.
+- Dari **Transaksi POS**, pilih ikon meja untuk mengaitkan pembayaran ke sesi
+  aktif.
+- Pemilik tenant dapat membuka **Pembayaran Paket** dari navigasi utama pada
+  HP untuk melihat status langganan, memilih paket, dan mengajukan pembayaran
+  tunai atau transfer. Transfer tersedia jika rekening telah dikonfigurasi
+  pada `.env` website dan API. Admin menyetujui pengajuan dari menu
+  **Verifikasi Pembayaran** di website; API dan website harus memakai database
+  yang sama.
+- Metode pembayaran transaksi POS memisahkan **Tunai**, **Transfer Bank**, dan
+  **QRIS**. Transfer dan QRIS dicatat manual; belum ada payment gateway atau
+  QR pembayaran dinamis.
+- Aplikasi mobile dapat mencatat dan menerima pembelian. Aksi pembayaran
+  pembelian belum tersedia di mobile; lakukan pembayaran melalui website
+  terlebih dahulu sebelum menerima barang dari HP.
 
 ## Mengatur alamat API
 
@@ -174,6 +192,47 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.20:8010/ap
 
 Gunakan alamat HTTPS untuk server produksi. HTTP lokal hanya diizinkan pada
 build debug Android.
+
+## Memperbarui dependency dan memulihkan hot reload
+
+Lihat pembaruan yang tersedia:
+
+```powershell
+flutter pub outdated
+```
+
+Perbarui paket dalam batas yang ditentukan `pubspec.yaml`:
+
+```powershell
+flutter pub upgrade
+```
+
+Untuk memperbarui juga batas versi di `pubspec.yaml` ke versi mayor terbaru:
+
+```powershell
+flutter pub upgrade --major-versions
+```
+
+Periksa perubahan `pubspec.yaml` dan `pubspec.lock`, lalu jalankan:
+
+```powershell
+flutter analyze
+flutter test
+```
+
+Jika hot reload menampilkan **Error while starting Kernel isolate task**,
+coba hot restart (`R` pada terminal `flutter run` atau **Restart** di IDE).
+Jika gagal lagi, hentikan sesi debug dengan `Ctrl+C`, lalu jalankan ulang
+`flutter run`. Untuk membersihkan cache build:
+
+```powershell
+flutter clean
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://<IP-KOMPUTER>:8010/api/v1
+```
+
+Jangan mengedit file di dalam instalasi Flutter SDK untuk mengatasi error
+kompilasi framework.
 
 ## Windows desktop
 
