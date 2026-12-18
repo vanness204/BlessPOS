@@ -100,6 +100,7 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
         Route::get('/foodcourts', [ManagementController::class, 'foodcourts'])->name('foodcourts.index');
         Route::post('/foodcourts', [ManagementController::class, 'storeFoodcourt'])->name('foodcourts.store');
         Route::put('/foodcourts/{foodcourt}', [ManagementController::class, 'updateFoodcourt'])->name('foodcourts.update');
+        Route::patch('/foodcourts/{foodcourt}/status', [ManagementController::class, 'updateFoodcourtStatus'])->name('foodcourts.status');
         Route::get('/tenants', [ManagementController::class, 'tenants'])->name('tenants.index');
         Route::post('/tenants', [ManagementController::class, 'storeTenant'])->name('tenants.store');
         Route::post('/tenants/{tenant}/users', [ManagementController::class, 'storeTenantUser'])->name('tenants.users.store');

@@ -131,6 +131,34 @@ class TenantManagementTest extends TestCase
         $this->get('/dashboard')->assertOk();
     }
 
+    public function test_admin_can_activate_foodcourt_and_use_it_for_new_tenants(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@blesspos.test')->firstOrFail();
+        $foodcourt = Foodcourt::create([
+            'name' => 'Foodcourt Nonaktif',
+            'slug' => 'foodcourt-nonaktif',
+            'is_active' => false,
+        ]);
+        $this->actingAs($admin);
+
+        $this->get(route('foodcourts.index'))
+            ->assertOk()
+            ->assertSee('Nonaktif')
+            ->assertSee('Aktifkan');
+
+        $this->patch(route('foodcourts.status', $foodcourt), ['is_active' => true])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Foodcourt berhasil diaktifkan.');
+        $this->assertDatabaseHas('foodcourts', [
+            'id' => $foodcourt->id,
+            'is_active' => true,
+        ]);
+        $this->get(route('tenants.index'))
+            ->assertOk()
+            ->assertSee('Foodcourt Nonaktif');
+    }
+
     public function test_admin_can_create_an_additional_login_account_for_a_tenant(): void
     {
         $this->seed();

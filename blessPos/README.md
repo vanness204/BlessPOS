@@ -49,6 +49,8 @@ Bless POS adalah aplikasi Point of Sale (POS) dan manajemen operasional bisnis b
 - Gift card.
 - Voucher dengan riwayat klaim, pengeditan, dan kontrol status.
 - Pengaturan tenant, foodcourt, pengguna, peran, dan paket langganan.
+- Status foodcourt dapat diaktifkan/nonaktifkan dari halaman **Foodcourt**;
+  hanya foodcourt aktif yang tersedia saat membuat tenant.
 - Menu **Pembayaran Paket** untuk pemilik tenant serta **Verifikasi
   Pembayaran** untuk admin. Pengajuan tunai/transfer menunggu persetujuan
   sebelum masa langganan diperpanjang.

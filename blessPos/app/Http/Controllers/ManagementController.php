@@ -73,7 +73,9 @@ class ManagementController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
         $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
-        $data['is_active'] = $request->boolean('is_active');
+        $data['is_active'] = $request->has('is_active')
+            ? $request->boolean('is_active')
+            : true;
         Foodcourt::create($data);
 
         return back()->with('success', 'Foodcourt berhasil ditambahkan.');
@@ -93,6 +95,21 @@ class ManagementController extends Controller
         $foodcourt->update($data);
 
         return back()->with('success', 'Foodcourt berhasil diperbarui.');
+    }
+
+    public function updateFoodcourtStatus(Request $request, Foodcourt $foodcourt): RedirectResponse
+    {
+        $validated = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $foodcourt->update(['is_active' => $validated['is_active']]);
+
+        return back()->with(
+            'success',
+            $validated['is_active']
+                ? 'Foodcourt berhasil diaktifkan.'
+                : 'Foodcourt dinonaktifkan.'
+        );
     }
 
     public function tenants(): View
