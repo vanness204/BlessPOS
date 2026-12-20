@@ -3,6 +3,7 @@ import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/api/connectivity_monitor.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/login_page.dart';
+import 'package:mobile_desktop/features/auth/presentation/pages/connection_settings_page.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/profile_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/operations_page.dart';
@@ -122,6 +123,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     const NavigationItem('Meja & Pesanan QR', Icons.table_restaurant_outlined),
     if (isTenantOwner)
       const NavigationItem('Pembayaran Paket', Icons.credit_card_outlined),
+    const NavigationItem('Koneksi Server', Icons.wifi_tethering_outlined),
   ];
 
   Future<void> logout() async {
@@ -525,7 +527,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         outlet: widget.outlet,
       ),
       16 => DiningTablesPage(outlet: widget.outlet),
-      17 => const SubscriptionPage(),
+      17 =>
+        isTenantOwner
+            ? const SubscriptionPage()
+            : const ConnectionSettingsPage(),
+      18 => const ConnectionSettingsPage(),
       _ => const Center(child: Text('Menu tidak ditemukan.')),
     };
   }

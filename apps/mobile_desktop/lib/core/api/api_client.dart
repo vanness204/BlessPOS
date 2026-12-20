@@ -22,13 +22,40 @@ class ApiException implements Exception {
 class ApiClient {
   static const String _tokenKey = 'blesspos_token';
   static const String _tenantIdKey = 'blesspos_tenant_id';
+  static const String _baseUrlKey = 'blesspos_api_base_url';
   static const Duration _requestTimeout = Duration(seconds: 20);
+  static const Duration _connectionTimeout = Duration(seconds: 6);
   static final PendingSaleStore _pendingSales = PendingSaleStore();
   static Future<PendingSalesSyncResult>? _syncInProgress;
+  static String _baseUrl = ApiConfig.defaultBaseUrl;
 
-  static String get baseUrl {
+  static String get baseUrl => _baseUrl;
+
+  static Future<void> initialize() async {
+    final preferences = await SharedPreferences.getInstance();
+    final savedBaseUrl = preferences.getString(_baseUrlKey);
     final configured = ApiConfig.overrideBaseUrl.trim();
-    return configured.isNotEmpty ? configured : ApiConfig.defaultBaseUrl;
+    _baseUrl = savedBaseUrl != null && savedBaseUrl.isNotEmpty
+        ? ApiConfig.normalizeBaseUrl(savedBaseUrl)
+        : configured.isNotEmpty
+        ? ApiConfig.normalizeBaseUrl(configured)
+        : ApiConfig.defaultBaseUrl;
+  }
+
+  static Future<void> saveBaseUrl(String value) async {
+    final normalized = ApiConfig.normalizeBaseUrl(value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_baseUrlKey, normalized);
+    _baseUrl = normalized;
+  }
+
+  static Future<void> resetBaseUrl() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_baseUrlKey);
+    final configured = ApiConfig.overrideBaseUrl.trim();
+    _baseUrl = configured.isNotEmpty
+        ? ApiConfig.normalizeBaseUrl(configured)
+        : ApiConfig.defaultBaseUrl;
   }
 
   static Future<String?> token() async {
@@ -91,14 +118,14 @@ class ApiClient {
     }
   }
 
-  static Future<bool> checkConnection() async {
+  static Future<bool> checkConnection({String? targetBaseUrl}) async {
     try {
       final response = await http
           .get(
-            Uri.parse('$baseUrl/health'),
+            Uri.parse('${targetBaseUrl ?? baseUrl}/health'),
             headers: const {'Accept': 'application/json'},
           )
-          .timeout(_requestTimeout);
+          .timeout(_connectionTimeout);
       return response.statusCode >= 200 && response.statusCode < 300;
     } on SocketException {
       return false;

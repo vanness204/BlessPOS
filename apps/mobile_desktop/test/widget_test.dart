@@ -20,6 +20,18 @@ void main() {
     expect(find.text('Masuk'), findsOneWidget);
   });
 
+  testWidgets('Halaman login dapat membuka pengaturan koneksi server', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const BlessPosApp());
+    await tester.tap(find.text('Atur koneksi server'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hubungkan HP ke server Bless POS'), findsOneWidget);
+    expect(find.byKey(const ValueKey('server-address-field')), findsOneWidget);
+    expect(find.text('Hubungkan'), findsOneWidget);
+  });
+
   testWidgets('QRIS tersedia terpisah dari transfer bank di pembayaran POS', (
     WidgetTester tester,
   ) async {

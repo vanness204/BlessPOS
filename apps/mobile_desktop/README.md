@@ -138,6 +138,14 @@ untuk menjalankan aplikasi Bless POS.
 
 ## Mengatur alamat API
 
+Alamat server dapat diatur langsung dari HP: pada halaman login pilih
+**Atur koneksi server**, masukkan IP komputer (contoh `192.168.1.20:8010`),
+lalu tekan **Hubungkan**. Aplikasi menguji `/api/v1/health` dan menyimpan
+alamat hanya jika server merespons. Pengaturan juga tersedia dari menu
+**Lainnya → Koneksi Server** setelah login. Alamat tersimpan di perangkat dan
+tetap digunakan setelah aplikasi dibuka kembali; **Pulihkan alamat bawaan**
+menghapus alamat yang disimpan.
+
 ### Android Emulator
 
 Emulator Android tidak memakai alamat LAN komputer sebagai `localhost`.

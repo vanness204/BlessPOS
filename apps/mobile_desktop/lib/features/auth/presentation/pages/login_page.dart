@@ -4,6 +4,7 @@ import 'package:mobile_desktop/features/employees/presentation/pages/employee_se
 import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
+import 'package:mobile_desktop/features/auth/presentation/pages/connection_settings_page.dart';
 
 const navy = Color(0xFF142D4E);
 const teal = Color(0xFF0D9488);
@@ -84,6 +85,12 @@ class _LoginPageState extends State<LoginPage> {
       MaterialPageRoute(
         builder: (context) => EmployeeSelectionPage(outlet: outlet),
       ),
+    );
+  }
+
+  Future<void> _openConnectionSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const ConnectionSettingsPage()),
     );
   }
 
@@ -297,6 +304,14 @@ class _LoginPageState extends State<LoginPage> {
               const Text(
                 'Silakan masuk ke akun Bless POS Anda.',
                 style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _openConnectionSettings,
+                  icon: const Icon(Icons.wifi_tethering_outlined, size: 18),
+                  label: const Text('Atur koneksi server'),
+                ),
               ),
               const SizedBox(height: 30),
 

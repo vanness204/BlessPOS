@@ -1,10 +1,12 @@
-
 import 'package:flutter/material.dart';
 
+import 'core/api/api_client.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ApiClient.initialize();
   runApp(const BlessPosApp());
 }
 
