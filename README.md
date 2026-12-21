@@ -979,7 +979,8 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. ðŸ
 3. kita gunain seperti ini saja untuk fungsional blessposnya
 
 BAWAH INI TAMPILAN UNTUK WEBSITENYA
-4. <img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/ea610390-0f41-466d-a9cc-c851d428da7f" />
+kalau misalnya kita pilih menu di website itu langsung ada keluar sub menu gitu 
+<img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/ea610390-0f41-466d-a9cc-c851d428da7f" />
 <img width="1917" height="933" alt="image" src="https://github.com/user-attachments/assets/0d04b684-3ef0-4307-a49b-5880ff767fe3" />
 <img width="1791" height="841" alt="image" src="https://github.com/user-attachments/assets/4fda0dcb-52f4-41e2-88f4-f1d315d8ff6c" />
 <img width="1918" height="940" alt="image" src="https://github.com/user-attachments/assets/e26386ac-905c-491a-853f-fd3221a710de" />
