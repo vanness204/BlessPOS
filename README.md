@@ -977,11 +977,43 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. ðŸ
 1. pembayaran untuk hp belum ada jika pembelian supplier
 2. Per Menu itu ada fitur catatan pesanan
 3. kita gunain seperti ini saja untuk fungsional blessposnya
+
+BAWAH INI TAMPILAN UNTUK WEBSITENYA
 4. <img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/ea610390-0f41-466d-a9cc-c851d428da7f" />
 <img width="1917" height="933" alt="image" src="https://github.com/user-attachments/assets/0d04b684-3ef0-4307-a49b-5880ff767fe3" />
 <img width="1791" height="841" alt="image" src="https://github.com/user-attachments/assets/4fda0dcb-52f4-41e2-88f4-f1d315d8ff6c" />
 <img width="1918" height="940" alt="image" src="https://github.com/user-attachments/assets/e26386ac-905c-491a-853f-fd3221a710de" />
 <img width="1918" height="934" alt="image" src="https://github.com/user-attachments/assets/65ba966f-90a2-4ce4-b5ae-6596d364a2c5" />
+
+
+BAWAH INI TAMPILAN UNTUK POS KASIRNYA DI HP / TABLET 
+KALAU BISA KITA BUAT KURANG LEBIH SEPERTI INI FUNGSIONALNYA , TATA LETAKNYA BEBAS MAU KAYAKMANA TAPI KURANG LEBIH FUNGSIONALNYA SEPERTI INI YANG AKU MAU 
+<img width="541" height="269" alt="Screenshot 2026-12-21 231930" src="https://github.com/user-attachments/assets/a73ada12-733f-48eb-8548-65ff55d253ac" />
+<img width="541" height="268" alt="Screenshot 2026-12-21 231920" src="https://github.com/user-attachments/assets/dc222ab0-6dc9-44f2-9f96-a3653b62df8b" />
+<img width="536" height="267" alt="Screenshot 2026-12-21 231911" src="https://github.com/user-attachments/assets/f8a3e106-7db8-4468-be5a-e932cfe798ed" />
+<img width="544" height="271" alt="Screenshot 2026-12-21 231903" src="https://github.com/user-attachments/assets/6a27bc9d-52bc-4a4c-b2cb-2157448de2c6" />
+<img width="548" height="268" alt="Screenshot 2026-12-21 231853" src="https://github.com/user-attachments/assets/facca9e9-7d26-4e9a-9e7e-4f29ffbd44b1" />
+<img width="540" height="274" alt="Screenshot 2026-12-21 231840" src="https://github.com/user-attachments/assets/7ceaed4b-0dbe-443e-bd2b-61b415705d22" />
+<img width="548" height="269" alt="Screenshot 2026-12-21 231826" src="https://github.com/user-attachments/assets/c2f6a1b0-f322-4e7d-9bb7-ef663a5cc900" />
+<img width="539" height="268" alt="Screenshot 2026-12-21 231815" src="https://github.com/user-attachments/assets/c79704b9-8fef-428a-b3cd-7fbafab7dec3" />
+<img width="548" height="274" alt="Screenshot 2026-12-21 231700" src="https://github.com/user-attachments/assets/423c7b27-e939-4d7a-a4e7-f8c7ec5063a8" />
+<img width="537" height="269" alt="Screenshot 2026-12-21 231646" src="https://github.com/user-attachments/assets/76df7953-a1c7-4265-81aa-a7cf3639675d" />
+<img width="545" height="271" alt="Screenshot 2026-12-21 231631" src="https://github.com/user-attachments/assets/a73665f6-21ce-4392-8b9f-cd209ab396ca" />
+<img width="539" height="243" alt="Screenshot 2026-12-21 231611" src="https://github.com/user-attachments/assets/a376d1c2-0e37-4e9a-b2a2-d4e5248d363a" />
+<img width="542" height="241" alt="Screenshot 2026-12-21 231559" src="https://github.com/user-attachments/assets/e6bbccd5-e60b-40af-be16-a5ae7663bb5f" />
+<img width="542" height="242" alt="Screenshot 2026-12-21 231547" src="https://github.com/user-attachments/assets/2b7398e6-458c-46c2-a979-5410883c2104" />
+<img width="542" height="242" alt="Screenshot 2026-12-21 231525" src="https://github.com/user-attachments/assets/051a769f-33ba-4e02-a113-ed0cf88efddc" />
+<img width="537" height="245" alt="Screenshot 2026-12-21 231501" src="https://github.com/user-attachments/assets/3707f8ce-745b-4495-998f-9de8bead09b4" />
+<img width="544" height="248" alt="Screenshot 2026-12-21 231452" src="https://github.com/user-attachments/assets/2e4e8691-e5a8-4830-8bc1-700302105f7e" />
+<img width="539" height="268" alt="Screenshot 2026-12-21 231418" src="https://github.com/user-attachments/assets/3ab00f99-974d-4abd-a189-9df72e384110" />
+<img width="539" height="265" alt="Screenshot 2026-12-21 231405" src="https://github.com/user-attachments/assets/c3a770f3-77e6-43ea-9406-cdfe5aea974e" />
+<img width="533" height="257" alt="Screenshot 2026-12-21 231329" src="https://github.com/user-attachments/assets/b430c1f5-ac2d-4056-b18a-72ca9218189a" />
+<img width="543" height="265" alt="Screenshot 2026-12-21 232057" src="https://github.com/user-attachments/assets/5496dd19-b0f6-4157-a2e0-3fd542660fd2" />
+<img width="541" height="272" alt="Screenshot 2026-12-21 232046" src="https://github.com/user-attachments/assets/264d2c16-3cca-418e-b137-018951a5fb63" />
+<img width="539" height="276" alt="Screenshot 2026-12-21 232033" src="https://github.com/user-attachments/assets/469d14d8-82ec-48db-84b4-047eb6c70678" />
+
+<img width="540" height="270" alt="Screenshot 2026-12-21 231956" src="https://github.com/user-attachments/assets/95a4635b-c203-46cf-80bf-5d81fa9ac938" />
+<img width="544" height="272" alt="Screenshot 2026-12-21 231943" src="https://github.com/user-attachments/assets/4fbab2cc-ce98-439c-a8e3-7384b381740e" />
 
 
 
