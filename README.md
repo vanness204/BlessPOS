@@ -1016,6 +1016,28 @@ KALAU BISA KITA BUAT KURANG LEBIH SEPERTI INI FUNGSIONALNYA , TATA LETAKNYA BEBA
 <img width="540" height="270" alt="Screenshot 2026-12-21 231956" src="https://github.com/user-attachments/assets/95a4635b-c203-46cf-80bf-5d81fa9ac938" />
 <img width="544" height="272" alt="Screenshot 2026-12-21 231943" src="https://github.com/user-attachments/assets/4fbab2cc-ce98-439c-a8e3-7384b381740e" />
 
+AWAL BUKA APLIKASI KASIRNYO KURANG LEBIH KAYAK INI , KASIR POS SERVER / UTAMA NYA
+<img width="545" height="268" alt="image" src="https://github.com/user-attachments/assets/8415a9e8-2408-4e80-8fdb-fd8186762282" />
+
+NAH UNTUK DEVICE KEDUA NYA ITU MASUKIN BARCODE ATAU IP DARI POS SERVER UTAMA (KURANG LEBIH KAYAK INI)
+<img width="541" height="272" alt="image" src="https://github.com/user-attachments/assets/c02981f2-b21c-4081-b188-21d9ac5f5997" />
+
+TAMPILAN PRINTERNYA KAYAK INI 
+<img width="542" height="269" alt="image" src="https://github.com/user-attachments/assets/c1d39ab5-91be-46a0-8dee-7ad72f4a1bfb" />
+
+TAMPILAN PEMBAYARAN KURANG LEBIH KAYAK INI DI APLIKASI KASIR POS
+<img width="541" height="265" alt="image" src="https://github.com/user-attachments/assets/c1a4b384-a2d4-4256-a6fb-31a886571e18" />
+
+TAMPILAN PILIH PESANAN SEPERTI INI 
+<img width="540" height="268" alt="image" src="https://github.com/user-attachments/assets/a3de426b-ca2b-4748-ac3b-8f594bbf3615" />
+
+
+UNTUK HAPUS MAKANAN YANG BELUM DIPESAN TINGGAL DIGESER NAMA MENU AJA 
+<img width="553" height="270" alt="image" src="https://github.com/user-attachments/assets/91dc13c0-d640-4fbd-9e79-0d844d8249e9" />
+
+TAMBAH CATATAN TINGGAL PILIH NAMA MENU YANG DIPESAN LALU ADA MUNCUL SEPERTI INI 
+<img width="547" height="266" alt="image" src="https://github.com/user-attachments/assets/5e3189d2-2cc7-40b4-8969-bcdc30193ca1" />
+
 
 
 **Catatan:** Status backlog perlu diperbarui sesuai perkembangan implementasi dan hasil pengujian pada masing-masing platform.
