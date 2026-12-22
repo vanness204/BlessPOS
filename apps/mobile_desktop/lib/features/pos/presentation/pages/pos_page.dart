@@ -444,35 +444,17 @@ class _PosPageState extends State<PosPage> {
     );
   }
 
-  Future<void> editCartNote(PosProduct product) async {
-    final controller = TextEditingController(text: cartNotes[product.id]);
+  Future<void> editCartNote(
+    PosProduct product, {
+    StateSetter? setModalState,
+  }) async {
     final note = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Catatan ${product.name}'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 500,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'Contoh: kurang pedas, tanpa bawang',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Simpan'),
-          ),
-        ],
+      builder: (_) => _CartNoteDialog(
+        productName: product.name,
+        initialNote: cartNotes[product.id],
       ),
     );
-    controller.dispose();
     if (!mounted || note == null) return;
     setState(() {
       if (note.isEmpty) {
@@ -481,10 +463,11 @@ class _PosPageState extends State<PosPage> {
         cartNotes[product.id] = note;
       }
     });
+    setModalState?.call(() {});
     await _persistCart();
   }
 
-  Widget buildCart() {
+  Widget buildCart({StateSetter? setModalState}) {
     final cartProducts = products
         .where((product) => (cart[product.id] ?? 0) > 0)
         .toList();
@@ -559,14 +542,20 @@ class _PosPageState extends State<PosPage> {
                             color: Colors.red.shade50,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.delete_outline, color: Colors.red),
+                          child: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                          ),
                         ),
                         onDismissed: (_) => removeProduct(product),
                         child: Row(
                           children: [
                             Expanded(
                               child: InkWell(
-                                onTap: () => editCartNote(product),
+                                onTap: () => editCartNote(
+                                  product,
+                                  setModalState: setModalState,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,7 +593,10 @@ class _PosPageState extends State<PosPage> {
                             ),
                             IconButton(
                               tooltip: 'Tambah catatan',
-                              onPressed: () => editCartNote(product),
+                              onPressed: () => editCartNote(
+                                product,
+                                setModalState: setModalState,
+                              ),
                               icon: const Icon(Icons.edit_note_outlined),
                               color: posTeal,
                             ),
@@ -615,7 +607,9 @@ class _PosPageState extends State<PosPage> {
                             ),
                             Text(
                               '$quantity',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             IconButton(
                               onPressed: () => addProduct(product),
@@ -705,14 +699,16 @@ class _PosPageState extends State<PosPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        return SafeArea(
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.8,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(22),
+        return StatefulBuilder(
+          builder: (context, setModalState) => SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * 0.8,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(22),
+                ),
+                child: buildCart(setModalState: setModalState),
               ),
-              child: buildCart(),
             ),
           ),
         );
@@ -938,6 +934,59 @@ class _PosPageState extends State<PosPage> {
           },
         ),
       ),
+    );
+  }
+}
+
+class _CartNoteDialog extends StatefulWidget {
+  final String productName;
+  final String? initialNote;
+
+  const _CartNoteDialog({required this.productName, required this.initialNote});
+
+  @override
+  State<_CartNoteDialog> createState() => _CartNoteDialogState();
+}
+
+class _CartNoteDialogState extends State<_CartNoteDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialNote);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Catatan ${widget.productName}'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 500,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          hintText: 'Contoh: kurang pedas, tanpa bawang',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

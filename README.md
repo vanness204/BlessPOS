@@ -133,6 +133,7 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">19</td><td>Meja dan pemesanan QR pelanggan</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">20</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
         <tr><td align="center">21</td><td>Windows / iOS Flutter</td><td align="center" colspan="3">🟡 Windows target tersedia tetapi build belum diverifikasi; iOS belum dikonfigurasi</td></tr>
+        <tr><td align="center">22</td><td>Navigasi khusus kasir, kunci layar, dan logout</td><td align="center">➖</td><td align="center">🟢 Verifikasi PIN dan logout</td><td align="center">🟢 Dashboard, POS, riwayat, profil, kunci layar, dan logout</td></tr>
     </tbody>
 </table>
 
@@ -201,6 +202,8 @@ Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF.
 REST API dapat menggunakan database website yang sama apabila konfigurasi koneksi database keduanya diarahkan ke database yang sama.
 
 Website BlessPOS digunakan oleh super admin, pengelola foodcourt, dan admin/pengelola tenant untuk mengelola data serta operasional. Aplikasi Flutter di HP/tablet adalah antarmuka kasir POS. Jangan jalankan migrasi skema API mandiri terhadap database website bersama.
+
+Pada aplikasi Flutter, karyawan dengan jabatan **Kasir** hanya melihat Dashboard, Transaksi POS, Riwayat Transaksi, dan Profil. Tombol kunci membuka layar terkunci dengan foto profil akun dan latar gradasi; kasir perlu memasukkan PIN enam digit kembali untuk melanjutkan. Tombol logout tetap tersedia di semua ukuran layar HP, berdampingan dengan tombol kunci. Menu operasional lainnya tetap tersedia bagi pengguna non-kasir sesuai perannya.
 
 Adapter API menghubungkan data berikut:
 
@@ -984,6 +987,7 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
 | 2 | Catatan untuk setiap menu yang dipesan | 🟢 **Sudah** — catatan per item tersedia di keranjang POS Flutter dan pesanan QR. |
 | 3 | Website admin menampilkan submenu; kasir POS berjalan di HP/tablet | 🟢 **Sudah** — navigasi website memiliki submenu Data Master dan Operasional, halaman kasir web dinonaktifkan, dan POS kasir menggunakan Flutter. |
 | 4 | Fungsional POS mengikuti referensi | 🟡 **Bertahap** — pemilihan menu, pembayaran, catatan item, dan hapus item dengan geser tersedia; pemeriksaan fitur/perangkat lain tetap mengikuti status platform di atas. |
+| 5 | Tampilan aplikasi khusus kasir, tombol kunci, dan logout | 🟢 **Sudah** — kasir hanya melihat Dashboard, Transaksi POS, Riwayat Transaksi, dan Profil; layar kunci menampilkan foto profil dengan latar gradasi dan dibuka kembali memakai PIN; tombol logout tersedia pada semua ukuran layar HP. |
 
 #### Referensi navigasi website admin
 

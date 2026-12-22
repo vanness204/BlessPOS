@@ -169,6 +169,7 @@ class _LoginPageState extends State<LoginPage> {
 
   // BRANDING MOBILE
   Widget _buildMobileBrand() {
+    final isCompact = MediaQuery.sizeOf(context).width < 360;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 35),
@@ -178,7 +179,13 @@ class _LoginPageState extends State<LoginPage> {
       ),
       child: Column(
         children: [
-          _buildLogo(light: true),
+          _buildLogo(
+            light: true,
+            logoSize: isCompact ? 42 : 55,
+            spacing: isCompact ? 10 : 15,
+            titleFontSize: isCompact ? 19 : 24,
+            subtitleFontSize: isCompact ? 10 : 12,
+          ),
           const SizedBox(height: 25),
           const Text(
             'Kelola Bisnis Lebih Mudah',
@@ -201,12 +208,18 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // LOGO BLESS POS
-  Widget _buildLogo({required bool light}) {
+  Widget _buildLogo({
+    required bool light,
+    double logoSize = 55,
+    double spacing = 15,
+    double titleFontSize = 24,
+    double subtitleFontSize = 12,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const BlessPosLogo(size: 55),
-        const SizedBox(width: 15),
+        BlessPosLogo(size: logoSize),
+        SizedBox(width: spacing),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -214,7 +227,7 @@ class _LoginPageState extends State<LoginPage> {
               'BLESS POS',
               style: TextStyle(
                 color: light ? Colors.white : navy,
-                fontSize: 24,
+                fontSize: titleFontSize,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1,
               ),
@@ -223,7 +236,7 @@ class _LoginPageState extends State<LoginPage> {
               'Modern Point of Sale',
               style: TextStyle(
                 color: light ? const Color(0xFFDCE7F2) : Colors.blueGrey,
-                fontSize: 12,
+                fontSize: subtitleFontSize,
               ),
             ),
           ],

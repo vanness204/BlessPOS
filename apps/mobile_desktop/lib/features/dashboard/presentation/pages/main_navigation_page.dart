@@ -4,6 +4,7 @@ import 'package:mobile_desktop/core/api/connectivity_monitor.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/login_page.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/connection_settings_page.dart';
+import 'package:mobile_desktop/features/auth/presentation/pages/cashier_lock_page.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/profile_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/operations_page.dart';
@@ -35,6 +36,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   String? avatarUrl;
   String? profileError;
   late final ConnectivityMonitor connectivity;
+  late final Future<void> initialProfileLoad;
+
+  bool get isCashier =>
+      widget.employee['position']?.trim().toLowerCase() == 'kasir';
 
   @override
   void initState() {
@@ -44,7 +49,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       synchronize: ApiClient.syncPendingSales,
       pendingCount: ApiClient.pendingSalesCount,
     ).start();
-    _loadProfile();
+    initialProfileLoad = _loadProfile();
   }
 
   Future<void> _loadProfile({bool refresh = false}) async {
@@ -103,28 +108,56 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     super.dispose();
   }
 
-  List<NavigationItem> get menuItems => [
-    NavigationItem('Dashboard', Icons.dashboard_outlined),
-    NavigationItem('Transaksi POS', Icons.point_of_sale_outlined),
-    NavigationItem('Riwayat Transaksi', Icons.receipt_long_outlined),
-    NavigationItem('Produk', Icons.inventory_2_outlined),
-    NavigationItem('Master Kategori', Icons.category_outlined),
-    NavigationItem('Inventory', Icons.warehouse_outlined),
-    NavigationItem('Pembelian', Icons.shopping_cart_outlined),
-    NavigationItem('Supplier', Icons.local_shipping_outlined),
-    NavigationItem('CRM Pelanggan', Icons.groups_outlined),
-    NavigationItem('Reservasi', Icons.event_available_outlined),
-    NavigationItem('Loyalitas', Icons.loyalty_outlined),
-    NavigationItem('Gift Card', Icons.card_giftcard_outlined),
-    NavigationItem('Foodcourt', Icons.storefront_outlined),
-    NavigationItem('Karyawan', Icons.people_outline),
-    NavigationItem('Laporan', Icons.bar_chart_outlined),
-    NavigationItem('Pengaturan', Icons.settings_outlined),
-    const NavigationItem('Meja & Pesanan QR', Icons.table_restaurant_outlined),
-    if (isTenantOwner)
-      const NavigationItem('Pembayaran Paket', Icons.credit_card_outlined),
-    const NavigationItem('Koneksi Server', Icons.wifi_tethering_outlined),
-  ];
+  List<NavigationItem> get menuItems {
+    final items = <NavigationItem>[
+      const NavigationItem('Dashboard', Icons.dashboard_outlined),
+      const NavigationItem('Transaksi POS', Icons.point_of_sale_outlined),
+      const NavigationItem('Riwayat Transaksi', Icons.receipt_long_outlined),
+    ];
+    if (isCashier) {
+      items.add(const NavigationItem('Profil', Icons.person_outline_rounded));
+      return items;
+    }
+
+    items.addAll([
+      const NavigationItem('Produk', Icons.inventory_2_outlined),
+      const NavigationItem('Master Kategori', Icons.category_outlined),
+      const NavigationItem('Inventory', Icons.warehouse_outlined),
+      const NavigationItem('Pembelian', Icons.shopping_cart_outlined),
+      const NavigationItem('Supplier', Icons.local_shipping_outlined),
+      const NavigationItem('CRM Pelanggan', Icons.groups_outlined),
+      const NavigationItem('Reservasi', Icons.event_available_outlined),
+      const NavigationItem('Loyalitas', Icons.loyalty_outlined),
+      const NavigationItem('Gift Card', Icons.card_giftcard_outlined),
+      const NavigationItem('Foodcourt', Icons.storefront_outlined),
+      const NavigationItem('Karyawan', Icons.people_outline),
+      const NavigationItem('Laporan', Icons.bar_chart_outlined),
+      const NavigationItem('Pengaturan', Icons.settings_outlined),
+      const NavigationItem(
+        'Meja & Pesanan QR',
+        Icons.table_restaurant_outlined,
+      ),
+      if (isTenantOwner)
+        const NavigationItem('Pembayaran Paket', Icons.credit_card_outlined),
+      const NavigationItem('Koneksi Server', Icons.wifi_tethering_outlined),
+    ]);
+    return items;
+  }
+
+  Future<void> _lockScreen() async {
+    if (loadingProfile) await initialProfileLoad;
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CashierLockPage(
+          outlet: widget.outlet,
+          employee: widget.employee,
+          profileName: profileName,
+          avatarUrl: avatarUrl,
+        ),
+      ),
+    );
+  }
 
   Future<void> logout() async {
     setState(() => loggingOut = true);
@@ -177,37 +210,42 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   }
 
   Widget _buildHeader() {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 380;
     return Container(
       height: 62,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 18),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Color(0xFFE7EAF0))),
       ),
       child: Row(
         children: [
-          const BlessPosLogo(size: 36),
-          const SizedBox(width: 10),
-          const Text(
+          BlessPosLogo(size: isCompact ? 30 : 36),
+          SizedBox(width: isCompact ? 6 : 10),
+          Text(
             'BLESS POS',
             style: TextStyle(
-              fontSize: 17,
+              fontSize: isCompact ? 14 : 17,
               fontWeight: FontWeight.w900,
               color: Color(0xFF33208F),
             ),
           ),
           const Spacer(),
-          Flexible(
-            child: Text(
-              widget.outlet['name'] ?? 'Outlet',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          if (screenWidth >= 420)
+            Flexible(
+              child: Text(
+                widget.outlet['name'] ?? 'Outlet',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _buildConnectivityIndicator(),
-          const SizedBox(width: 12),
+          if (screenWidth >= 360) ...[
+            SizedBox(width: isCompact ? 6 : 8),
+            _buildConnectivityIndicator(),
+          ],
+          SizedBox(width: isCompact ? 6 : 12),
           Tooltip(
             message: profileError == null
                 ? 'Tekan untuk mengubah profil'
@@ -215,12 +253,12 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             child: GestureDetector(
               onTap: _openProfile,
               child: CircleAvatar(
-                radius: 16,
+                radius: isCompact ? 14 : 16,
                 backgroundColor: const Color(0xFF6D45D8),
                 child: loadingProfile
                     ? const SizedBox(
-                        width: 14,
-                        height: 14,
+                        width: 12,
+                        height: 12,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
@@ -234,8 +272,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                         child: Image.network(
                           avatarUrl!,
                           key: ValueKey(avatarUrl),
-                          width: 32,
-                          height: 32,
+                          width: isCompact ? 28 : 32,
+                          height: isCompact ? 28 : 32,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) {
                             _markAvatarImageFailed();
@@ -246,6 +284,16 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
               ),
             ),
           ),
+          SizedBox(width: isCompact ? 2 : 4),
+          if (isCashier)
+            IconButton(
+              tooltip: 'Kunci layar kasir',
+              onPressed: _lockScreen,
+              icon: const Icon(Icons.lock_outline_rounded),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+              padding: EdgeInsets.zero,
+            ),
           IconButton(
             tooltip: 'Keluar',
             onPressed: loggingOut ? null : logout,
@@ -256,6 +304,9 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.logout_rounded, color: Color(0xFF64748B)),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+            padding: EdgeInsets.zero,
           ),
         ],
       ),
@@ -409,12 +460,35 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             color: Colors.white,
           ),
         ),
-        onTap: () => setState(() => selectedIndex = index),
+        onTap: () {
+          if (isCashier && item.title == 'Profil') {
+            _openProfile();
+          } else {
+            setState(() => selectedIndex = index);
+          }
+        },
       ),
     );
   }
 
   Widget _buildBottomNavigation() {
+    if (isCashier) {
+      return NavigationBar(
+        selectedIndex: selectedIndex.clamp(0, 2),
+        onDestinationSelected: (index) {
+          if (index == 3) {
+            _openProfile();
+          } else {
+            setState(() => selectedIndex = index);
+          }
+        },
+        destinations: [
+          for (final item in menuItems)
+            NavigationDestination(icon: Icon(item.icon), label: item.title),
+        ],
+      );
+    }
+
     final paymentIndex = menuItems.indexWhere(
       (item) => item.title == 'Pembayaran Paket',
     );
