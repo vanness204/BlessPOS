@@ -23,11 +23,10 @@ class OperationsController extends Controller
         if (Schema::hasColumn('categories', 'sort_order')) {
             $query->orderBy('sort_order');
         }
-        $categories = $query->orderBy('name')->get(
-            Schema::hasColumn('categories', 'description')
-                ? ['id', 'name', 'description', 'is_active']
-                : ['id', 'name', 'is_active']
-        );
+        $fields = ['id', 'name', 'is_active'];
+        $fields[] = 'parent_id';
+        if (Schema::hasColumn('categories', 'description')) $fields[] = 'description';
+        $categories = $query->orderBy('name')->get($fields);
 
         return response()->json(['success' => true, 'data' => $categories]);
     }
@@ -37,8 +36,20 @@ class OperationsController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'parent_id' => ['nullable', 'integer'],
         ]);
         $tenantId = $request->user()->tenant_id;
+        if (! empty($validated['parent_id'])) {
+            abort_unless(
+                DB::table('categories')
+                    ->where('id', $validated['parent_id'])
+                    ->where('tenant_id', $tenantId)
+                    ->whereNull('parent_id')
+                    ->exists(),
+                422,
+                'Kategori induk tidak valid.'
+            );
+        }
         $category = [
             'tenant_id' => $tenantId,
             'name' => $validated['name'],
@@ -47,6 +58,9 @@ class OperationsController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ];
+        if (! empty($validated['parent_id'])) {
+            $category['parent_id'] = $validated['parent_id'];
+        }
         if (Schema::hasColumn('categories', 'description')) {
             $category['description'] = $validated['description'] ?? null;
         }

@@ -82,6 +82,7 @@ class DiningTablesTest extends TestCase
             'items' => [[
                 'product_id' => $product->id,
                 'quantity' => 2,
+                'note' => 'Tanpa pedas',
             ]],
         ])
             ->assertOk()
@@ -94,6 +95,11 @@ class DiningTablesTest extends TestCase
         $this->assertSame(1, DB::table('table_sessions')->where('dining_table_id', $tableId)->where('status', 'open')->count());
         $this->assertSame($originalStock, (int) DB::table('products')->where('id', $product->id)->value('stock'));
         $this->assertSame(2, (int) DB::table('customer_qr_order_items')->where('customer_qr_order_id', $order->id)->value('quantity'));
+        $this->assertDatabaseHas('customer_qr_order_items', [
+            'customer_qr_order_id' => $order->id,
+            'product_id' => $product->id,
+            'note' => 'Tanpa pedas',
+        ]);
 
         $sessionId = DB::table('table_sessions')->where('dining_table_id', $tableId)->value('id');
         $this->actingAs($owner)

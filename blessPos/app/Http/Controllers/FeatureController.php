@@ -28,14 +28,32 @@ class FeatureController extends Controller
     public function master(): View
     {
         $categories = Category::whereIn('tenant_id', $this->tenantIds())->withCount('products')->latest()->paginate(12);
-        return view('features.master', compact('categories'));
+        $categoryOptions = Category::whereIn('tenant_id', $this->tenantIds())
+            ->where('is_active', true)
+            ->whereNull('parent_id')
+            ->orderBy('name')
+            ->get();
+        return view('features.master', compact('categories', 'categoryOptions'));
     }
 
     public function storeCategory(Request $request): RedirectResponse
     {
         $tenantId = auth()->user()->tenant_id ?: (Tenant::whereIn('id', $this->tenantIds())->value('id'));
         abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
-        $data = $request->validate(['name' => ['required', 'string', 'max:100']]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'parent_id' => ['nullable', 'integer'],
+        ]);
+        if (! empty($data['parent_id'])) {
+            abort_unless(
+                Category::where('id', $data['parent_id'])
+                    ->where('tenant_id', $tenantId)
+                    ->whereNull('parent_id')
+                    ->exists(),
+                422,
+                'Kategori induk tidak valid.'
+            );
+        }
         $slug = Str::slug($data['name']);
         validator(['slug' => $slug], [
             'slug' => ['required', Rule::unique('categories', 'slug')->where('tenant_id', $tenantId)],
@@ -43,6 +61,7 @@ class FeatureController extends Controller
 
         Category::create([
             'tenant_id' => $tenantId,
+            'parent_id' => $data['parent_id'] ?? null,
             'name' => $data['name'],
             'slug' => $slug,
             'is_active' => true,
@@ -54,7 +73,21 @@ class FeatureController extends Controller
     public function updateCategory(Request $request, Category $category): RedirectResponse
     {
         abort_unless(in_array((int) $category->tenant_id, array_map('intval', $this->tenantIds()), true), 404);
-        $data = $request->validate(['name' => ['required', 'string', 'max:100']]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'parent_id' => ['nullable', 'integer'],
+        ]);
+        if (! empty($data['parent_id'])) {
+            abort_unless(
+                (int) $data['parent_id'] !== (int) $category->id &&
+                Category::where('id', $data['parent_id'])
+                    ->where('tenant_id', $category->tenant_id)
+                    ->whereNull('parent_id')
+                    ->exists(),
+                422,
+                'Kategori induk tidak valid.'
+            );
+        }
         $slug = Str::slug($data['name']);
         validator(['slug' => $slug], [
             'slug' => [
@@ -63,7 +96,11 @@ class FeatureController extends Controller
             ],
         ])->validate();
 
-        $category->update(['name' => $data['name'], 'slug' => $slug]);
+        $category->update([
+            'name' => $data['name'],
+            'slug' => $slug,
+            'parent_id' => $data['parent_id'] ?? null,
+        ]);
 
         return back()->with('success', 'Kategori berhasil diperbarui.');
     }
@@ -72,6 +109,11 @@ class FeatureController extends Controller
     {
         abort_unless(in_array((int) $category->tenant_id, array_map('intval', $this->tenantIds()), true), 404);
         abort_if($category->products()->exists(), 422, 'Kategori yang masih digunakan produk tidak dapat dihapus.');
+        abort_if(
+            Category::where('parent_id', $category->id)->exists(),
+            422,
+            'Kategori induk yang masih memiliki submenu tidak dapat dihapus.'
+        );
         $category->delete();
 
         return back()->with('success', 'Kategori berhasil dihapus.');

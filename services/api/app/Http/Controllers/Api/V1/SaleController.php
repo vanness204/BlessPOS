@@ -116,6 +116,7 @@ class SaleController extends Controller
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.variant_id' => ['required', 'integer', 'exists:product_variants,id'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
+            'items.*.note' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'string', 'max:50'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
             'reference_number' => [
@@ -293,7 +294,7 @@ class SaleController extends Controller
                     ]);
                 }
 
-                DB::table('sale_items')->insert([
+                $saleItemData = [
                     'tenant_id' => $tenantId,
                     'sale_id' => $saleId,
                     'product_id' => $item['product_id'],
@@ -309,7 +310,11 @@ class SaleController extends Controller
                     'total' => $quantity * $unitPrice,
                     'created_at' => now(),
                     'updated_at' => now(),
-                ]);
+                ];
+                if (Schema::hasColumn('sale_items', 'note')) {
+                    $saleItemData['note'] = $item['note'] ?? null;
+                }
+                DB::table('sale_items')->insert($saleItemData);
 
                 if ($balance && $inventory?->stock_tracking_enabled) {
                     $quantityAfter = (float) $balance->quantity_on_hand - $quantity;
@@ -447,6 +452,7 @@ class SaleController extends Controller
             'items.*.product_id' => ['required', 'integer'],
             'items.*.variant_id' => ['nullable', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.note' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'string', 'max:50'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
             'reference_number' => [
@@ -531,6 +537,7 @@ class SaleController extends Controller
                     'quantity' => $item['quantity'],
                     'unit_price' => $unitPrice,
                     'subtotal' => $lineSubtotal,
+                    'note' => $item['note'] ?? null,
                 ];
             }
 
@@ -571,7 +578,7 @@ class SaleController extends Controller
 
             foreach ($pricedItems as $item) {
                 $product = $item['product'];
-                DB::table('transaction_items')->insert([
+                $itemData = [
                     'transaction_id' => $transactionId,
                     'product_id' => $product->id,
                     'product_name' => $product->name,
@@ -580,7 +587,11 @@ class SaleController extends Controller
                     'subtotal' => $item['subtotal'],
                     'created_at' => now(),
                     'updated_at' => now(),
-                ]);
+                ];
+                if (Schema::hasColumn('transaction_items', 'note')) {
+                    $itemData['note'] = $item['note'];
+                }
+                DB::table('transaction_items')->insert($itemData);
 
                 DB::table('products')
                     ->where('id', $product->id)

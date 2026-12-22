@@ -502,6 +502,88 @@ class _OperationsPageState extends State<OperationsPage> {
     }
   }
 
+  Future<void> _recordPurchasePayment(Map<String, dynamic> row) async {
+    if (row['payment_status'] == 'paid') return;
+    final amountController = TextEditingController(
+      text: apiNumber(row['total_amount']).toStringAsFixed(
+        apiNumber(row['total_amount']) % 1 == 0 ? 0 : 2,
+      ),
+    );
+    final referenceController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Pembayaran supplier'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Jumlah pembayaran'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: referenceController,
+                decoration: const InputDecoration(
+                  labelText: 'Referensi (opsional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Catat Pembayaran'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      amountController.dispose();
+      referenceController.dispose();
+      return;
+    }
+    final amount = num.tryParse(amountController.text);
+    amountController.dispose();
+    if (amount == null || amount <= 0) {
+      referenceController.dispose();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jumlah pembayaran tidak valid.')),
+      );
+      return;
+    }
+    try {
+      await ApiClient.post('/purchases/${row['id']}/payment', {
+        'amount': amount,
+        'reference_number': referenceController.text.trim().isEmpty
+            ? null
+            : referenceController.text.trim(),
+      });
+      referenceController.dispose();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pembayaran pembelian berhasil dicatat.')),
+      );
+      await _load();
+    } catch (exception) {
+      referenceController.dispose();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
   Future<void> _receivePurchase(Map<String, dynamic> row) async {
     final purchaseId = row['id'];
     if (purchaseId == null ||
@@ -966,13 +1048,26 @@ class _OperationsPageState extends State<OperationsPage> {
                 ),
               )
             : widget.module == OperationsModule.purchases
-            ? IconButton(
-                tooltip: 'Terima sisa barang',
-                onPressed:
-                    const {'received', 'cancelled'}.contains(row['status'])
-                    ? null
-                    : () => _receivePurchase(row),
-                icon: const Icon(Icons.inventory_rounded),
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Catat pembayaran',
+                    onPressed: row['payment_status'] == 'paid'
+                        ? null
+                        : () => _recordPurchasePayment(row),
+                    icon: const Icon(Icons.payments_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Terima sisa barang',
+                    onPressed:
+                        row['payment_status'] != 'paid' ||
+                        const {'received', 'cancelled'}.contains(row['status'])
+                        ? null
+                        : () => _receivePurchase(row),
+                    icon: const Icon(Icons.inventory_rounded),
+                  ),
+                ],
               )
             : null,
       ),

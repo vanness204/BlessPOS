@@ -40,8 +40,8 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::put('/employees/{employee}/mobile-pin', [ManagementController::class, 'updateEmployeeMobilePin'])->name('employees.mobile-pin');
     Route::post('/attendances', [ManagementController::class, 'storeAttendance'])->name('attendances.store');
 
-    Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
-    Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/pos', fn () => abort(404))->name('pos.index');
+    Route::post('/pos', fn () => abort(404))->name('pos.store');
     Route::get('/dining-tables', [DiningTableController::class, 'index'])->name('dining-tables.index');
     Route::post('/dining-tables', [DiningTableController::class, 'store'])->name('dining-tables.store');
     Route::put('/dining-tables/{table}', [DiningTableController::class, 'update'])->name('dining-tables.update');

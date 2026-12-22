@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Product;
-use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +23,7 @@ class LoyaltyPosTest extends TestCase
         $this->assertTrue(Schema::hasTable('loyalty_point_transactions'));
     }
 
-    public function test_pos_redeems_and_earns_loyalty_points_for_the_selected_customer(): void
+    public function test_admin_website_does_not_process_cashier_loyalty_transactions(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
@@ -64,30 +63,17 @@ class LoyaltyPosTest extends TestCase
                 'customer_id' => $customerId,
                 'redeem_points' => 20,
             ])
-            ->assertRedirect(route('transactions.index'));
+            ->assertNotFound();
 
-        $transaction = Transaction::where('customer_id', $customerId)->firstOrFail();
-        $this->assertSame('1000.00', $transaction->discount);
-        $this->assertSame('19000.00', $transaction->total);
         $this->assertDatabaseHas('customers', [
             'id' => $customerId,
-            'points_balance' => 90,
+            'points_balance' => 100,
         ]);
-        $this->assertDatabaseHas('loyalty_point_transactions', [
-            'customer_id' => $customerId,
-            'transaction_id' => $transaction->id,
-            'type' => 'redeemed',
-            'points' => 20,
-        ]);
-        $this->assertDatabaseHas('loyalty_point_transactions', [
-            'customer_id' => $customerId,
-            'transaction_id' => $transaction->id,
-            'type' => 'earned',
-            'points' => 10,
-        ]);
+        $this->assertDatabaseMissing('loyalty_point_transactions', ['customer_id' => $customerId]);
+        $this->assertSame(5, (int) $product->fresh()->stock);
     }
 
-    public function test_pos_rejects_customer_from_another_tenant(): void
+    public function test_admin_website_does_not_expose_cashier_pos_to_other_tenants(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();

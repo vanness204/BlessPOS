@@ -73,6 +73,7 @@ return new class extends Migration
                 $table->unsignedInteger('quantity');
                 $table->decimal('unit_price', 18, 2);
                 $table->decimal('line_total', 18, 2);
+                $table->text('note')->nullable();
                 $table->timestamps();
             });
         }

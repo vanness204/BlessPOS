@@ -146,6 +146,8 @@ class _PaymentPageState extends State<PaymentPage> {
                 'product_id': item['id'],
                 'variant_id': item['variant_id'],
                 'quantity': item['quantity'],
+                if (item['note']?.toString().trim().isNotEmpty == true)
+                  'note': item['note'].toString().trim(),
               },
             )
             .toList(),

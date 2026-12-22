@@ -115,11 +115,11 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">1</td><td>Login dan autentikasi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">2</td><td>Pilih tenant/outlet</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">3</td><td>Dashboard</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
-        <tr><td align="center">4</td><td>POS dan riwayat transaksi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
-        <tr><td align="center">5</td><td>Produk, foto produk, dan kategori</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">4</td><td>Kasir POS (kasir menggunakan aplikasi Flutter)</td><td align="center">➖ Admin saja</td><td align="center">🟢</td><td align="center">🟢</td></tr>
+        <tr><td align="center">5</td><td>Produk, foto produk, kategori, dan submenu</td><td align="center">🟢 Admin</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">6</td><td>Karyawan, status aktif/nonaktif, dan PIN mobile</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">7</td><td>Supplier</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
-        <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟡 Pencatatan dan penerimaan tersedia; pembayaran pembelian dilakukan melalui website</td></tr>
+        <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟢 Admin</td><td align="center">🟢</td><td align="center">🟢 Pembayaran dan penerimaan</td></tr>
         <tr><td align="center">9</td><td>Inventory dan penyesuaian stok</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">10</td><td>Absensi</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
         <tr><td align="center">11</td><td>Pelanggan / CRM</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
@@ -159,7 +159,7 @@ Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF.
         <tr><td align="center">5</td><td>Produk dan kategori</td><td align="center">🟢</td><td>Menggunakan data produk dan kategori website</td></tr>
         <tr><td align="center">6</td><td>Karyawan dan PIN</td><td align="center">🟢</td><td>Status aktif/nonaktif tersinkron dan karyawan nonaktif dicegah dari login/absensi</td></tr>
         <tr><td align="center">7</td><td>Supplier</td><td align="center">🟢</td><td>Memetakan kolom <code>contact_name</code> website</td></tr>
-        <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟡</td><td>API mendukung pembayaran dan penerimaan; UI mobile belum menyediakan aksi pembayaran pembelian</td></tr>
+        <tr><td align="center">8</td><td>Pembelian dan gudang</td><td align="center">🟢</td><td>Website admin dan aplikasi Flutter memakai API/data pembelian yang sama; pembayaran parsial dan penerimaan tersedia</td></tr>
         <tr><td align="center">9</td><td>Inventory</td><td align="center">🟢</td><td>Memetakan kolom <code>products.stock</code></td></tr>
         <tr><td align="center">10</td><td>Absensi</td><td align="center">🟢</td><td>Menggunakan kolom absensi website</td></tr>
         <tr><td align="center">11</td><td>Pelanggan / CRM</td><td align="center">🟢</td><td>Menggunakan tabel pelanggan website</td></tr>
@@ -200,6 +200,8 @@ Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF.
 
 REST API dapat menggunakan database website yang sama apabila konfigurasi koneksi database keduanya diarahkan ke database yang sama.
 
+Website BlessPOS digunakan oleh super admin, pengelola foodcourt, dan admin/pengelola tenant untuk mengelola data serta operasional. Aplikasi Flutter di HP/tablet adalah antarmuka kasir POS. Jangan jalankan migrasi skema API mandiri terhadap database website bersama.
+
 Adapter API menghubungkan data berikut:
 
 - Produk dan stok.
@@ -227,13 +229,9 @@ Pembayaran** pada website.
 
 ### 4.1 Alur Pembelian Stok
 
-Pada website, catat pembayaran pembelian terlebih dahulu. Setelah pembayaran
-terkonfirmasi, tombol **Bayar Pembelian** dinonaktifkan dan **Terima Barang**
-diaktifkan. Stok bertambah setelah jumlah/kondisi barang diperiksa dan barang
-diterima. UI mobile saat ini belum menyediakan aksi pembayaran pembelian;
-selesaikan pembayaran melalui website sebelum menerima barang dari aplikasi
-mobile. API mendukung pencatatan pembayaran dan penerimaan melalui endpoint
-terpisah.
+Pembayaran pembelian supplier dapat dicatat dari website maupun aplikasi
+Flutter. Barang hanya dapat diterima setelah pembayaran lunas; stok bertambah
+setelah barang diterima.
 
 ### 4.2 Migrasi Database
 
@@ -245,12 +243,13 @@ Migrasi website berikut menyiapkan tabel pelanggan, inventori/pembelian, voucher
 | `2026_12_07_000007_create_customers_table.php` | Membuat tabel pelanggan |
 | `2026_12_07_000008_create_purchasing_tables.php` | Membuat tabel pembelian dan gudang |
 | `2026_12_18_000002_create_dining_tables_and_qr_orders.php` | Membuat meja, sesi meja, pesanan QR, dan pengaitan transaksi ke sesi |
+| `2026_12_22_000001_add_category_parent_and_order_notes.php` | Menambahkan kategori induk/submenu dan catatan per item pesanan |
 | `2026_12_15_000003_create_gift_card_transactions_table.php` | Mencatat penukaran saldo gift card |
 | `2026_12_15_000005_add_customer_loyalty_to_transactions.php` | Menambahkan saldo poin pelanggan, relasi pelanggan-transaksi, dan ledger poin |
 | `2026_12_15_000006_create_vouchers_tables.php` | Membuat voucher dan klaim voucher serta menghubungkannya ke transaksi |
 | `2026_12_17_000001_add_admin_audit_fields_to_loyalty_point_transactions.php` | Menyimpan alasan penyesuaian poin dan akun pengelola |
 
-Jalankan `php artisan migrate` dari direktori `blessPos` untuk menerapkan migrasi sesuai urutan sebelum menggunakan modul CRM, voucher, dan loyalitas.
+Jalankan `php artisan migrate` dari direktori `blessPos` untuk menerapkan migrasi website sesuai urutan sebelum menggunakan modul terkait.
 
 > **Peringatan:**
 >
@@ -258,6 +257,7 @@ Jalankan `php artisan migrate` dari direktori `blessPos` untuk menerapkan migras
 > - Sinkronisasi MySQL produksi belum diverifikasi.
 > - Jangan melakukan pengujian dengan menulis data ke database produksi.
 > - Jangan menjalankan seluruh migrasi `services/api` pada database website bersama karena beberapa tabel memiliki nama sama tetapi struktur berbeda.
+> - Jika migrasi berhenti dengan pesan tabel sudah ada, jangan menghapus tabel atau mengulang migrasi API. Periksa tabel `migrations`; migrasi API yang selesai sebelum error mungkin sudah tercatat.
 
 ---
 
@@ -535,11 +535,15 @@ php artisan migrate --path=database/migrations/2026_12_07_000009_add_image_path_
 php artisan migrate --path=database/migrations/2026_12_18_000001_create_subscription_payment_requests_table.php
 
 php artisan migrate --path=database/migrations/2026_12_18_000002_create_dining_tables_and_qr_orders.php
+
+php artisan migrate --path=database/migrations/2026_12_22_000001_add_category_parent_and_order_notes.php
 ```
 
-Migrasi harus dijalankan menggunakan server PHP dan database yang sama dengan website.
+Semua perintah di atas dijalankan dari folder `blessPos`, menggunakan koneksi
+database website. Jangan menjalankan `php artisan migrate` dari folder
+`services/api` saat API memakai database yang sama.
 
-> **Penting:** Jangan menjalankan seluruh migrasi dalam folder `services/api` pada database website.
+> **Penting:** Jangan menjalankan seluruh migrasi dalam folder `services/api` pada database website. Jika sudah terlanjur dan muncul `Table 'tenants' already exists`, hentikan proses; jangan drop tabel `tenants`.
 
 Atur `WEBSITE_URL` di `services/api/.env` ke URL dasar website yang dapat dijangkau dari perangkat Android (misalnya `http://192.168.1.20:8000`, bukan `localhost`). URL ini digunakan API untuk memberikan tautan foto produk dan avatar profil dari public storage website. Jalankan website dengan host `0.0.0.0`, izinkan port website di firewall, pastikan direktori `storage/app/public` tersedia, dan jalankan `php artisan storage:link` pada folder website agar `public/storage` terhubung.
 Gunakan alamat website yang sama pada `blessPos/.env`; API memakainya untuk URL gambar dan website memakainya untuk membentuk link QR meja.
@@ -884,7 +888,7 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Pembelian</td><td>Catat pembayaran sebelum barang diterima dan stok diperbarui saat penerimaan</td><td align="center">🟢 Website; aksi pembayaran pembelian belum tersedia di mobile</td></tr>
+        <tr><td align="center">1</td><td>Pembelian</td><td>Catat pembayaran sebelum barang diterima dan stok diperbarui saat penerimaan</td><td align="center">🟢 Website admin dan aplikasi Flutter</td></tr>
         <tr>
     <td align="center">2</td>
     <td>Pembelian</td>
@@ -974,12 +978,16 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
 </table>
 
 ### 14. Tambahan Fitur / yang perlu diperbaikin
-1. pembayaran untuk hp belum ada jika pembelian supplier
-2. Per Menu itu ada fitur catatan pesanan
-3. kita gunain seperti ini saja untuk fungsional blessposnya
+| No. | Permintaan | Status terbaru |
+|---|---|---|
+| 1 | Pembayaran pembelian supplier dari HP | 🟢 **Sudah** — pembayaran supplier dapat dicatat dari aplikasi Flutter; barang diterima setelah pembayaran lunas. |
+| 2 | Catatan untuk setiap menu yang dipesan | 🟢 **Sudah** — catatan per item tersedia di keranjang POS Flutter dan pesanan QR. |
+| 3 | Website admin menampilkan submenu; kasir POS berjalan di HP/tablet | 🟢 **Sudah** — navigasi website memiliki submenu Data Master dan Operasional, halaman kasir web dinonaktifkan, dan POS kasir menggunakan Flutter. |
+| 4 | Fungsional POS mengikuti referensi | 🟡 **Bertahap** — pemilihan menu, pembayaran, catatan item, dan hapus item dengan geser tersedia; pemeriksaan fitur/perangkat lain tetap mengikuti status platform di atas. |
 
-BAWAH INI TAMPILAN UNTUK WEBSITENYA
-kalau misalnya kita pilih menu di website itu langsung ada keluar sub menu gitu 
+#### Referensi navigasi website admin
+
+Website BlessPOS dipakai admin/pengelola, bukan sebagai layar kasir POS. Saat menu navigasi dipilih, submenu dapat dibuka.
 <img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/ea610390-0f41-466d-a9cc-c851d428da7f" />
 <img width="1917" height="933" alt="image" src="https://github.com/user-attachments/assets/0d04b684-3ef0-4307-a49b-5880ff767fe3" />
 <img width="1791" height="841" alt="image" src="https://github.com/user-attachments/assets/4fda0dcb-52f4-41e2-88f4-f1d315d8ff6c" />
@@ -987,7 +995,8 @@ kalau misalnya kita pilih menu di website itu langsung ada keluar sub menu gitu
 <img width="1918" height="934" alt="image" src="https://github.com/user-attachments/assets/65ba966f-90a2-4ce4-b5ae-6596d364a2c5" />
 
 
-BAWAH INI TAMPILAN UNTUK POS KASIRNYA DI HP / TABLET 
+#### Referensi tampilan POS kasir di HP/tablet
+
 KALAU BISA KITA BUAT KURANG LEBIH SEPERTI INI FUNGSIONALNYA , TATA LETAKNYA BEBAS MAU KAYAKMANA TAPI KURANG LEBIH FUNGSIONALNYA SEPERTI INI YANG AKU MAU 
 <img width="541" height="269" alt="Screenshot 2026-12-21 231930" src="https://github.com/user-attachments/assets/a73ada12-733f-48eb-8548-65ff55d253ac" />
 <img width="541" height="268" alt="Screenshot 2026-12-21 231920" src="https://github.com/user-attachments/assets/dc222ab0-6dc9-44f2-9f96-a3653b62df8b" />
@@ -1047,7 +1056,7 @@ TAMBAH CATATAN TINGGAL PILIH NAMA MENU YANG DIPESAN LALU ADA MUNCUL SEPERTI INI
 
 
 
-**Catatan:** Status backlog perlu diperbarui sesuai perkembangan implementasi dan hasil pengujian pada masing-masing platform.
+**Catatan:** Status permintaan di atas diperbarui berdasarkan implementasi; status fitur dan perangkat lain tetap mengikuti hasil pengujian masing-masing platform.
 
 <p align="center">
     <strong>BlessPOS</strong><br>

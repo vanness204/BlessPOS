@@ -48,7 +48,7 @@ class ProductExpiryTest extends TestCase
         $this->get(route('inventory.index'))->assertOk()->assertSee('Segera kedaluwarsa');
     }
 
-    public function test_pos_sale_reduces_the_tracked_initial_stock_batch(): void
+    public function test_admin_website_does_not_run_cashier_stock_sales(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
@@ -75,12 +75,12 @@ class ProductExpiryTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
             'payment_method' => 'cash',
             'paid_amount' => 2000,
-        ])->assertRedirect(route('transactions.index'));
+        ])->assertNotFound();
 
-        $this->assertSame(2, (int) $product->fresh()->stock);
+        $this->assertSame(4, (int) $product->fresh()->stock);
         $this->assertDatabaseHas('product_batches', [
             'id' => $batchId,
-            'quantity_available' => 2,
+            'quantity_available' => 4,
         ]);
     }
 }

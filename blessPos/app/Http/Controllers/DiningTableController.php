@@ -280,21 +280,28 @@ class DiningTableController extends Controller
         abort_if(! $table, 404, 'QR meja tidak valid atau meja sedang dinonaktifkan.');
         abort_unless($this->isTenantActive((int) $table->tenant_id), 404, 'Tenant tidak aktif.');
 
-        $productFields = ['id', 'name', 'selling_price', 'stock'];
+        $productFields = ['products.id', 'products.name', 'products.category_id', 'products.selling_price', 'products.stock'];
         $productFields[] = Schema::hasColumn('products', 'description')
-            ? 'description'
+            ? 'products.description'
             : DB::raw('NULL as description');
         $productFields[] = Schema::hasColumn('products', 'image_path')
-            ? 'image_path'
+            ? 'products.image_path'
             : DB::raw('NULL as image_path');
+        $productFields[] = DB::raw('categories.name as category_name');
         $products = DB::table('products')
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->where('products.tenant_id', $table->tenant_id)
+            ->where('products.is_active', true)
+            ->where('products.stock', '>', 0)
+            ->orderBy('products.name')
+            ->get($productFields);
+        $categories = DB::table('categories')
             ->where('tenant_id', $table->tenant_id)
             ->where('is_active', true)
-            ->where('stock', '>', 0)
             ->orderBy('name')
-            ->get($productFields);
+            ->get(['id', 'name', 'parent_id']);
 
-        return view('dining-tables.customer-order', compact('table', 'products'));
+        return view('dining-tables.customer-order', compact('table', 'products', 'categories'));
     }
 
     public function storeCustomerOrder(Request $request, string $token): View
@@ -314,6 +321,7 @@ class DiningTableController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'distinct'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'items.*.note' => ['nullable', 'string', 'max:500'],
         ]);
         if ((int) $data['guest_count'] > (int) $table->capacity) {
             throw ValidationException::withMessages([
@@ -378,6 +386,7 @@ class DiningTableController extends Controller
                     'quantity' => $item['quantity'],
                     'unit_price' => $product->selling_price,
                     'line_total' => $lineTotal,
+                    'note' => $item['note'] ?? null,
                 ];
             }
 

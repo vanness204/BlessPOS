@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Product;
-use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +12,7 @@ class VoucherPosTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_claimed_voucher_applies_once_to_a_customer_transaction(): void
+    public function test_admin_can_manage_voucher_claims_without_exposing_cashier_pos(): void
     {
         $this->seed();
         $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
@@ -60,21 +59,14 @@ class VoucherPosTest extends TestCase
             'paid_amount' => 9000,
             'customer_id' => $customerId,
             'voucher_code' => 'promo10',
-        ])->assertRedirect(route('transactions.index'));
+        ])->assertNotFound();
 
-        $transaction = Transaction::where('customer_id', $customerId)->firstOrFail();
-        $this->assertSame('1000.00', $transaction->discount);
-        $this->assertSame('9000.00', $transaction->total);
         $this->assertDatabaseHas('voucher_claims', [
             'voucher_id' => $voucherId,
             'customer_id' => $customerId,
-            'used_transaction_id' => $transaction->id,
+            'used_transaction_id' => null,
         ]);
-        $this->get(route('vouchers.index'))
-            ->assertOk()
-            ->assertSee('Edit')
-            ->assertSee('Nonaktifkan')
-            ->assertSee('1 digunakan');
+        $this->assertSame(3, (int) $product->fresh()->stock);
 
         $this->post(route('pos.store'), [
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
@@ -82,8 +74,8 @@ class VoucherPosTest extends TestCase
             'paid_amount' => 10000,
             'customer_id' => $customerId,
             'voucher_code' => 'PROMO10',
-        ])->assertStatus(422);
-        $this->assertSame(2, (int) $product->fresh()->stock);
+        ])->assertNotFound();
+        $this->assertSame(3, (int) $product->fresh()->stock);
     }
 
     public function test_tenant_cannot_claim_another_tenants_voucher_or_customer(): void

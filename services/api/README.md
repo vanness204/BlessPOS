@@ -42,17 +42,22 @@ Android Emulator menggunakan `http://10.0.2.2:8010/api/v1`.
 
 Untuk menggunakan data website, atur koneksi pada `services/api/.env` agar
 menunjuk ke database yang sama dengan `blessPos/.env`. Jalankan migrasi dari
-folder website:
+folder website saja, dengan migrasi yang direkomendasikan di README utama.
+Untuk menambahkan kategori submenu dan catatan item:
 
 ```powershell
 cd ..\..\blessPos
-php artisan migrate
+php artisan migrate --path=database/migrations/2026_12_22_000001_add_category_parent_and_order_notes.php
 ```
 
 Jangan jalankan semua migrasi atau seeder dari `services/api` ke database
 website. Beberapa tabel API mandiri memiliki nama yang sama dengan tabel
 website namun struktur berbeda. Gunakan migrasi website sebagai sumber skema
 bersama dan backup database sebelum menerapkan migrasi pada data penting.
+Jika migrasi API sudah terlanjur dijalankan dan gagal dengan pesan tabel sudah
+ada, jangan menghapus tabel atau mengulang migrasi. Periksa dahulu catatan
+migrasi yang berhasil pada tabel `migrations`; sebagian migrasi sebelum error
+mungkin sudah diterapkan.
 
 API menyediakan adapter untuk membaca/menulis data website, termasuk
 autentikasi, tenant/outlet, produk, karyawan/PIN, transaksi POS, pembelian,

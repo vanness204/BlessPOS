@@ -19,6 +19,10 @@ class AdditionalFeatureNavigationTest extends TestCase
 
         $response->assertOk()
             ->assertSee('overflow-y-auto overscroll-contain', false)
+            ->assertSee('Data Master')
+            ->assertSee('Operasional')
+            ->assertDontSee(route('pos.index'), false)
+            ->assertSee(route('master.index'), false)
             ->assertSee('Voucher')
             ->assertSee('Program Loyalitas')
             ->assertSee('Gift Card')

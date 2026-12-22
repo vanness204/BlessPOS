@@ -48,6 +48,7 @@ class _PosPageState extends State<PosPage> {
   Map<String, dynamic>? selectedTableSession;
 
   final Map<int, int> cart = {};
+  final Map<int, String> cartNotes = {};
   final PosCartStore _cartStore = PosCartStore();
   List<PosProduct> products = [];
   bool loadingProducts = true;
@@ -88,6 +89,7 @@ class _PosPageState extends State<PosPage> {
           .where((product) => product.stock > 0)
           .toList();
       final savedCart = await _cartStore.load(outletId);
+      final savedNotes = await _cartStore.loadNotes(outletId);
       final restoredCart = <int, int>{};
       for (final entry in savedCart.entries) {
         final matching = loadedProducts.where(
@@ -104,6 +106,9 @@ class _PosPageState extends State<PosPage> {
         cart
           ..clear()
           ..addAll(restoredCart);
+        cartNotes
+          ..clear()
+          ..addAll(savedNotes);
         loadingProducts = false;
       });
     } catch (error) {
@@ -164,9 +169,18 @@ class _PosPageState extends State<PosPage> {
     await _persistCart();
   }
 
+  Future<void> removeProduct(PosProduct product) async {
+    setState(() {
+      cart.remove(product.id);
+      cartNotes.remove(product.id);
+    });
+    await _persistCart();
+  }
+
   Future<void> _persistCart() async {
     try {
       await _cartStore.save(widget.outlet['id'] ?? '0', cart);
+      await _cartStore.saveNotes(widget.outlet['id'] ?? '0', cartNotes);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -189,6 +203,7 @@ class _PosPageState extends State<PosPage> {
             'name': product.name,
             'price': product.price,
             'quantity': cart[product.id]!,
+            'note': cartNotes[product.id]?.trim(),
           },
         )
         .toList();
@@ -213,12 +228,16 @@ class _PosPageState extends State<PosPage> {
       String? clearError;
       try {
         await _cartStore.clear(widget.outlet['id'] ?? '0');
+        await _cartStore.clearNotes(widget.outlet['id'] ?? '0');
       } catch (error) {
         clearError = error.toString();
       }
 
       if (!mounted) return;
-      setState(cart.clear);
+      setState(() {
+        cart.clear();
+        cartNotes.clear();
+      });
       if (clearError == null) await _loadProducts();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -248,8 +267,14 @@ class _PosPageState extends State<PosPage> {
   }
 
   Future<void> _clearCartAfterSale() async {
-    if (mounted) setState(cart.clear);
+    if (mounted) {
+      setState(() {
+        cart.clear();
+        cartNotes.clear();
+      });
+    }
     await _cartStore.clear(widget.outlet['id'] ?? '0');
+    await _cartStore.clearNotes(widget.outlet['id'] ?? '0');
   }
 
   Widget buildProductCard(PosProduct product) {
@@ -419,6 +444,46 @@ class _PosPageState extends State<PosPage> {
     );
   }
 
+  Future<void> editCartNote(PosProduct product) async {
+    final controller = TextEditingController(text: cartNotes[product.id]);
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Catatan ${product.name}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'Contoh: kurang pedas, tanpa bawang',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || note == null) return;
+    setState(() {
+      if (note.isEmpty) {
+        cartNotes.remove(product.id);
+      } else {
+        cartNotes[product.id] = note;
+      }
+    });
+    await _persistCart();
+  }
+
   Widget buildCart() {
     final cartProducts = products
         .where((product) => (cart[product.id] ?? 0) > 0)
@@ -482,46 +547,83 @@ class _PosPageState extends State<PosPage> {
                     itemBuilder: (context, index) {
                       final product = cartProducts[index];
                       final quantity = cart[product.id] ?? 0;
+                      final note = cartNotes[product.id];
 
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  product.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: posNavy,
-                                  ),
+                      return Dismissible(
+                        key: ValueKey('cart-${product.id}'),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.delete_outline, color: Colors.red),
+                        ),
+                        onDismissed: (_) => removeProduct(product),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => editCartNote(product),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      product.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: posNavy,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      formatRupiah(product.price * quantity),
+                                      style: const TextStyle(
+                                        color: Colors.black54,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (note != null && note.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Catatan: $note',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: posTeal,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  formatRupiah(product.price * quantity),
-                                  style: const TextStyle(
-                                    color: Colors.black54,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            onPressed: () => decreaseProduct(product),
-                            icon: const Icon(Icons.remove_circle_outline),
-                            color: posTeal,
-                          ),
-                          Text(
-                            '$quantity',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          IconButton(
-                            onPressed: () => addProduct(product),
-                            icon: const Icon(Icons.add_circle_outline),
-                            color: posTeal,
-                          ),
-                        ],
+                            IconButton(
+                              tooltip: 'Tambah catatan',
+                              onPressed: () => editCartNote(product),
+                              icon: const Icon(Icons.edit_note_outlined),
+                              color: posTeal,
+                            ),
+                            IconButton(
+                              onPressed: () => decreaseProduct(product),
+                              icon: const Icon(Icons.remove_circle_outline),
+                              color: posTeal,
+                            ),
+                            Text(
+                              '$quantity',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            IconButton(
+                              onPressed: () => addProduct(product),
+                              icon: const Icon(Icons.add_circle_outline),
+                              color: posTeal,
+                            ),
+                          ],
+                        ),
                       );
                     },
                   ),

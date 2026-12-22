@@ -132,9 +132,9 @@ untuk menjalankan aplikasi Bless POS.
 - Metode pembayaran transaksi POS memisahkan **Tunai**, **Transfer Bank**, dan
   **QRIS**. Transfer dan QRIS dicatat manual; belum ada payment gateway atau
   QR pembayaran dinamis.
-- Aplikasi mobile dapat mencatat dan menerima pembelian. Aksi pembayaran
-  pembelian belum tersedia di mobile; lakukan pembayaran melalui website
-  terlebih dahulu sebelum menerima barang dari HP.
+- Aplikasi mobile dapat mencatat pembayaran supplier (termasuk pembayaran
+  parsial) dan menerima pembelian setelah lunas. Website digunakan untuk
+  administrasi, bukan sebagai layar kasir POS.
 
 ## Mengatur alamat API
 

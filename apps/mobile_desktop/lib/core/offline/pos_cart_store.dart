@@ -3,6 +3,40 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PosCartStore {
+  Future<Map<int, String>> loadNotes(String outletId) async {
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(_notesKey(outletId));
+    if (raw == null) return {};
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Catatan keranjang lokal tidak valid.');
+    }
+
+    return decoded.map((key, value) {
+      final productId = int.parse(key);
+      return MapEntry(productId, value.toString());
+    });
+  }
+
+  Future<void> saveNotes(
+    String outletId,
+    Map<int, String> notes,
+  ) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      _notesKey(outletId),
+      jsonEncode(notes.map(
+        (id, note) => MapEntry(id.toString(), note),
+      )),
+    );
+  }
+
+  Future<void> clearNotes(String outletId) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_notesKey(outletId));
+  }
+
   Future<Map<int, int>> load(String outletId) async {
     final preferences = await SharedPreferences.getInstance();
     final raw = preferences.getString(_key(outletId));
@@ -39,4 +73,6 @@ class PosCartStore {
   }
 
   String _key(String outletId) => 'blesspos_pos_cart_$outletId';
+  String _notesKey(String outletId) =>
+      'blesspos_pos_cart_notes_$outletId';
 }

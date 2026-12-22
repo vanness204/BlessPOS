@@ -22,7 +22,7 @@
             <div class="relative z-10">
                 <h2 class="text-2xl font-black leading-tight text-white">Bless POS<br><span class="text-violet-100">Satu Sistem, Semua Kebutuhan Bisnis Anda</span></h2>
                 <p class="mt-1 text-xs font-medium text-violet-100">Restoran • Kafe • Retail • Fashion • Minimarket • Bakery • Foodcourt</p>
-                <a href="{{ route('pos.index') }}" class="mt-3 inline-block rounded-full bg-white px-5 py-2 text-xs font-bold text-violet-800 shadow-sm hover:bg-violet-50">Buka Kasir →</a>
+                <p class="mt-3 inline-block rounded-full bg-white/15 px-5 py-2 text-xs font-bold text-white">Kasir tersedia melalui aplikasi BlessPOS di HP/tablet.</p>
             </div>
             <div class="absolute -right-8 -top-12 h-48 w-48 rounded-full bg-white/10"></div>
             <div class="absolute right-8 top-4 hidden h-24 w-44 rotate-6 rounded-xl border-[8px] border-slate-900 bg-sky-500 shadow-2xl md:block">
