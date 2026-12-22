@@ -18,10 +18,17 @@ class FeatureController extends Controller
     private function tenantIds(): array
     {
         $user = auth()->user();
-        if ($user->tenant_id) return [$user->tenant_id];
+        if (in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true)) {
+            return $user->tenant_id ? [(int) $user->tenant_id] : [];
+        }
+        if (in_array($user->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin'], true)) {
+            return Tenant::pluck('id')->all();
+        }
         if ($user->foodcourt_id) {
             return Tenant::where('foodcourt_id', $user->foodcourt_id)->pluck('id')->all();
         }
+        if ($user->tenant_id) return [(int) $user->tenant_id];
+
         return Tenant::pluck('id')->all();
     }
 
@@ -38,8 +45,7 @@ class FeatureController extends Controller
 
     public function storeCategory(Request $request): RedirectResponse
     {
-        $tenantId = auth()->user()->tenant_id ?: (Tenant::whereIn('id', $this->tenantIds())->value('id'));
-        abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
+        $tenantId = $this->currentTenantId();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'parent_id' => ['nullable', 'integer'],
@@ -668,9 +674,10 @@ class FeatureController extends Controller
     public function storeCustomer(Request $request): RedirectResponse
     {
         $user = auth()->user();
+        $isTenantOwner = in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true);
         $tenantIds = $this->tenantIds();
         $validated = $request->validate([
-            'tenant_id' => $user->tenant_id
+            'tenant_id' => $isTenantOwner
                 ? ['prohibited']
                 : ['required', 'integer', \Illuminate\Validation\Rule::in($tenantIds)],
             'name' => ['required', 'string', 'max:180'],
@@ -678,7 +685,8 @@ class FeatureController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['nullable', 'string', 'max:2000'],
         ]);
-        $tenantId = (int) ($user->tenant_id ?: $validated['tenant_id']);
+        $tenantId = (int) ($isTenantOwner ? $user->tenant_id : $validated['tenant_id']);
+        abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
         do {
             $code = 'CUS-'.Str::upper(Str::random(8));
         } while (DB::table('customers')->where('tenant_id', $tenantId)->where('code', $code)->exists());
@@ -1310,7 +1318,10 @@ class FeatureController extends Controller
 
     private function currentTenantId(): int
     {
-        $tenantId = auth()->user()->tenant_id ?? ($this->tenantIds()[0] ?? null);
+        $user = auth()->user();
+        $tenantId = in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true) || ! $user->foodcourt_id
+            ? ($user->tenant_id ?? ($this->tenantIds()[0] ?? null))
+            : ($this->tenantIds()[0] ?? null);
         abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
 
         return (int) $tenantId;
@@ -1319,8 +1330,9 @@ class FeatureController extends Controller
     private function tenantForRequest(Request $request, bool $required = true): int
     {
         $user = auth()->user();
+        $isTenantOwner = in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true);
         $validated = $request->validate([
-            'tenant_id' => $user->tenant_id
+            'tenant_id' => $isTenantOwner
                 ? ['prohibited']
                 : [
                     $required ? 'required' : 'nullable',
@@ -1328,7 +1340,9 @@ class FeatureController extends Controller
                     Rule::in(array_map('intval', $this->tenantIds())),
                 ],
         ]);
-        $tenantId = $user->tenant_id ?? ($validated['tenant_id'] ?? $this->tenantIds()[0] ?? null);
+        $tenantId = $isTenantOwner
+            ? $user->tenant_id
+            : ($validated['tenant_id'] ?? $this->tenantIds()[0] ?? null);
         abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
 
         return (int) $tenantId;

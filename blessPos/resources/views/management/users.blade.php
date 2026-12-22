@@ -24,12 +24,16 @@
     <div class="grid gap-6 lg:grid-cols-[360px_1fr]">
         <form method="POST" action="{{ route('account-users.store') }}" class="h-fit rounded-2xl border bg-white p-5">
             @csrf
-            <h2 class="mb-1 font-bold">Buat akun admin</h2>
-            <p class="mb-4 text-sm text-slate-500">Username dan password digunakan untuk masuk ke web dan aplikasi HP.</p>
+            <h2 class="mb-1 font-bold">Buat akun tenant / SPV</h2>
+            <p class="mb-4 text-sm text-slate-500">Pilih hak akses untuk akun yang akan masuk ke web.</p>
             <div class="space-y-3">
                 <input name="name" value="{{ old('name') }}" required maxlength="255" placeholder="Nama pengguna" class="w-full rounded-lg border-slate-300">
                 <input name="username" value="{{ old('username') }}" required minlength="3" maxlength="50" pattern="[A-Za-z0-9_-]+" autocomplete="username" placeholder="Username (huruf, angka, _ atau -)" class="w-full rounded-lg border-slate-300">
                 <input name="email" type="email" value="{{ old('email') }}" required maxlength="255" autocomplete="email" placeholder="Email" class="w-full rounded-lg border-slate-300">
+                <select name="account_role" required class="w-full rounded-lg border-slate-300">
+                    <option value="tenant-owner" @selected(old('account_role', 'tenant-owner') === 'tenant-owner')>Pemilik tenant / Admin</option>
+                    <option value="tenant-supervisor" @selected(old('account_role') === 'tenant-supervisor')>Supervisor (SPV)</option>
+                </select>
                 <input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password (min. 8 karakter)" class="w-full rounded-lg border-slate-300">
                 <input name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password" class="w-full rounded-lg border-slate-300">
             </div>

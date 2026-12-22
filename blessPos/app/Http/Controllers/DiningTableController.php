@@ -20,8 +20,12 @@ class DiningTableController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->tenant_id) {
-            return [(int) $user->tenant_id];
+        if (in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true)) {
+            return $user->tenant_id ? [(int) $user->tenant_id] : [];
+        }
+
+        if (in_array($user->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin'], true)) {
+            return DB::table('tenants')->pluck('id')->map(fn ($id) => (int) $id)->all();
         }
 
         if ($user->foodcourt_id) {
@@ -30,6 +34,10 @@ class DiningTableController extends Controller
                 ->pluck('id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
+        }
+
+        if ($user->tenant_id) {
+            return [(int) $user->tenant_id];
         }
 
         return DB::table('tenants')->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -97,7 +105,12 @@ class DiningTableController extends Controller
             'table_number' => ['required', 'string', 'max:80'],
             'capacity' => ['required', 'integer', 'min:1', 'max:500'],
         ]);
-        $tenantId = (int) ($data['tenant_id'] ?? auth()->user()->tenant_id ?? ($tenantIds[0] ?? 0));
+        $user = auth()->user();
+        $tenantId = (int) ($data['tenant_id'] ?? (
+            $user->role?->slug === 'tenant-owner'
+                ? $user->tenant_id
+                : ($tenantIds[0] ?? 0)
+        ));
         abort_unless(in_array($tenantId, $tenantIds, true), 403, 'Tenant tidak dapat dikelola akun ini.');
         $outletId = $this->validatedOutletId($data['outlet_id'] ?? null, $tenantId);
 

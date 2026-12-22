@@ -18,11 +18,17 @@ class PosController extends Controller
     private function tenantIds(): array
     {
         $user = auth()->user();
-        if ($user->tenant_id) {
-            return [$user->tenant_id];
+        if (in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true)) {
+            return $user->tenant_id ? [(int) $user->tenant_id] : [];
+        }
+        if (in_array($user->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin'], true)) {
+            return Tenant::pluck('id')->all();
         }
         if ($user->foodcourt_id) {
             return Tenant::where('foodcourt_id', $user->foodcourt_id)->pluck('id')->all();
+        }
+        if ($user->tenant_id) {
+            return [(int) $user->tenant_id];
         }
 
         return Tenant::pluck('id')->all();

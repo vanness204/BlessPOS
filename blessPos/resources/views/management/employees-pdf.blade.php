@@ -29,8 +29,10 @@
                 <th>Nama</th>
                 <th>Jabatan</th>
                 <th>Telepon</th>
-                <th>Tanggal mulai</th>
-                <th>Status</th>
+                <th>Mulai Kerja</th>
+                <th>Terakhir Kerja</th>
+                <th>Status Kepegawaian</th>
+                <th>Keaktifan</th>
             </tr>
         </thead>
         <tbody>
@@ -42,10 +44,12 @@
                     <td><span class="position {{ $positionClass }}">{{ $employee->position ?: '-' }}</span></td>
                     <td>{{ $employee->phone ?: '-' }}</td>
                     <td>{{ $employee->hire_date?->format('d-m-Y') ?: '-' }}</td>
+                    <td>{{ $employee->last_working_date?->format('d-m-Y') ?: '-' }}</td>
+                    <td>{{ $employee->employment_status_label }}</td>
                     <td>{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6">Belum ada data karyawan.</td></tr>
+                <tr><td colspan="8">Belum ada data karyawan.</td></tr>
             @endforelse
         </tbody>
     </table>

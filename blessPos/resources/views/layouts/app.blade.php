@@ -29,6 +29,7 @@
                             <div></div>
                         @endisset
                         <div class="flex items-center gap-3">
+                            @unless(auth()->user()->role?->slug === 'tenant-supervisor')
                             <div class="relative" x-data="{ notificationsOpen:false }">
                                 <button type="button" @click="notificationsOpen=!notificationsOpen" :aria-expanded="notificationsOpen.toString()" aria-label="Buka notifikasi" class="grid h-9 w-9 place-items-center rounded-lg border border-[#8fbeaa] text-[#142d4e] hover:bg-[#e7f7f0] hover:text-[#0d766d]">
                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -41,6 +42,7 @@
                                     <a href="{{ route('transactions.index') }}" class="mt-3 inline-block text-xs font-bold text-[#0d766d] hover:text-[#142d4e]">Buka Riwayat Transaksi →</a>
                                 </div>
                             </div>
+                            @endunless
                             <div class="relative" x-data="{ profileMenu:false }">
                                 <button type="button" @click="profileMenu=!profileMenu" class="flex items-center gap-2 border-l pl-3">
                                     @if(auth()->user()->avatar_path)
@@ -55,7 +57,9 @@
                                     <span class="hidden text-xs text-slate-400 sm:inline">⌄</span>
                                 </button>
                                 <div x-show="profileMenu" @click.outside="profileMenu=false" x-cloak class="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-[#8fbeaa] bg-[#e7f7f0] shadow-lg">
+                                    @unless(auth()->user()->role?->slug === 'tenant-supervisor')
                                     <a href="{{ route('settings.index') }}" class="block px-4 py-3 text-sm font-semibold text-[#142d4e] hover:bg-[#d8f6e8]">Pengaturan Profil</a>
+                                    @endunless
                                     <a href="{{ route('profile.edit') }}" class="block px-4 py-3 text-sm font-semibold text-[#142d4e] hover:bg-[#d8f6e8]">Keamanan Akun</a>
                                     <form method="POST" action="{{ route('logout') }}" class="border-t border-[#b4ebd2]">
                                         @csrf

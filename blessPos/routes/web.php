@@ -15,7 +15,7 @@ Route::post('/order/{token}', [DiningTableController::class, 'storeCustomerOrder
     ->middleware('throttle:10,1')
     ->name('customer-order.store');
 
-Route::middleware(['auth', 'tenant.active'])->group(function () {
+Route::middleware(['auth', 'tenant.active', 'supervisor.access'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::middleware('role:tenant-owner')->group(function () {
         Route::get('/account-users', [ManagementController::class, 'users'])->name('account-users.index');
@@ -40,6 +40,9 @@ Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::get('/employees/export/pdf', [ManagementController::class, 'exportEmployeesPdf'])->name('employees.export.pdf');
     Route::get('/employees', [ManagementController::class, 'employees'])->name('employees.index');
     Route::post('/employees', [ManagementController::class, 'storeEmployee'])->name('employees.store');
+    Route::patch('/employees/{employee}/employment-status', [ManagementController::class, 'updateEmployeeEmploymentStatus'])
+        ->middleware('role:tenant-owner,tenant-supervisor')
+        ->name('employees.employment-status');
     Route::patch('/employees/{employee}/status', [ManagementController::class, 'updateEmployeeStatus'])->name('employees.status');
     Route::put('/employees/{employee}/mobile-pin', [ManagementController::class, 'updateEmployeeMobilePin'])->name('employees.mobile-pin');
     Route::post('/attendances', [ManagementController::class, 'storeAttendance'])->name('attendances.store');

@@ -186,7 +186,7 @@ class VoucherPosTest extends TestCase
         $this->assertDatabaseHas('voucher_claims', ['id' => $claimId, 'voucher_id' => $voucherId]);
     }
 
-    public function test_admin_can_select_only_tenants_within_their_scope_for_vouchers_and_loyalty(): void
+    public function test_admin_can_select_tenants_across_foodcourts_even_when_tenant_is_assigned(): void
     {
         $this->seed();
         $admin = User::where('email', 'admin@blesspos.test')->firstOrFail();
@@ -214,9 +214,33 @@ class VoucherPosTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)
+        $admin->forceFill(['tenant_id' => $allowedTenantId])->save();
+        $tenantNames = DB::table('tenants')->pluck('name');
+
+        $voucherPage = $this->actingAs($admin)
             ->get(route('vouchers.index', ['tenant_id' => $allowedTenantId]))
             ->assertOk();
+        foreach ($tenantNames as $tenantName) {
+            $voucherPage->assertSee($tenantName);
+        }
+
+        $crmPage = $this->get(route('crm.index'))->assertOk();
+        $employeePage = $this->get(route('employees.index'))->assertOk();
+        foreach ($tenantNames as $tenantName) {
+            $crmPage->assertSee($tenantName);
+            $employeePage->assertSee($tenantName);
+        }
+
+        $this->post(route('crm.customers.store'), [
+            'tenant_id' => $allowedTenantId,
+            'name' => 'Pelanggan Tenant Kedua',
+        ])->assertRedirect();
+        $this->post(route('employees.store'), [
+            'tenant_id' => $allowedTenantId,
+            'name' => 'Karyawan Tenant Kedua',
+            'position' => 'Kasir',
+        ])->assertRedirect();
+
         $this->post(route('vouchers.store'), [
             'tenant_id' => $allowedTenantId,
             'code' => 'TENANTKEDUA',
@@ -234,18 +258,30 @@ class VoucherPosTest extends TestCase
             'reward_amount' => 5000,
         ])->assertRedirect();
 
+        $this->get(route('loyalty.index', ['tenant_id' => $outsideTenantId]))->assertOk();
+        $this->post(route('loyalty.store'), [
+            'tenant_id' => $outsideTenantId,
+            'name' => 'Loyalti Tenant Luar Foodcourt',
+            'spend_amount' => 10000,
+            'points_earned' => 1,
+            'reward_points' => 100,
+            'reward_amount' => 5000,
+        ])->assertRedirect();
         $this->get(route('vouchers.index', ['tenant_id' => $outsideTenantId]))
-            ->assertRedirect()
-            ->assertSessionHasErrors('tenant_id');
+            ->assertOk()
+            ->assertSee('Tenant Tidak Diizinkan');
         $this->post(route('vouchers.store'), [
             'tenant_id' => $outsideTenantId,
             'code' => 'OUTSIDECODE',
             'name' => 'Voucher Tidak Diizinkan',
             'discount_type' => 'fixed',
             'discount_value' => 1000,
-        ])->assertRedirect()->assertSessionHasErrors('tenant_id');
+        ])->assertRedirect();
         $this->assertDatabaseHas('vouchers', ['tenant_id' => $allowedTenantId, 'code' => 'TENANTKEDUA']);
         $this->assertDatabaseHas('loyalty_programs', ['tenant_id' => $allowedTenantId, 'name' => 'Loyalti Tenant Kedua']);
-        $this->assertDatabaseMissing('vouchers', ['tenant_id' => $outsideTenantId]);
+        $this->assertDatabaseHas('vouchers', ['tenant_id' => $outsideTenantId, 'code' => 'OUTSIDECODE']);
+        $this->assertDatabaseHas('loyalty_programs', ['tenant_id' => $outsideTenantId, 'name' => 'Loyalti Tenant Luar Foodcourt']);
+        $this->assertDatabaseHas('customers', ['tenant_id' => $allowedTenantId, 'name' => 'Pelanggan Tenant Kedua']);
+        $this->assertDatabaseHas('employees', ['tenant_id' => $allowedTenantId, 'name' => 'Karyawan Tenant Kedua']);
     }
 }

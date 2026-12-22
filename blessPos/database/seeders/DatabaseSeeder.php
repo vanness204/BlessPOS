@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Bless POS Super Admin', 'slug' => 'bless-pos-super-admin', 'scope' => 'global'],
             ['name' => 'Foodcourt Owner/Admin', 'slug' => 'foodcourt-owner-admin', 'scope' => 'foodcourt'],
             ['name' => 'Tenant Owner', 'slug' => 'tenant-owner', 'scope' => 'tenant'],
+            ['name' => 'Supervisor Tenant', 'slug' => 'tenant-supervisor', 'scope' => 'tenant'],
             ['name' => 'Manager', 'slug' => 'manager', 'scope' => 'tenant'],
             ['name' => 'Kasir', 'slug' => 'kasir', 'scope' => 'tenant'],
             ['name' => 'Karyawan', 'slug' => 'karyawan', 'scope' => 'tenant'],

@@ -1,8 +1,9 @@
 <x-app-layout>
+    @php($isTenantOwner = auth()->user()->role?->slug === 'tenant-owner')
     <x-slot name="header"><div><p class="text-sm text-slate-500">Promosi dan retensi pelanggan</p><h1 class="text-2xl font-black text-slate-900">Voucher</h1></div></x-slot>
     @if($errors->any())<div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
     @if(session('success'))<div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>@endif
-    @if(!auth()->user()->tenant_id && $tenants->count() > 1)
+    @if(!$isTenantOwner && $tenants->count() > 1)
         <form method="GET" action="{{ route('vouchers.index') }}" class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
             <label class="text-sm font-semibold text-slate-600">Tenant yang dikelola
                 <select name="tenant_id" class="mt-1 min-w-64 rounded-lg border-slate-300">
@@ -15,7 +16,7 @@
     <div class="grid gap-6 xl:grid-cols-[360px_1fr]">
         <form method="POST" action="{{ route('vouchers.store') }}" class="h-fit rounded-2xl border bg-white p-5">
             @csrf
-            @if(!auth()->user()->tenant_id)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
+            @if(!$isTenantOwner)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
             <h2 class="mb-4 font-bold">Buat Voucher</h2>
             <div class="space-y-3">
                 <input name="name" value="{{ old('name') }}" required maxlength="150" placeholder="Nama promosi" class="w-full rounded-lg border-slate-300">
@@ -57,7 +58,7 @@
                                 @if($customers->isNotEmpty())
                                     <form method="POST" action="{{ route('vouchers.claim', $voucher->id) }}" class="flex gap-2">
                                         @csrf
-                                        @if(!auth()->user()->tenant_id)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
+                                        @if(!$isTenantOwner)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
                                         <select name="customer_id" required class="max-w-44 rounded-lg border-slate-300 text-xs">
                                             <option value="">Pilih pelanggan</option>
                                             @foreach($customers as $customer)
@@ -77,7 +78,7 @@
                                     <summary class="cursor-pointer rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700">Edit</summary>
                                     <form method="POST" action="{{ route('vouchers.update', $voucher->id) }}" class="mt-2 min-w-64 space-y-2 rounded-lg border bg-white p-3 shadow-sm">
                                         @csrf @method('PUT')
-                                        @if(!auth()->user()->tenant_id)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
+                                        @if(!$isTenantOwner)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
                                         <input name="name" value="{{ $voucher->name }}" required maxlength="150" class="w-full rounded-lg border-slate-300 text-sm">
                                         <input name="code" value="{{ $voucher->code }}" required maxlength="40" class="w-full rounded-lg border-slate-300 font-mono text-sm">
                                         <select name="discount_type" required class="w-full rounded-lg border-slate-300 text-sm">
@@ -93,7 +94,7 @@
                                 </details>
                                 <form method="POST" action="{{ route('vouchers.status', $voucher->id) }}" class="mt-2">
                                     @csrf @method('PATCH')
-                                    @if(!auth()->user()->tenant_id)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
+                                    @if(!$isTenantOwner)<input type="hidden" name="tenant_id" value="{{ $tenantId }}">@endif
                                     <input type="hidden" name="is_active" value="{{ $voucher->is_active ? 0 : 1 }}">
                                     <button class="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold {{ $voucher->is_active ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700' }}">{{ $voucher->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 </form>

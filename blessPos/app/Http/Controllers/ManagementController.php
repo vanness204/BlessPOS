@@ -40,12 +40,20 @@ class ManagementController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->tenant_id) {
-            return [$user->tenant_id];
+        if (in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true)) {
+            return $user->tenant_id ? [(int) $user->tenant_id] : [];
+        }
+
+        if (in_array($user->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin'], true)) {
+            return Tenant::pluck('id')->all();
         }
 
         if ($user->foodcourt_id) {
             return Tenant::where('foodcourt_id', $user->foodcourt_id)->pluck('id')->all();
+        }
+
+        if ($user->tenant_id) {
+            return [(int) $user->tenant_id];
         }
 
         return Tenant::pluck('id')->all();
@@ -120,12 +128,6 @@ class ManagementController extends Controller
             'users:id,tenant_id,name,username,email,is_active',
         ])->latest();
         $foodcourtQuery = Foodcourt::where('is_active', true);
-        if (auth()->user()->role?->slug === 'foodcourt-owner-admin') {
-            $foodcourtId = auth()->user()->foodcourt_id;
-            abort_if(! $foodcourtId, 403, 'Akun admin belum ditautkan ke foodcourt.');
-            $tenantQuery->where('foodcourt_id', $foodcourtId);
-            $foodcourtQuery->whereKey($foodcourtId);
-        }
         $tenants = $tenantQuery->paginate(12);
         $foodcourts = $foodcourtQuery->get();
 
@@ -142,13 +144,6 @@ class ManagementController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
-        if (auth()->user()->role?->slug === 'foodcourt-owner-admin') {
-            abort_unless(
-                (int) $data['foodcourt_id'] === (int) auth()->user()->foodcourt_id,
-                404,
-                'Foodcourt tidak ditemukan.'
-            );
-        }
         $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
         Tenant::create($data);
 
@@ -175,7 +170,7 @@ class ManagementController extends Controller
         $tenantRoleId = Role::query()->where('slug', 'tenant-owner')->value('id');
         if (! $tenantRoleId) {
             throw ValidationException::withMessages([
-                'role' => 'Role Tenant Owner belum tersedia. Hubungi administrator.',
+                'role' => 'Role akun tidak tersedia. Hubungi administrator.',
             ]);
         }
 
@@ -219,14 +214,16 @@ class ManagementController extends Controller
             'username' => ['required', 'string', 'alpha_dash:ascii', 'min:3', 'max:50', 'unique:users,username'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'account_role' => ['nullable', Rule::in(['tenant-owner', 'tenant-supervisor'])],
         ], [
             'username.unique' => 'Username sudah digunakan. Silakan pilih username lain.',
         ]);
         $data['email'] = Str::lower($data['email']);
-        $tenantRoleId = Role::query()->where('slug', 'tenant-owner')->value('id');
-        if (! $tenantRoleId) {
+        $roleSlug = $data['account_role'] ?? 'tenant-owner';
+        $roleId = Role::query()->where('slug', $roleSlug)->value('id');
+        if (! $roleId) {
             throw ValidationException::withMessages([
-                'role' => 'Role Tenant Owner belum tersedia. Hubungi administrator.',
+                'role' => 'Role akun tidak tersedia. Hubungi administrator.',
             ]);
         }
 
@@ -236,7 +233,7 @@ class ManagementController extends Controller
             'username' => Str::lower($data['username']),
             'email' => $data['email'],
             'password' => $data['password'],
-            'role_id' => $tenantRoleId,
+            'role_id' => $roleId,
             'foodcourt_id' => $tenant->foodcourt_id,
             'is_active' => true,
         ]);
@@ -279,14 +276,10 @@ class ManagementController extends Controller
 
     private function authorizeTenantManagement(Tenant $tenant): void
     {
-        $user = auth()->user();
-        if ($user->role?->slug === 'foodcourt-owner-admin') {
-            abort_unless(
-                (int) $tenant->foodcourt_id === (int) $user->foodcourt_id,
-                404,
-                'Tenant tidak ditemukan.'
-            );
-        }
+        abort_unless(
+            in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin'], true),
+            403
+        );
     }
 
     public function products(): View
@@ -307,7 +300,10 @@ class ManagementController extends Controller
 
     public function storeProduct(Request $request): RedirectResponse
     {
-        $tenantId = auth()->user()->tenant_id ?: $this->firstTenantId();
+        $user = auth()->user();
+        $tenantId = $user->role?->slug === 'tenant-owner'
+            ? $user->tenant_id
+            : $this->firstTenantId();
         abort_if(! $tenantId, 403, 'Tenant belum dipilih.');
 
         $data = $request->validate([
@@ -453,7 +449,10 @@ class ManagementController extends Controller
 
     public function storeSupplier(Request $request): RedirectResponse
     {
-        $tenantId = auth()->user()->tenant_id ?: $this->firstTenantId();
+        $user = auth()->user();
+        $tenantId = $user->role?->slug === 'tenant-owner'
+            ? $user->tenant_id
+            : $this->firstTenantId();
         abort_if(! $tenantId, 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -520,8 +519,10 @@ class ManagementController extends Controller
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Karyawan');
-        $sheet->fromArray(['Tenant', 'Nama', 'Jabatan', 'Telepon', 'Tanggal mulai', 'Status'], null, 'A1');
-        $sheet->getStyle('A1:F1')->getFont()->setBold(true);
+        $sheet->fromArray([
+            'Tenant', 'Nama', 'Jabatan', 'Telepon', 'Mulai Kerja', 'Terakhir Kerja', 'Status Kepegawaian', 'Keaktifan',
+        ], null, 'A1');
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
         $sheet->freezePane('A2');
 
         foreach ($employees as $index => $employee) {
@@ -540,11 +541,13 @@ class ManagementController extends Controller
                 'C' => $employee->position ?: '-',
                 'D' => $employee->phone ?: '-',
                 'E' => $employee->hire_date?->format('Y-m-d') ?? '-',
-                'F' => $employee->is_active ? 'Aktif' : 'Nonaktif',
+                'F' => $employee->last_working_date?->format('Y-m-d') ?? '-',
+                'G' => $employee->employment_status_label,
+                'H' => $employee->is_active ? 'Aktif' : 'Nonaktif',
             ] as $column => $value) {
                 $sheet->setCellValueExplicit($column.$row, $value, DataType::TYPE_STRING);
             }
-            $sheet->getStyle('A'.$row.':F'.$row)->getFill()->applyFromArray([
+            $sheet->getStyle('A'.$row.':H'.$row)->getFill()->applyFromArray([
                 'fillType' => Fill::FILL_SOLID,
                 'startColor' => ['rgb' => $positionColors['fill']],
             ]);
@@ -588,8 +591,15 @@ class ManagementController extends Controller
     public function storeEmployee(Request $request): RedirectResponse
     {
         $user = auth()->user();
+        $roleSlug = $user->role?->slug;
+        $isTenantOwner = $roleSlug === 'tenant-owner';
         $tenantIds = $this->tenantIds();
-        if ($user->tenant_id && ! Tenant::query()->whereKey($user->tenant_id)->exists()) {
+        $isTenantAdministrator = in_array($roleSlug, ['bless-pos-super-admin', 'foodcourt-owner-admin'], true);
+        if (
+            $user->tenant_id
+            && ! Tenant::query()->whereKey($user->tenant_id)->exists()
+            && ! $isTenantAdministrator
+        ) {
             return back()
                 ->withInput()
                 ->withErrors([
@@ -597,25 +607,32 @@ class ManagementController extends Controller
                 ]);
         }
 
-        if (! $user->tenant_id && $tenantIds === []) {
+        if ($tenantIds === []) {
             return back()
                 ->withInput()
                 ->withErrors(['tenant_id' => 'Buat tenant terlebih dahulu sebelum menambahkan karyawan.']);
         }
 
         $data = $request->validate([
-            'tenant_id' => $user->tenant_id
+            'tenant_id' => $isTenantOwner
                 ? ['prohibited']
                 : ['required', 'integer', Rule::in($tenantIds)],
             'name' => ['required', 'string', 'max:255'],
             'position' => ['required', 'in:Kasir,Barista,Koki,Supervisor,Manajer'],
             'phone' => ['nullable', 'string', 'max:30'],
             'hire_date' => ['nullable', 'date'],
+            'last_working_date' => $isTenantOwner
+                ? ['nullable', 'date', Rule::when($request->filled('hire_date'), ['after_or_equal:hire_date'])]
+                : ['prohibited'],
+            'employment_status' => $isTenantOwner
+                ? ['nullable', Rule::in(['contract', 'newbie', 'permanent'])]
+                : ['prohibited'],
             'mobile_pin' => ['nullable', 'digits:6'],
         ]);
         $mobilePin = $data['mobile_pin'] ?? null;
         unset($data['mobile_pin']);
-        $data['tenant_id'] = $user->tenant_id ?: (int) $data['tenant_id'];
+        $data['tenant_id'] = $isTenantOwner ? (int) $user->tenant_id : (int) $data['tenant_id'];
+        $data['employment_status'] = $data['employment_status'] ?? 'newbie';
         $data['is_active'] = true;
         $employee = Employee::create($data);
         if ($mobilePin) {
@@ -623,6 +640,41 @@ class ManagementController extends Controller
         }
 
         return back()->with('success', 'Karyawan berhasil ditambahkan.');
+    }
+
+    public function updateEmployeeEmploymentStatus(Request $request, Employee $employee): RedirectResponse
+    {
+        $user = auth()->user();
+        abort_unless(
+            in_array($user->role?->slug, ['tenant-owner', 'tenant-supervisor'], true),
+            403
+        );
+        abort_unless(
+            in_array((int) $employee->tenant_id, array_map('intval', $this->tenantIds()), true),
+            403
+        );
+
+        $validated = $request->validate([
+            'employment_status' => ['required', Rule::in(['contract', 'newbie', 'permanent'])],
+            'last_working_date' => ['nullable', 'date'],
+        ]);
+        if (
+            ! empty($validated['last_working_date'])
+            && $employee->hire_date
+            && Carbon::parse($validated['last_working_date'])->lt($employee->hire_date)
+        ) {
+            throw ValidationException::withMessages([
+                'last_working_date' => 'Tanggal terakhir kerja tidak boleh sebelum tanggal mulai kerja.',
+            ]);
+        }
+
+        $changes = ['employment_status' => $validated['employment_status']];
+        if ($request->has('last_working_date')) {
+            $changes['last_working_date'] = $validated['last_working_date'] ?? null;
+        }
+        $employee->update($changes);
+
+        return back()->with('success', 'Status kerja karyawan berhasil diperbarui.');
     }
 
     public function updateEmployeeStatus(Request $request, Employee $employee): RedirectResponse

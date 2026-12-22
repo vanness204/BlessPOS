@@ -140,7 +140,7 @@ class TenantManagementTest extends TestCase
         $this->actingAs($tenantOwner)
             ->get(route('account-users.index'))
             ->assertOk()
-            ->assertSee('Buat akun admin')
+            ->assertSee('Buat akun tenant / SPV')
             ->assertSee('Username');
 
         $this->post(route('account-users.store'), [
@@ -242,7 +242,7 @@ class TenantManagementTest extends TestCase
         $this->get('/dashboard')->assertOk();
     }
 
-    public function test_foodcourt_admin_can_only_manage_tenants_in_its_foodcourt(): void
+    public function test_foodcourt_admin_can_manage_tenants_across_foodcourts(): void
     {
         $this->seed();
         $admin = User::where('email', 'admin@blesspos.test')->firstOrFail();
@@ -271,20 +271,25 @@ class TenantManagementTest extends TestCase
             ->get('/tenants')
             ->assertOk()
             ->assertSee('Tenant Demo')
-            ->assertDontSee('Tenant Lain');
+            ->assertSee('Tenant Lain');
 
         $this->post(route('tenants.users.store', $otherTenant), [
             'name' => 'Akun Tidak Boleh',
+            'username' => 'akun-tenant-lain',
             'email' => 'outside@blesspos.test',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ])->assertNotFound();
+        ])->assertRedirect();
+        $this->assertDatabaseHas('users', [
+            'tenant_id' => $otherTenant->id,
+            'email' => 'outside@blesspos.test',
+        ]);
 
         $this->patch(route('tenants.status', $otherTenant), ['is_active' => 0])
-            ->assertNotFound();
+            ->assertRedirect();
         $this->assertDatabaseHas('tenants', [
             'id' => $otherTenant->id,
-            'is_active' => true,
+            'is_active' => false,
         ]);
     }
 }

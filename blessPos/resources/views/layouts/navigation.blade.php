@@ -1,9 +1,16 @@
 <aside class="fixed inset-y-0 left-0 z-40 hidden w-[220px] flex-col overflow-y-auto overscroll-contain bg-[#142d4e] text-white lg:flex" x-data="{ extra:false }">
-    <a href="{{ route('dashboard') }}" class="flex h-[68px] shrink-0 items-center gap-3 px-5">
+    @php($isTenantSupervisor = auth()->user()->role?->slug === 'tenant-supervisor')
+    <a href="{{ $isTenantSupervisor ? route('employees.index') : route('dashboard') }}" class="flex h-[68px] shrink-0 items-center gap-3 px-5">
         <x-application-logo class="h-9 w-9 rounded-lg object-contain" />
         <div><p class="text-base font-black leading-none">Bless POS</p><p class="mt-1 text-[9px] font-semibold text-[#b4ebd2]">ALL IN ONE SOLUTION</p></div>
     </a>
 
+    @if($isTenantSupervisor)
+        <div class="shrink-0 border-t border-white/10 px-3 pb-3 pt-3">
+            <p class="mb-2 px-3 text-[9px] font-bold uppercase tracking-widest text-[#85dbb7]">Menu Utama</p>
+            <a href="{{ route('employees.index') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold text-[#d8f6e8] hover:bg-white/10">Karyawan</a>
+        </div>
+    @else
     <div class="shrink-0 border-t border-white/10 px-3 pb-3 pt-3">
         <p class="mb-2 px-3 text-[9px] font-bold uppercase tracking-widest text-[#85dbb7]">Menu Utama</p>
         <a href="{{ route('dashboard') }}" class="mb-1 flex h-9 items-center gap-3 rounded-lg px-3 text-xs font-semibold {{ request()->routeIs('dashboard') ? 'bg-[#0d9488] text-white shadow-sm' : 'text-[#d8f6e8] hover:bg-white/10' }}">
@@ -62,6 +69,7 @@
             @endif
         </div>
     </div>
+    @endif
 
     <div class="mt-auto shrink-0 px-3 pb-4">
         @if(auth()->user()->role?->slug === 'tenant-owner')
@@ -82,13 +90,16 @@
 </aside>
 
 <nav class="sticky top-0 z-40 flex h-14 items-center border-b border-[#8fbeaa] bg-[#c2efdd] px-4 lg:hidden" x-data="{ open:false }">
-    <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-black text-[#0d766d]">
+    <a href="{{ $isTenantSupervisor ? route('employees.index') : route('dashboard') }}" class="flex items-center gap-2 font-black text-[#0d766d]">
         <x-application-logo class="h-8 w-8 rounded-md object-contain" />
         Bless POS
     </a>
     <button @click="open=!open" class="ml-auto rounded-lg border px-3 py-2">☰</button>
     <div x-show="open" class="absolute left-0 right-0 top-14 max-h-[calc(100vh_-_3.5rem)] overflow-y-auto border-b border-[#8fbeaa] bg-[#e7f7f0] p-3 shadow-lg">
         <div class="grid grid-cols-2 gap-2 text-sm">
+            @if($isTenantSupervisor)
+                <a href="{{ route('employees.index') }}" class="rounded-lg px-3 py-2">Karyawan</a>
+            @else
             <a href="{{ route('dashboard') }}" class="rounded-lg px-3 py-2">Dashboard</a>
         <details class="col-span-2 rounded-lg border border-[#b4ebd2] px-3 py-2">
             <summary class="cursor-pointer font-semibold">Data Master</summary>
@@ -128,6 +139,7 @@
             @if(in_array(auth()->user()->role?->slug, ['bless-pos-super-admin', 'foodcourt-owner-admin']))
                 <a href="{{ route('subscription-plans.index') }}" class="rounded-lg px-3 py-2">Kelola Paket Langganan</a>
                 <a href="{{ route('subscription-payments.index') }}" class="rounded-lg px-3 py-2">Verifikasi Pembayaran</a>
+            @endif
             @endif
             <form method="POST" action="{{ route('logout') }}" class="col-span-2">
                 @csrf

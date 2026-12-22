@@ -1,4 +1,5 @@
 <x-app-layout>
+    @php($isTenantOwner = auth()->user()->role?->slug === 'tenant-owner')
     <x-slot name="header"><div><p class="text-xs text-slate-500">Pelanggan dan relasi</p><h1 class="text-xl font-black text-slate-900">CRM Pelanggan</h1></div></x-slot>
     @if($errors->any())<div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
     <div class="grid gap-6 lg:grid-cols-[360px_1fr]">
@@ -6,7 +7,7 @@
             @csrf
             <h2 class="mb-4 font-bold">Tambah Pelanggan</h2>
             <div class="space-y-3">
-                @if(!auth()->user()->tenant_id)
+                @if(!$isTenantOwner)
                     <select name="tenant_id" required class="w-full rounded-lg border-slate-300">
                         <option value="">Pilih tenant</option>
                         @foreach($tenants as $tenant)<option value="{{ $tenant->id }}" @selected(old('tenant_id') == $tenant->id)>{{ $tenant->name }}</option>@endforeach
@@ -17,7 +18,7 @@
                 <input name="email" type="email" value="{{ old('email') }}" maxlength="255" placeholder="Email" class="w-full rounded-lg border-slate-300">
                 <textarea name="address" maxlength="2000" placeholder="Alamat" class="w-full rounded-lg border-slate-300">{{ old('address') }}</textarea>
             </div>
-            <button @disabled(!auth()->user()->tenant_id && $tenants->isEmpty()) class="mt-4 w-full rounded-lg bg-violet-700 px-4 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Simpan Pelanggan</button>
+            <button @disabled(!$isTenantOwner && $tenants->isEmpty()) class="mt-4 w-full rounded-lg bg-violet-700 px-4 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Simpan Pelanggan</button>
         </form>
         <div class="overflow-x-auto rounded-2xl border bg-white">
             <table class="w-full text-left text-sm">

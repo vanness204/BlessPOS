@@ -24,6 +24,7 @@ class EmployeeExportTest extends TestCase
             'position' => 'Kasir',
             'phone' => '08123456789',
             'hire_date' => today()->toDateString(),
+            'employment_status' => 'contract',
             'is_active' => true,
         ]);
         Employee::create([
@@ -77,6 +78,9 @@ class EmployeeExportTest extends TestCase
             $cashierRow = $employeeRows['Karyawan Sendiri'];
             $baristaRow = $employeeRows['Barista Sendiri'];
             $this->assertSame('Kasir', $sheet->getCell('C'.$cashierRow)->getValue());
+            $this->assertSame('Mulai Kerja', $sheet->getCell('E1')->getValue());
+            $this->assertSame('Terakhir Kerja', $sheet->getCell('F1')->getValue());
+            $this->assertSame('Kontrak', $sheet->getCell('G'.$cashierRow)->getValue());
             $this->assertSame('D1FAE5', $sheet->getStyle('A'.$cashierRow)->getFill()->getStartColor()->getRGB());
             $this->assertSame('D1FAE5', $sheet->getStyle('F'.$cashierRow)->getFill()->getStartColor()->getRGB());
             $this->assertSame('Barista', $sheet->getCell('C'.$baristaRow)->getValue());
