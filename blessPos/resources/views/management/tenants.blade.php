@@ -56,7 +56,7 @@
                                 <div class="space-y-1">
                                     @forelse($tenant->users as $tenantUser)
                                         <p class="text-xs {{ $tenantUser->is_active ? 'text-slate-700' : 'text-red-600' }}">
-                                            {{ $tenantUser->email }}
+                                            {{ $tenantUser->username ?: $tenantUser->email }} · {{ $tenantUser->email }}
                                             @unless($tenantUser->is_active)
                                                 <span>(nonaktif)</span>
                                             @endunless
@@ -72,6 +72,7 @@
                                     <form method="POST" action="{{ route('tenants.users.store', $tenant) }}" class="mt-3 min-w-56 space-y-2">
                                         @csrf
                                         <input name="name" required placeholder="Nama pengguna" class="w-full rounded-lg border-slate-300 text-xs">
+                                        <input name="username" required minlength="3" maxlength="50" pattern="[A-Za-z0-9_-]+" autocomplete="username" placeholder="Username login" class="w-full rounded-lg border-slate-300 text-xs">
                                         <input name="email" type="email" required placeholder="Email login" class="w-full rounded-lg border-slate-300 text-xs">
                                         <input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password (min. 8 karakter)" class="w-full rounded-lg border-slate-300 text-xs">
                                         <input name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" placeholder="Ulangi password" class="w-full rounded-lg border-slate-300 text-xs">

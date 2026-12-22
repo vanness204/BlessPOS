@@ -15,6 +15,22 @@ class ReceiptPrintService {
     BuildContext context,
     ReceiptData receipt,
   ) async {
+    await _showPrintOptions(context, receipt, kitchenTicket: false);
+  }
+
+  static Future<void> showKitchenTicketOptions(
+    BuildContext context,
+    ReceiptData ticket,
+  ) async {
+    await _showPrintOptions(context, ticket, kitchenTicket: true);
+  }
+
+  static Future<void> _showPrintOptions(
+    BuildContext context,
+    ReceiptData receipt, {
+    required bool kitchenTicket,
+  }) async {
+    final documentLabel = kitchenTicket ? 'tiket dapur' : 'struk';
     try {
       final method = await showModalBottomSheet<String>(
         context: context,
@@ -38,13 +54,17 @@ class ReceiptPrintService {
       if (method == null || !context.mounted) return;
 
       final printed = method == 'pdf'
-          ? await _printPdf(receipt)
-          : await _printBluetooth(context, receipt);
+          ? await _printPdf(receipt, kitchenTicket: kitchenTicket)
+          : await _printBluetooth(
+              context,
+              receipt,
+              kitchenTicket: kitchenTicket,
+            );
       if (!context.mounted) return;
       if (!printed) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Proses cetak dibatalkan atau tidak tersedia.'),
+            content: Text('Pemilihan printer dibatalkan atau tidak tersedia.'),
           ),
         );
         return;
@@ -54,8 +74,8 @@ class ReceiptPrintService {
         SnackBar(
           content: Text(
             method == 'pdf'
-                ? 'Dialog cetak struk dibuka.'
-                : 'Struk berhasil dikirim ke printer.',
+                ? 'Dialog cetak $documentLabel dibuka.'
+                : '${_capitalize(documentLabel)} berhasil dikirim ke printer.',
           ),
         ),
       );
@@ -63,73 +83,137 @@ class ReceiptPrintService {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Struk tidak dapat dicetak: $error'),
+          content: Text(
+            '${_capitalize(documentLabel)} tidak dapat dicetak: $error',
+          ),
           backgroundColor: Colors.red,
         ),
       );
     }
   }
 
-  static Future<bool> _printPdf(ReceiptData receipt) async {
+  static String _capitalize(String value) =>
+      '${value[0].toUpperCase()}${value.substring(1)}';
+
+  static Future<bool> _printPdf(
+    ReceiptData receipt, {
+    required bool kitchenTicket,
+  }) async {
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
-        build: (context) => [
-          pw.Center(
-            child: pw.Text(
-              receipt.outletName,
-              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-          pw.SizedBox(height: 8),
-          pw.Center(child: pw.Text('STRUK TRANSAKSI')),
-          pw.SizedBox(height: 16),
-          pw.Text('No. transaksi: ${receipt.invoiceNumber}'),
-          pw.Text('Waktu: ${receipt.soldAt}'),
-          pw.Text('Kasir: ${receipt.cashierName}'),
-          if (receipt.pendingSync) pw.Text('Status: Menunggu sinkronisasi'),
-          pw.Divider(),
-          ...receipt.items.map(
-            (item) => pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(vertical: 4),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('${item.name} x${item.quantity}'),
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text(formatReceiptMoney(item.unitPrice)),
-                      pw.Text(formatReceiptMoney(item.total)),
-                    ],
-                  ),
-                ],
+        build: (context) {
+          if (kitchenTicket) return _kitchenPdfContent(receipt);
+          return [
+            pw.Center(
+              child: pw.Text(
+                receipt.outletName,
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
             ),
-          ),
-          pw.Divider(),
-          _pdfAmount('Total', receipt.total, bold: true),
-          _pdfAmount(
-            'Metode pembayaran',
-            null,
-            textValue: receipt.paymentMethod,
-          ),
-          if (receipt.referenceNumber != null)
-            _pdfAmount('Referensi', null, textValue: receipt.referenceNumber!),
-          _pdfAmount('Dibayar', receipt.paid),
-          _pdfAmount('Kembalian', receipt.change),
-          pw.SizedBox(height: 24),
-          pw.Center(child: pw.Text('Terima kasih')),
-        ],
+            pw.SizedBox(height: 8),
+            pw.Center(child: pw.Text('STRUK TRANSAKSI')),
+            pw.SizedBox(height: 16),
+            pw.Text('No. transaksi: ${receipt.invoiceNumber}'),
+            pw.Text('Waktu: ${receipt.soldAt}'),
+            pw.Text('Kasir: ${receipt.cashierName}'),
+            if (receipt.pendingSync) pw.Text('Status: Menunggu sinkronisasi'),
+            pw.Divider(),
+            ...receipt.items.map(
+              (item) => pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(vertical: 4),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('${item.name} x${item.quantity}'),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text(formatReceiptMoney(item.unitPrice)),
+                        pw.Text(formatReceiptMoney(item.total)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            pw.Divider(),
+            _pdfAmount('Total', receipt.total, bold: true),
+            _pdfAmount(
+              'Metode pembayaran',
+              null,
+              textValue: receipt.paymentMethod,
+            ),
+            if (receipt.referenceNumber != null)
+              _pdfAmount(
+                'Referensi',
+                null,
+                textValue: receipt.referenceNumber!,
+              ),
+            _pdfAmount('Dibayar', receipt.paid),
+            _pdfAmount('Kembalian', receipt.change),
+            pw.SizedBox(height: 24),
+            pw.Center(child: pw.Text('Terima kasih')),
+          ];
+        },
       ),
     );
     return Printing.layoutPdf(
       onLayout: (_) async => document.save(),
-      name: 'Struk-${receipt.invoiceNumber}.pdf',
+      name:
+          '${kitchenTicket ? 'Tiket-Dapur' : 'Struk'}-${receipt.invoiceNumber}.pdf',
     );
   }
+
+  static List<pw.Widget> _kitchenPdfContent(ReceiptData ticket) => [
+    pw.Center(
+      child: pw.Text(
+        ticket.outletName,
+        style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+      ),
+    ),
+    pw.SizedBox(height: 8),
+    pw.Center(
+      child: pw.Text(
+        'TIKET DAPUR',
+        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+      ),
+    ),
+    pw.SizedBox(height: 16),
+    pw.Text(
+      'No. transaksi: ${ticket.invoiceNumber}',
+      style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+    ),
+    pw.Text('Waktu: ${ticket.soldAt}'),
+    pw.Text('Kasir: ${ticket.cashierName}'),
+    if (ticket.pendingSync) pw.Text('Status: Menunggu sinkronisasi'),
+    pw.Divider(),
+    ...ticket.items.map(
+      (item) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 7),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              '${item.name} x${item.quantity}',
+              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
+            ),
+            if (item.note?.trim().isNotEmpty == true)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 12, top: 3),
+                child: pw.Text('Catatan: ${item.note}'),
+              ),
+          ],
+        ),
+      ),
+    ),
+    pw.Divider(),
+  ];
 
   static pw.Widget _pdfAmount(
     String label,
@@ -154,8 +238,9 @@ class ReceiptPrintService {
 
   static Future<bool> _printBluetooth(
     BuildContext context,
-    ReceiptData receipt,
-  ) async {
+    ReceiptData receipt, {
+    required bool kitchenTicket,
+  }) async {
     if (Platform.isAndroid) {
       final permission = await Permission.bluetoothConnect.request();
       if (!permission.isGranted) {
@@ -189,9 +274,13 @@ class ReceiptPrintService {
       throw StateError('Tidak dapat terhubung ke printer yang dipilih.');
     }
     try {
-      final bytes = await _escPosBytes(receipt, selection.paperSize);
+      final bytes = await _escPosBytes(
+        receipt,
+        selection.paperSize,
+        kitchenTicket: kitchenTicket,
+      );
       final printed = await PrintBluetoothThermal.writeBytes(bytes);
-      if (!printed) throw StateError('Printer menolak data struk.');
+      if (!printed) throw StateError('Printer menolak data cetak.');
       return true;
     } finally {
       await PrintBluetoothThermal.disconnect;
@@ -200,12 +289,60 @@ class ReceiptPrintService {
 
   static Future<List<int>> _escPosBytes(
     ReceiptData receipt,
-    PaperSize paperSize,
-  ) async {
+    PaperSize paperSize, {
+    required bool kitchenTicket,
+  }) async {
     final profile = await CapabilityProfile.load();
     final generator = Generator(paperSize, profile);
     final bytes = <int>[];
     bytes.addAll(generator.reset());
+    if (kitchenTicket) {
+      bytes.addAll(
+        generator.text(
+          'TIKET DAPUR',
+          styles: const PosStyles(
+            align: PosAlign.center,
+            bold: true,
+            height: PosTextSize.size2,
+            width: PosTextSize.size2,
+          ),
+        ),
+      );
+      bytes.addAll(
+        generator.text(
+          receipt.outletName,
+          styles: const PosStyles(align: PosAlign.center, bold: true),
+        ),
+      );
+      bytes.addAll(
+        generator.text(
+          receipt.invoiceNumber,
+          styles: const PosStyles(bold: true),
+        ),
+      );
+      bytes.addAll(generator.text('Waktu: ${receipt.soldAt}'));
+      bytes.addAll(generator.text('Kasir: ${receipt.cashierName}'));
+      if (receipt.pendingSync) {
+        bytes.addAll(generator.text('Status: Menunggu sinkronisasi'));
+      }
+      bytes.addAll(generator.hr());
+      for (final item in receipt.items) {
+        bytes.addAll(
+          generator.text(
+            '${item.name} x${item.quantity}',
+            styles: const PosStyles(bold: true, height: PosTextSize.size2),
+          ),
+        );
+        if (item.note?.trim().isNotEmpty == true) {
+          bytes.addAll(generator.text('Catatan: ${item.note}'));
+        }
+      }
+      bytes.addAll(generator.hr());
+      bytes.addAll(generator.feed(3));
+      bytes.addAll(generator.cut());
+      return bytes;
+    }
+
     bytes.addAll(
       generator.text(
         receipt.outletName,

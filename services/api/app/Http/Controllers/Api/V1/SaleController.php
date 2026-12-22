@@ -27,13 +27,17 @@ class SaleController extends Controller
             $data['outlet_id'] = $transaction->tenant_id;
             $data['grand_total'] = $transaction->total;
             $data['sold_at'] = $transaction->created_at;
+            $itemColumns = [
+                'id', 'product_id', 'product_name', 'quantity',
+                'unit_price', 'subtotal',
+            ];
+            if (Schema::hasColumn('transaction_items', 'note')) {
+                $itemColumns[] = 'note';
+            }
             $data['items'] = DB::table('transaction_items')
                 ->where('transaction_id', $transaction->id)
                 ->orderBy('id')
-                ->get([
-                    'id', 'product_id', 'product_name', 'quantity',
-                    'unit_price', 'subtotal',
-                ]);
+                ->get($itemColumns);
 
             return response()->json(['success' => true, 'data' => $data]);
         }
@@ -45,15 +49,19 @@ class SaleController extends Controller
         abort_if(! $saleRecord, 404, 'Transaksi tidak ditemukan.');
 
         $data = (array) $saleRecord;
+        $itemColumns = [
+            'id', 'product_id', 'product_variant_id', 'product_name',
+            'variant_name', 'quantity', 'unit_price', 'discount_amount',
+            'tax_amount', 'subtotal', 'total',
+        ];
+        if (Schema::hasColumn('sale_items', 'note')) {
+            $itemColumns[] = 'note';
+        }
         $data['items'] = DB::table('sale_items')
             ->where('sale_id', $saleRecord->id)
             ->where('tenant_id', $tenantId)
             ->orderBy('id')
-            ->get([
-                'id', 'product_id', 'product_variant_id', 'product_name',
-                'variant_name', 'quantity', 'unit_price', 'discount_amount',
-                'tax_amount', 'subtotal', 'total',
-            ]);
+            ->get($itemColumns);
         $data['payments'] = DB::table('sale_payments')
             ->where('sale_id', $saleRecord->id)
             ->where('tenant_id', $tenantId)
@@ -114,7 +122,12 @@ class SaleController extends Controller
             'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.variant_id' => ['required', 'integer', 'exists:product_variants,id'],
+            'items.*.variant_id' => [
+                'nullable',
+                Rule::requiredIf(fn () => ! $request->filled('qr_order_id')),
+                'integer',
+                'exists:product_variants,id',
+            ],
             'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
             'items.*.note' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'string', 'max:50'],
@@ -135,6 +148,7 @@ class SaleController extends Controller
             'local_id' => ['nullable', 'string', 'max:100'],
             'device_identifier' => ['nullable', 'string', 'max:100'],
             'table_session_id' => ['nullable', 'integer'],
+            'qr_order_id' => ['nullable', 'integer'],
         ]);
 
         $tenantId = $request->user()->tenant_id;
@@ -149,6 +163,50 @@ class SaleController extends Controller
                 ->where('status', 'active')
                 ->exists();
             abort_unless($employeeExists, 422, 'Karyawan tidak terdaftar pada outlet ini.');
+        }
+
+        $qrOrderId = isset($validated['qr_order_id']) ? (int) $validated['qr_order_id'] : null;
+        if ($qrOrderId !== null) {
+            $qrOrder = $this->qrOrderForPayment($qrOrderId, (int) $tenantId, (int) $outlet->id);
+            $alreadyPaid = $this->paidQrOrderResponse($qrOrder, (int) $tenantId);
+            if ($alreadyPaid) {
+                return $alreadyPaid;
+            }
+
+            $qrItems = DB::table('customer_qr_order_items')
+                ->where('customer_qr_order_id', $qrOrderId)
+                ->orderBy('id')
+                ->get();
+            $validated['items'] = $qrItems->map(function ($item) use ($tenantId, $outlet) {
+                abort_if(! $item->product_id, 422, 'Produk pesanan QR tidak valid.');
+                $variant = DB::table('product_variants')
+                    ->where('product_id', $item->product_id)
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at')
+                    ->whereExists(function ($query) use ($tenantId, $outlet, $item) {
+                        $query->selectRaw('1')
+                            ->from('outlet_product_prices')
+                            ->whereColumn('outlet_product_prices.product_variant_id', 'product_variants.id')
+                            ->where('outlet_product_prices.tenant_id', $tenantId)
+                            ->where('outlet_product_prices.outlet_id', $outlet->id)
+                            ->where('outlet_product_prices.is_active', true);
+                    })
+                    ->orderBy('id')
+                    ->first();
+                abort_if(! $variant, 422, 'Produk pesanan QR tidak tersedia pada outlet ini.');
+
+                return [
+                    'product_id' => (int) $item->product_id,
+                    'variant_id' => (int) $variant->id,
+                    'quantity' => (float) $item->quantity,
+                    'note' => $item->note ?? null,
+                    'unit_price' => (float) $item->unit_price,
+                ];
+            })->all();
+            abort_if(count($validated['items']) === 0, 422, 'Pesanan QR tidak memiliki item.');
+            $validated['table_session_id'] = $qrOrder->table_session_id;
+            $validated['discount_amount'] = 0;
         }
 
         if (! empty($validated['local_id'])) {
@@ -193,7 +251,9 @@ class SaleController extends Controller
                 ]);
             }
 
-            $item['unit_price'] = (float) $price->selling_price;
+            $item['unit_price'] = $qrOrderId !== null
+                ? (float) $item['unit_price']
+                : (float) $price->selling_price;
             $item['unit_cost'] = (float) ($price->cost_price ?? 0);
             $item['product_name'] = $product->name;
             $item['variant_name'] = $variant->name;
@@ -228,14 +288,22 @@ class SaleController extends Controller
             $discount += $giftAmount;
         }
         $grandTotal = max(0, $subtotal - $discount);
+        if ($qrOrderId !== null && abs($grandTotal - (float) $qrOrder->total_amount) > 0.01) {
+            throw ValidationException::withMessages([
+                'qr_order_id' => 'Total item pesanan QR tidak sesuai dengan total pesanan.',
+            ]);
+        }
         $paidAmount = (float) $validated['paid_amount'];
         if ($paidAmount < $grandTotal) {
             throw ValidationException::withMessages(['paid_amount' => 'Jumlah pembayaran kurang dari total transaksi.']);
         }
 
-        $sale = DB::transaction(function () use ($validated, $pricedItems, $tenantId, $outlet, $subtotal, $discount, $grandTotal, $paidAmount, $request) {
+        $sale = DB::transaction(function () use ($validated, $pricedItems, $tenantId, $outlet, $subtotal, $discount, $grandTotal, $paidAmount, $request, $qrOrderId) {
+            $qrOrder = $qrOrderId === null
+                ? null
+                : $this->lockQrOrderForPayment($qrOrderId, (int) $tenantId, (int) $outlet->id);
             $tableSession = $this->tableSessionForSale(
-                $validated['table_session_id'] ?? null,
+                $qrOrder?->table_session_id ?? ($validated['table_session_id'] ?? null),
                 $tenantId,
                 (int) $outlet->id
             );
@@ -433,6 +501,15 @@ class SaleController extends Controller
                 ]);
             }
 
+            if ($qrOrderId !== null) {
+                DB::table('customer_qr_orders')->where('id', $qrOrderId)->update([
+                    'payment_status' => 'paid',
+                    'transaction_id' => $saleId,
+                    'paid_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
             return DB::table('sales')->where('id', $saleId)->first();
         });
 
@@ -465,6 +542,7 @@ class SaleController extends Controller
             'local_id' => ['nullable', 'string', 'max:100'],
             'device_identifier' => ['nullable', 'string', 'max:100'],
             'table_session_id' => ['nullable', 'integer'],
+            'qr_order_id' => ['nullable', 'integer'],
         ]);
 
         $tenantId = (int) $request->user()->tenant_id;
@@ -482,6 +560,18 @@ class SaleController extends Controller
             );
         }
 
+        $qrOrderId = isset($validated['qr_order_id']) ? (int) $validated['qr_order_id'] : null;
+        $qrOrder = null;
+        if ($qrOrderId !== null) {
+            $qrOrder = $this->qrOrderForPayment($qrOrderId, $tenantId, (int) $validated['outlet_id']);
+            $alreadyPaid = $this->paidQrOrderResponse($qrOrder, $tenantId);
+            if ($alreadyPaid) {
+                return $alreadyPaid;
+            }
+            $validated['table_session_id'] = $qrOrder->table_session_id;
+            $validated['discount_amount'] = 0;
+        }
+
         if (! empty($validated['local_id'])) {
             $existing = DB::table('transactions')
                 ->where('tenant_id', $tenantId)
@@ -497,17 +587,39 @@ class SaleController extends Controller
             }
         }
 
-        $transaction = DB::transaction(function () use ($validated, $tenantId, $request) {
+        $transaction = DB::transaction(function () use ($validated, $tenantId, $request, $qrOrderId) {
+            $qrOrder = $qrOrderId === null
+                ? null
+                : $this->lockQrOrderForPayment($qrOrderId, $tenantId, (int) $validated['outlet_id']);
             $tableSession = $this->tableSessionForSale(
-                $validated['table_session_id'] ?? null,
+                $qrOrder?->table_session_id ?? ($validated['table_session_id'] ?? null),
                 $tenantId,
                 (int) $validated['outlet_id']
             );
             $pricedItems = [];
             $subtotal = 0.0;
             $requestedQuantities = [];
+            $orderItems = $qrOrderId === null
+                ? null
+                : DB::table('customer_qr_order_items')
+                    ->where('customer_qr_order_id', $qrOrderId)
+                    ->orderBy('id')
+                    ->get();
+            $checkoutItems = $orderItems === null
+                ? $validated['items']
+                : $orderItems->map(function ($item) {
+                    abort_if(! $item->product_id, 422, 'Produk pesanan QR tidak valid.');
 
-            foreach ($validated['items'] as $item) {
+                    return [
+                        'product_id' => (int) $item->product_id,
+                        'quantity' => (int) $item->quantity,
+                        'note' => $item->note ?? null,
+                        'unit_price' => (float) $item->unit_price,
+                    ];
+                })->all();
+            abort_if($qrOrderId !== null && count($checkoutItems) === 0, 422, 'Pesanan QR tidak memiliki item.');
+
+            foreach ($checkoutItems as $item) {
                 $product = DB::table('products')
                     ->where('id', $item['product_id'])
                     ->where('tenant_id', $tenantId)
@@ -529,7 +641,9 @@ class SaleController extends Controller
                 }
                 $requestedQuantities[$product->id] = $alreadyRequested + $item['quantity'];
 
-                $unitPrice = (float) $product->selling_price;
+                $unitPrice = $qrOrderId !== null
+                    ? (float) $item['unit_price']
+                    : (float) $product->selling_price;
                 $lineSubtotal = $unitPrice * $item['quantity'];
                 $subtotal += $lineSubtotal;
                 $pricedItems[] = [
@@ -543,6 +657,11 @@ class SaleController extends Controller
 
             $discount = (float) ($validated['discount_amount'] ?? 0);
             $total = max(0, $subtotal - $discount);
+            if ($qrOrder !== null && abs($total - (float) $qrOrder->total_amount) > 0.01) {
+                throw ValidationException::withMessages([
+                    'qr_order_id' => 'Total item pesanan QR tidak sesuai dengan total pesanan.',
+                ]);
+            }
             $paidAmount = (float) $validated['paid_amount'];
             if ($paidAmount < $total) {
                 throw ValidationException::withMessages([
@@ -605,6 +724,15 @@ class SaleController extends Controller
                 ]);
             }
 
+            if ($qrOrderId !== null) {
+                DB::table('customer_qr_orders')->where('id', $qrOrderId)->update([
+                    'payment_status' => 'paid',
+                    'transaction_id' => $transactionId,
+                    'paid_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
             return DB::table('transactions')->where('id', $transactionId)->first();
         });
 
@@ -613,6 +741,82 @@ class SaleController extends Controller
             'message' => 'Transaksi berhasil disimpan.',
             'data' => $transaction,
         ], 201);
+    }
+
+    private function qrOrderForPayment(int $orderId, int $tenantId, int $outletId): object
+    {
+        $this->assertQrPaymentSchema();
+        $order = DB::table('customer_qr_orders')
+            ->where('id', $orderId)
+            ->where('tenant_id', $tenantId)
+            ->first();
+        abort_if(! $order, 404, 'Pesanan QR tidak ditemukan.');
+        $this->assertQrOrderOutlet($order, $tenantId, $outletId);
+        abort_if($order->status === 'rejected', 422, 'Pesanan QR yang ditolak tidak dapat dibayar.');
+
+        return $order;
+    }
+
+    private function paidQrOrderResponse(object $order, int $tenantId): ?JsonResponse
+    {
+        if ($order->payment_status !== 'paid') {
+            return null;
+        }
+
+        $transactionId = (int) ($order->transaction_id ?? 0);
+        abort_if($transactionId === 0, 409, 'Pesanan QR sudah dibayar tetapi transaksi tidak ditemukan.');
+        $table = Schema::hasTable('sales') ? 'sales' : 'transactions';
+        $transaction = DB::table($table)
+            ->where('id', $transactionId)
+            ->where('tenant_id', $tenantId)
+            ->first();
+        abort_if(! $transaction, 409, 'Transaksi untuk pesanan QR tidak ditemukan.');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pesanan QR sudah dibayar.',
+            'data' => $transaction,
+        ]);
+    }
+
+    private function lockQrOrderForPayment(int $orderId, int $tenantId, int $outletId): object
+    {
+        $order = DB::table('customer_qr_orders')
+            ->where('id', $orderId)
+            ->where('tenant_id', $tenantId)
+            ->lockForUpdate()
+            ->first();
+        abort_if(! $order, 404, 'Pesanan QR tidak ditemukan.');
+        $this->assertQrOrderOutlet($order, $tenantId, $outletId);
+        abort_if($order->payment_status === 'paid', 409, 'Pesanan QR sudah dibayar.');
+        abort_if($order->status === 'rejected', 422, 'Pesanan QR yang ditolak tidak dapat dibayar.');
+
+        return $order;
+    }
+
+    private function assertQrOrderOutlet(object $order, int $tenantId, int $outletId): void
+    {
+        $tableQuery = DB::table('dining_tables')
+            ->where('id', $order->dining_table_id)
+            ->where('tenant_id', $tenantId);
+        if (Schema::hasColumn('dining_tables', 'outlet_id')) {
+            $tableQuery->where(function ($query) use ($outletId) {
+                $query->whereNull('outlet_id')->orWhere('outlet_id', $outletId);
+            });
+        }
+        abort_unless($tableQuery->exists(), 404, 'Pesanan QR tidak ditemukan di outlet ini.');
+    }
+
+    private function assertQrPaymentSchema(): void
+    {
+        abort_unless(
+            Schema::hasTable('customer_qr_orders') &&
+                Schema::hasColumn('customer_qr_orders', 'payment_status') &&
+                Schema::hasColumn('customer_qr_orders', 'transaction_id') &&
+                Schema::hasColumn('customer_qr_orders', 'paid_at'),
+            501,
+            'Jalankan migration pembayaran pesanan QR terlebih dahulu.'
+        );
     }
 
     private function tableSessionForSale(?int $sessionId, int $tenantId, int $outletId): ?object

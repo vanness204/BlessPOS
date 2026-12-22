@@ -8,7 +8,6 @@ import 'package:mobile_desktop/features/auth/presentation/pages/connection_setti
 
 const navy = Color(0xFF142D4E);
 const teal = Color(0xFF0D9488);
-const pageBg = Color(0xFFF4F7FA);
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -18,26 +17,26 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final emailController = TextEditingController();
+  final usernameController = TextEditingController();
   final passwordController = TextEditingController();
 
   bool obscurePassword = true;
 
   @override
   void dispose() {
-    emailController.dispose();
+    usernameController.dispose();
     passwordController.dispose();
     super.dispose();
   }
 
   Future<void> login() async {
-    final email = emailController.text.trim();
+    final username = usernameController.text.trim();
     final password = passwordController.text;
 
-    if (email.isEmpty || password.isEmpty) {
+    if (username.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Email dan password wajib diisi.'),
+          content: Text('Username/email dan password wajib diisi.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -51,7 +50,10 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     try {
-      final result = await ApiClient.login(email: email, password: password);
+      final result = await ApiClient.login(
+        identifier: username,
+        password: password,
+      );
       final data = result['data'] as Map<String, dynamic>;
       final user = data['user'] as Map<String, dynamic>;
       final tenant = user['tenant'];
@@ -97,7 +99,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: pageBg,
+      backgroundColor: brandCardSurface,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -112,9 +114,22 @@ class _LoginPageState extends State<LoginPage> {
               );
             }
 
-            return SingleChildScrollView(
-              child: Column(
-                children: [_buildMobileBrand(), _buildLoginPanel()],
+            return BrandPageBackground(
+              child: Container(
+                width: double.infinity,
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Column(
+                    children: [
+                      _buildMobileBrand(),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: _buildLoginPanel(isMobile: true),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             );
           },
@@ -172,7 +187,7 @@ class _LoginPageState extends State<LoginPage> {
     final isCompact = MediaQuery.sizeOf(context).width < 360;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 35),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
       decoration: const BoxDecoration(
         gradient: brandGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
@@ -181,18 +196,18 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           _buildLogo(
             light: true,
-            logoSize: isCompact ? 42 : 55,
-            spacing: isCompact ? 10 : 15,
-            titleFontSize: isCompact ? 19 : 24,
-            subtitleFontSize: isCompact ? 10 : 12,
+            logoSize: isCompact ? 40 : 48,
+            spacing: 11,
+            titleFontSize: isCompact ? 19 : 22,
+            subtitleFontSize: isCompact ? 10 : 11,
           ),
-          const SizedBox(height: 25),
+          const SizedBox(height: 21),
           const Text(
             'Kelola Bisnis Lebih Mudah',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white,
-              fontSize: 25,
+              fontSize: 23,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -275,11 +290,27 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // PANEL LOGIN
-  Widget _buildLoginPanel() {
+  Widget _buildLoginPanel({bool isMobile = false}) {
     return Container(
       width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 35, vertical: 35),
+      decoration: BoxDecoration(
+        color: isMobile ? brandCardSurface : Colors.white,
+        borderRadius: isMobile ? BorderRadius.circular(24) : BorderRadius.zero,
+        border: isMobile ? Border.all(color: const Color(0xFFD5E7E4)) : null,
+        boxShadow: isMobile
+            ? [
+                BoxShadow(
+                  color: navy.withValues(alpha: 0.08),
+                  blurRadius: 28,
+                  offset: const Offset(0, 12),
+                ),
+              ]
+            : null,
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 22 : 35,
+        vertical: isMobile ? 25 : 35,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
@@ -287,24 +318,26 @@ class _LoginPageState extends State<LoginPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(child: const BlessPosLogo(size: 75)),
-              const SizedBox(height: 18),
-              const Text(
-                'BLESS POS',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: navy,
-                  fontSize: 29,
-                  fontWeight: FontWeight.bold,
+              if (!isMobile) ...[
+                const Center(child: BlessPosLogo(size: 75)),
+                const SizedBox(height: 18),
+                const Text(
+                  'BLESS POS',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: navy,
+                    fontSize: 29,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Sistem Kasir dan Manajemen Bisnis',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
-              ),
-              const SizedBox(height: 42),
+                const SizedBox(height: 5),
+                const Text(
+                  'Sistem Kasir dan Manajemen Bisnis',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                ),
+                const SizedBox(height: 42),
+              ],
               const Text(
                 'Selamat Datang!',
                 style: TextStyle(
@@ -313,7 +346,7 @@ class _LoginPageState extends State<LoginPage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: isMobile ? 6 : 8),
               const Text(
                 'Silakan masuk ke akun Bless POS Anda.',
                 style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
@@ -326,27 +359,31 @@ class _LoginPageState extends State<LoginPage> {
                   label: const Text('Atur koneksi server'),
                 ),
               ),
-              const SizedBox(height: 30),
+              SizedBox(height: isMobile ? 16 : 30),
 
-              _fieldLabel('Email'),
+              _fieldLabel('Username atau Email'),
               const SizedBox(height: 9),
               TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
+                controller: usernameController,
+                keyboardType: TextInputType.text,
                 textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                autocorrect: false,
+                enableSuggestions: false,
                 decoration: _inputDecoration(
-                  'Masukkan email Anda',
-                  Icons.email_outlined,
+                  'Masukkan username atau email',
+                  Icons.person_outline,
                 ),
               ),
 
-              const SizedBox(height: 22),
+              SizedBox(height: isMobile ? 18 : 22),
 
               _fieldLabel('Password'),
               const SizedBox(height: 9),
               TextField(
                 controller: passwordController,
                 obscureText: obscurePassword,
+                autofillHints: const [AutofillHints.password],
                 onSubmitted: (_) => login(),
                 decoration:
                     _inputDecoration(
@@ -354,22 +391,20 @@ class _LoginPageState extends State<LoginPage> {
                       Icons.lock_outline,
                     ).copyWith(
                       suffixIcon: IconButton(
+                        tooltip: obscurePassword
+                            ? 'Tampilkan password'
+                            : 'Sembunyikan password',
                         onPressed: () {
                           setState(() {
                             obscurePassword = !obscurePassword;
                           });
                         },
-                        icon: Icon(
-                          obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          color: Colors.blueGrey,
-                        ),
+                        icon: _PasswordBuddyIcon(isVisible: !obscurePassword),
                       ),
                     ),
               ),
 
-              const SizedBox(height: 30),
+              SizedBox(height: isMobile ? 23 : 30),
 
               BrandGradientButton(
                 height: 55,
@@ -385,10 +420,10 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
 
-              const SizedBox(height: 35),
+              SizedBox(height: isMobile ? 20 : 35),
 
               const Text(
-                'Bless POS Â© 2026',
+                'BLESS POS | 2026',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
               ),
@@ -415,7 +450,7 @@ class _LoginPageState extends State<LoginPage> {
       hintText: hint,
       prefixIcon: Icon(icon, color: navy),
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: const Color(0xFFB6E7D5),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -428,6 +463,99 @@ class _LoginPageState extends State<LoginPage> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: teal, width: 1.5),
+      ),
+    );
+  }
+}
+
+class _PasswordBuddyIcon extends StatelessWidget {
+  const _PasswordBuddyIcon({required this.isVisible});
+
+  final bool isVisible;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: AnimatedRotation(
+        turns: isVisible ? -0.035 : 0.035,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              top: 3,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                transform: Matrix4.translationValues(0, isVisible ? -2 : 0, 0),
+                width: 18,
+                height: 19,
+                decoration: BoxDecoration(
+                  border: Border.all(color: navy, width: 2.4),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 14,
+              child: Container(
+                width: 29,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF8B5CF6),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: const Color(0xFF6D48C7), width: 1),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 19,
+              left: 10,
+              right: 10,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [_eye(), _eye()],
+              ),
+            ),
+            Positioned(
+              top: 29,
+              child: Container(
+                width: 6,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF312E81),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _eye() {
+    return Container(
+      width: 7,
+      height: 7,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      child: AnimatedAlign(
+        alignment: isVisible ? Alignment.centerLeft : Alignment.centerRight,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeInOut,
+        child: Container(
+          width: 3,
+          height: 3,
+          decoration: const BoxDecoration(
+            color: Color(0xFF312E81),
+            shape: BoxShape.circle,
+          ),
+        ),
       ),
     );
   }

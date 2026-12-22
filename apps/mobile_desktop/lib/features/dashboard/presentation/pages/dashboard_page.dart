@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/utils/api_number.dart';
+import 'package:mobile_desktop/features/pos/presentation/pages/payment_page.dart';
 
 class DashboardPage extends StatefulWidget {
   final Map<String, String> outlet;
@@ -23,11 +26,31 @@ class _DashboardPageState extends State<DashboardPage> {
   bool usingCachedData = false;
   int pendingSales = 0;
   String? syncError;
+  List<Map<String, dynamic>> qrOrders = [];
+  String? qrOrdersError;
+  bool loadingQrOrders = false;
+  Timer? _qrRefreshTimer;
+  final Set<int> _openingQrPayments = {};
+
+  bool get _isCashier =>
+      widget.employee['position']?.trim().toLowerCase() == 'kasir';
 
   @override
   void initState() {
     super.initState();
     _load();
+    if (_isCashier) {
+      _qrRefreshTimer = Timer.periodic(
+        const Duration(seconds: 20),
+        (_) => _loadQrOrders(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _qrRefreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -44,12 +67,48 @@ class _DashboardPageState extends State<DashboardPage> {
         loading = false;
         error = null;
       });
+      if (_isCashier) await _loadQrOrders();
     } catch (exception) {
       if (!mounted) return;
       setState(() {
         error = exception.toString();
         loading = false;
       });
+    }
+  }
+
+  Future<void> _loadQrOrders() async {
+    if (!_isCashier || loadingQrOrders) return;
+    loadingQrOrders = true;
+    try {
+      final outletId = int.parse(widget.outlet['id'] ?? '0');
+      final response = await ApiClient.get('/outlets/$outletId/tables');
+      final rows = response['data'];
+      if (rows is! List<dynamic>) {
+        throw const FormatException('Data pesanan QR dari API tidak valid.');
+      }
+      final orders = <Map<String, dynamic>>[];
+      for (final table in rows.whereType<Map<String, dynamic>>()) {
+        final tableOrders = table['qr_orders'];
+        if (tableOrders is! List<dynamic>) continue;
+        for (final order in tableOrders.whereType<Map<String, dynamic>>()) {
+          orders.add({
+            ...order,
+            'floor': table['floor'],
+            'table_number': table['table_number'],
+          });
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        qrOrders = orders;
+        qrOrdersError = null;
+      });
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() => qrOrdersError = exception.toString());
+    } finally {
+      loadingQrOrders = false;
     }
   }
 
@@ -62,6 +121,66 @@ class _DashboardPageState extends State<DashboardPage> {
       if (remaining > 0 && remaining % 3 == 0) result.write('.');
     }
     return 'Rp $result';
+  }
+
+  Future<void> _payQrOrder(Map<String, dynamic> order) async {
+    final orderId = int.tryParse(order['id']?.toString() ?? '');
+    final rawItems = order['items'];
+    if (orderId == null || rawItems is! List<dynamic>) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Data pesanan QR tidak valid.')),
+      );
+      return;
+    }
+
+    final items = <Map<String, dynamic>>[];
+    for (final rawItem in rawItems.whereType<Map<String, dynamic>>()) {
+      final productId = int.tryParse(rawItem['product_id']?.toString() ?? '');
+      if (productId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Produk pesanan QR tidak ditemukan di katalog.'),
+          ),
+        );
+        return;
+      }
+      items.add({
+        'id': productId,
+        'variant_id': rawItem['variant_id'],
+        'name': rawItem['product_name']?.toString() ?? 'Produk',
+        'quantity': apiNumber(rawItem['quantity']).round(),
+        'price': apiNumber(rawItem['unit_price']).round(),
+        'note': rawItem['note'],
+      });
+    }
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pesanan QR belum memiliki item.')),
+      );
+      return;
+    }
+    if (!_openingQrPayments.add(orderId)) return;
+
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => PaymentPage(
+            outlet: widget.outlet,
+            employee: widget.employee,
+            items: items,
+            total: apiNumber(order['total_amount']).round(),
+            tableSessionId: int.tryParse(
+              order['table_session_id']?.toString() ?? '',
+            ),
+            qrOrderId: orderId,
+            onSaleCompleted: _load,
+          ),
+        ),
+      );
+    } finally {
+      _openingQrPayments.remove(orderId);
+      if (mounted) setState(() {});
+    }
   }
 
   @override
@@ -161,6 +280,33 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
           ),
+          if (_isCashier) ...[
+            const SizedBox(height: 22),
+            const Text(
+              'Pesanan QR pelanggan',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            if (qrOrdersError != null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Pesanan QR tidak dapat dimuat: $qrOrdersError',
+                    style: const TextStyle(color: Color(0xFFB91C1C)),
+                  ),
+                ),
+              )
+            else if (qrOrders.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text('Belum ada pesanan QR yang perlu diproses.'),
+                ),
+              )
+            else
+              ...qrOrders.map(_buildCashierQrOrder),
+          ],
           const SizedBox(height: 22),
           const Text(
             'Transaksi Terbaru',
@@ -202,6 +348,88 @@ class _DashboardPageState extends State<DashboardPage> {
               );
             }),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCashierQrOrder(Map<String, dynamic> order) {
+    final isPaid = order['payment_status']?.toString() == 'paid';
+    final orderId = int.tryParse(order['id']?.toString() ?? '');
+    final status = switch (order['status']?.toString()) {
+      'pending' => 'Menunggu',
+      'accepted' => 'Diterima',
+      'preparing' => 'Sedang dibuat',
+      'ready' => 'Siap disajikan',
+      'completed' => 'Selesai',
+      _ => order['status']?.toString() ?? 'Status tidak diketahui',
+    };
+    final items = order['items'] is List<dynamic>
+        ? (order['items'] as List<dynamic>)
+              .whereType<Map<String, dynamic>>()
+              .toList()
+        : <Map<String, dynamic>>[];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${order['order_number']} · ${order['floor']} / Meja ${order['table_number']}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text(
+              '${order['customer_name'] ?? 'Pelanggan'} · Status: $status',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '${item['quantity']} × ${item['product_name']} — '
+                  '${_money(item['line_total'])}'
+                  '${item['note'] == null || item['note'].toString().isEmpty ? '' : ' · ${item['note']}'}',
+                ),
+              ),
+            if (order['notes'] != null && order['notes'].toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Catatan: ${order['notes']}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                isPaid
+                    ? 'Total ${_money(order['total_amount'])} · Sudah dibayar'
+                    : 'Total ${_money(order['total_amount'])} · Belum dibayar',
+                style: const TextStyle(
+                  color: Color(0xFF6D45D8),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            if (!isPaid)
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed:
+                      orderId == null || _openingQrPayments.contains(orderId)
+                      ? null
+                      : () => _payQrOrder(order),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: Text(
+                    _openingQrPayments.contains(orderId)
+                        ? 'Membuka pembayaran...'
+                        : 'Bayar di POS',
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

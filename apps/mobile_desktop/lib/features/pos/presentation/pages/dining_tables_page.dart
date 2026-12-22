@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/utils/api_number.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 
 class DiningTablesPage extends StatefulWidget {
   final Map<String, String> outlet;
@@ -21,6 +25,8 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
   bool loading = true;
   String? error;
   bool submitting = false;
+  bool _loadingRequest = false;
+  Timer? _refreshTimer;
 
   int get outletId => int.parse(widget.outlet['id'] ?? '0');
 
@@ -28,9 +34,23 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
   void initState() {
     super.initState();
     _loadTables();
+    if (!widget.selectionMode) {
+      _refreshTimer = Timer.periodic(
+        const Duration(seconds: 20),
+        (_) => _loadTables(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadTables() async {
+    if (_loadingRequest) return;
+    _loadingRequest = true;
     try {
       final response = await ApiClient.get('/outlets/$outletId/tables');
       final rows = response['data'];
@@ -49,6 +69,8 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
         loading = false;
         error = exception.toString();
       });
+    } finally {
+      _loadingRequest = false;
     }
   }
 
@@ -167,18 +189,50 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
     }
   }
 
+  Future<void> _updateQrOrderStatus(
+    Map<String, dynamic> order,
+    String status,
+  ) async {
+    await _runRequest(() async {
+      await ApiClient.patch(
+        '/outlets/$outletId/qr-orders/${order['id']}/status',
+        {'status': status},
+      );
+      await _loadTables();
+    });
+  }
+
+  List<Map<String, dynamic>> _activeQrOrders() {
+    final orders = <Map<String, dynamic>>[];
+    for (final table in tables) {
+      final tableOrders = table['qr_orders'];
+      if (tableOrders is! List<dynamic>) continue;
+      for (final order in tableOrders.whereType<Map<String, dynamic>>()) {
+        orders.add({
+          ...order,
+          'floor': table['floor'],
+          'table_number': table['table_number'],
+        });
+      }
+    }
+    return orders;
+  }
+
   @override
   Widget build(BuildContext context) {
     final floors = tables.map((table) => table['floor'].toString()).toSet();
+    final qrOrders = widget.selectionMode
+        ? <Map<String, dynamic>>[]
+        : _activeQrOrders();
     return Scaffold(
       appBar: widget.selectionMode
           ? AppBar(
               title: const Text('Pilih meja untuk transaksi'),
-              backgroundColor: Colors.white,
+              backgroundColor: brandCardSurface,
               foregroundColor: const Color(0xFF142D4E),
             )
           : null,
-      backgroundColor: const Color(0xFFF4F7FA),
+      backgroundColor: Colors.transparent,
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : error != null
@@ -205,7 +259,7 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
                 children: [
                   if (!widget.selectionMode) ...[
                     const Text(
-                      'Peta Meja',
+                      'Pesanan QR pelanggan',
                       style: TextStyle(
                         color: Color(0xFF142D4E),
                         fontSize: 22,
@@ -214,10 +268,31 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Kelola meja, sesi pelanggan, dan pesanan QR.',
+                      'Pesanan masuk dari QR pelanggan; pembayaran dilakukan di kasir.',
                       style: TextStyle(color: Colors.black54),
                     ),
                     const SizedBox(height: 16),
+                    if (qrOrders.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Text(
+                            'Belum ada pesanan QR yang perlu diproses.',
+                          ),
+                        ),
+                      )
+                    else
+                      for (final order in qrOrders) _buildQrOrderCard(order),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Peta Meja',
+                      style: TextStyle(
+                        color: Color(0xFF142D4E),
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                   ],
                   if (tables.isEmpty)
                     const Card(
@@ -264,7 +339,7 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
     final activeOrders =
         int.tryParse(table['active_qr_orders'].toString()) ?? 0;
     final card = Card(
-      color: occupied ? const Color(0xFFFFFBEB) : Colors.white,
+      color: occupied ? const Color(0xFFD8EFC4) : brandCardSurface,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -369,6 +444,113 @@ class _DiningTablesPageState extends State<DiningTablesPage> {
           : () => _openTable(table),
       child: card,
     );
+  }
+
+  Widget _buildQrOrderCard(Map<String, dynamic> order) {
+    final orderStatus = order['status']?.toString() ?? '';
+    final status = switch (orderStatus) {
+      'pending' => 'Menunggu',
+      'accepted' => 'Diterima',
+      'preparing' => 'Sedang dibuat',
+      'ready' => 'Siap disajikan',
+      _ => order['status']?.toString() ?? 'Status tidak diketahui',
+    };
+    final nextAction = switch (orderStatus) {
+      'pending' => ('Terima', 'accepted'),
+      'accepted' => ('Mulai dibuat', 'preparing'),
+      'preparing' => ('Siap disajikan', 'ready'),
+      'ready' => ('Selesaikan', 'completed'),
+      _ => null,
+    };
+    final items = order['items'] is List<dynamic>
+        ? (order['items'] as List<dynamic>)
+              .whereType<Map<String, dynamic>>()
+              .toList()
+        : <Map<String, dynamic>>[];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${order['order_number']} · ${order['floor']} / Meja ${order['table_number']}',
+              style: const TextStyle(
+                color: Color(0xFF142D4E),
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${order['customer_name'] ?? 'Pelanggan'} · Status: $status',
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '${item['quantity']} × ${item['product_name']}'
+                  ' — ${_formatRupiah(item['line_total'])}'
+                  '${item['note'] == null || item['note'].toString().isEmpty ? '' : ' — ${item['note']}'}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            if (order['notes'] != null && order['notes'].toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Catatan pesanan: ${order['notes']}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Total ${_formatRupiah(order['total_amount'])} · Bayar di kasir',
+                style: const TextStyle(
+                  color: Color(0xFF6D45D8),
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            if (nextAction != null) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  FilledButton(
+                    onPressed: submitting
+                        ? null
+                        : () => _updateQrOrderStatus(order, nextAction.$2),
+                    child: Text(nextAction.$1),
+                  ),
+                  OutlinedButton(
+                    onPressed: submitting
+                        ? null
+                        : () => _updateQrOrderStatus(order, 'rejected'),
+                    child: const Text('Tolak'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatRupiah(Object? rawAmount) {
+    final amount = apiNumber(rawAmount).round().toString();
+    final grouped = amount.replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+$)'),
+      (match) => '${match[1]}.',
+    );
+    return 'Rp $grouped';
   }
 }
 

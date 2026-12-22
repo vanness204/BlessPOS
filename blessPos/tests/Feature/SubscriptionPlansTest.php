@@ -89,11 +89,17 @@ class SubscriptionPlansTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Pembayaran Paket')
-            ->assertSee(route('subscription.index'), false);
+            ->assertSee('Status Langganan')
+            ->assertSee('Bless POS')
+            ->assertSee('/subscription"', false);
 
         $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertOk()
+            ->assertDontSee('Status Langganan')
+            ->assertDontSee('Bless POS Langganan')
+            ->assertDontSee('Lihat Paket →')
+            ->assertDontSee('/subscription"', false)
             ->assertSee('Verifikasi Pembayaran')
             ->assertSee(route('subscription-payments.index'), false);
     }

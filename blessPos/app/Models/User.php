@@ -1,34 +1,30 @@
 <?php
 
 // Namespace menunjukkan lokasi model User di dalam aplikasi Laravel.
+
 namespace App\Models;
 
 // Mengimpor UserFactory untuk kebutuhan pembuatan data dummy.
 use Database\Factories\UserFactory;
-
 // Mengimpor atribut untuk menentukan kolom yang boleh diisi secara mass assignment.
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-
 // Mengimpor atribut untuk menyembunyikan kolom sensitif dari hasil serialisasi.
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-
 // Mengimpor fitur factory pada model.
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 // Mengimpor model autentikasi bawaan Laravel.
-use Illuminate\Foundation\Auth\User as Authenticatable;
-
-// Mengimpor fitur notifikasi Laravel.
-use Illuminate\Notifications\Notifiable;
-
-// Mengimpor tipe relasi belongsTo.
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+// Mengimpor fitur notifikasi Laravel.
+use Illuminate\Foundation\Auth\User as Authenticatable;
+// Mengimpor tipe relasi belongsTo.
+use Illuminate\Notifications\Notifiable;
 
 // Menentukan kolom yang boleh diisi melalui mass assignment.
 // Kolom organisasi dan role nantinya harus diatur melalui proses
 // administrasi yang memiliki hak akses, bukan dari registrasi publik.
 #[Fillable([
     'name',
+    'username',
     'email',
     'phone',
     'avatar_path',
@@ -116,7 +112,7 @@ class User extends Authenticatable
     {
         // Pengguna tidak boleh mengakses fitur jika tidak aktif
         // atau belum mempunyai role.
-        if (!$this->is_active || !$this->role) {
+        if (! $this->is_active || ! $this->role) {
             return false;
         }
 

@@ -114,5 +114,14 @@ class DiningTablesTest extends TestCase
             ->post(route('dining-tables.sessions.close', $sessionId))
             ->assertSessionHasNoErrors();
         $this->assertDatabaseHas('table_sessions', ['id' => $sessionId, 'status' => 'closed']);
+
+        DB::table('customer_qr_orders')->where('id', $order->id)->update([
+            'status' => 'accepted',
+            'payment_status' => 'paid',
+            'transaction_id' => 1,
+        ]);
+        $this->actingAs($owner)
+            ->patch(route('customer-qr-orders.status', $order->id), ['status' => 'rejected'])
+            ->assertStatus(422);
     }
 }

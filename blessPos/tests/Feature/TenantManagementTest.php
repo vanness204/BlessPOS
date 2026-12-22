@@ -131,6 +131,50 @@ class TenantManagementTest extends TestCase
         $this->get('/dashboard')->assertOk();
     }
 
+    public function test_tenant_owner_can_create_another_login_with_username_and_password(): void
+    {
+        $this->seed();
+        $tenantOwner = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $tenant = Tenant::findOrFail($tenantOwner->tenant_id);
+
+        $this->actingAs($tenantOwner)
+            ->get(route('account-users.index'))
+            ->assertOk()
+            ->assertSee('Buat akun admin')
+            ->assertSee('Username');
+
+        $this->post(route('account-users.store'), [
+            'name' => 'Admin Cabang',
+            'username' => 'admin-cabang',
+            'email' => 'admin.cabang@blesspos.test',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Akun pengguna berhasil dibuat.');
+
+        $newUser = User::where('username', 'admin-cabang')->firstOrFail();
+        $this->assertSame($tenant->id, $newUser->tenant_id);
+        $this->assertSame('tenant-owner', $newUser->role->slug);
+        $this->assertTrue(Hash::check('new-password', $newUser->password));
+
+        $this->actingAs($tenantOwner)
+            ->post(route('account-users.store'), [
+                'name' => 'Admin Duplikat',
+                'username' => 'ADMIN-CABANG',
+                'email' => 'admin.duplikat@blesspos.test',
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+            ])->assertSessionHasErrors([
+                'username' => 'Username sudah digunakan. Silakan pilih username lain.',
+            ]);
+
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'admin-cabang',
+            'password' => 'new-password',
+        ])->assertRedirect(route('dashboard'));
+    }
+
     public function test_admin_can_activate_foodcourt_and_use_it_for_new_tenants(): void
     {
         $this->seed();
@@ -176,6 +220,7 @@ class TenantManagementTest extends TestCase
 
         $this->post(route('tenants.users.store', $tenant), [
             'name' => 'Akun Tambahan',
+            'username' => 'akun-tambahan',
             'email' => 'tambahan@blesspos.test',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
@@ -184,6 +229,7 @@ class TenantManagementTest extends TestCase
 
         $newUser = User::where('email', 'tambahan@blesspos.test')->firstOrFail();
         $this->assertSame($tenant->id, $newUser->tenant_id);
+        $this->assertSame('akun-tambahan', $newUser->username);
         $this->assertSame('tenant-owner', $newUser->role->slug);
         $this->assertTrue($newUser->is_active);
         $this->assertTrue(Hash::check('new-password', $newUser->password));

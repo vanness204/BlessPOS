@@ -42,19 +42,76 @@ class DiningTableController extends Controller
             ->get()
             ->unique('dining_table_id')
             ->keyBy('dining_table_id');
-        $qrOrders = DB::table('customer_qr_orders')
+        $qrOrdersQuery = DB::table('customer_qr_orders')
             ->whereIn('dining_table_id', $tableIds)
             ->where('tenant_id', $tenantId)
-            ->whereIn('status', ['pending', 'accepted', 'preparing', 'ready'])
-            ->select('dining_table_id')
-            ->selectRaw('COUNT(*) as active_qr_orders, SUM(total_amount) as active_qr_total')
-            ->groupBy('dining_table_id')
-            ->get()
-            ->keyBy('dining_table_id');
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+        if (Schema::hasColumn('customer_qr_orders', 'payment_status')) {
+            $qrOrdersQuery->where(function ($query) {
+                $query->whereIn('status', ['pending', 'accepted', 'preparing', 'ready'])
+                    ->orWhere(function ($completed) {
+                        $completed->where('status', 'completed')
+                            ->where('payment_status', 'unpaid');
+                    });
+            });
+        } else {
+            $qrOrdersQuery->whereIn('status', ['pending', 'accepted', 'preparing', 'ready']);
+        }
+        $qrOrderRows = $qrOrdersQuery->get([
+                'id', 'dining_table_id', 'table_session_id', 'order_number', 'customer_name',
+                'status', 'total_amount', 'created_at',
+                Schema::hasColumn('customer_qr_orders', 'payment_status')
+                    ? 'payment_status'
+                    : DB::raw("'unpaid' as payment_status"),
+                Schema::hasColumn('customer_qr_orders', 'transaction_id')
+                    ? 'transaction_id'
+                    : DB::raw('NULL as transaction_id'),
+                Schema::hasColumn('customer_qr_orders', 'notes')
+                    ? 'notes'
+                    : DB::raw('NULL as notes'),
+            ]);
+        $orderIds = $qrOrderRows->pluck('id');
+        $itemFields = [
+            'customer_qr_order_id', 'product_id', 'product_name', 'quantity',
+            'unit_price', 'line_total',
+            Schema::hasColumn('customer_qr_order_items', 'note')
+                ? 'note'
+                : DB::raw('NULL as note'),
+        ];
+        $itemsByOrder = DB::table('customer_qr_order_items')
+            ->whereIn('customer_qr_order_id', $orderIds)
+            ->orderBy('id')
+            ->get($itemFields)
+            ->groupBy('customer_qr_order_id');
+        $ordersByTable = $qrOrderRows
+            ->map(fn ($order) => [
+                'id' => $order->id,
+                'dining_table_id' => $order->dining_table_id,
+                'table_session_id' => $order->table_session_id,
+                'order_number' => $order->order_number,
+                'customer_name' => $order->customer_name,
+                'status' => $order->status,
+                'payment_status' => $order->payment_status,
+                'transaction_id' => $order->transaction_id,
+                'total_amount' => (float) $order->total_amount,
+                'created_at' => $order->created_at,
+                'notes' => $order->notes,
+                'items' => $itemsByOrder->get($order->id, collect())
+                    ->map(fn ($item) => [
+                        'product_id' => $item->product_id,
+                        'product_name' => $item->product_name,
+                        'quantity' => (int) $item->quantity,
+                        'unit_price' => (float) $item->unit_price,
+                        'line_total' => (float) $item->line_total,
+                        'note' => $item->note,
+                    ])->values()->all(),
+            ])
+            ->groupBy('dining_table_id');
 
-        $data = $tables->map(function ($table) use ($sessions, $qrOrders) {
+        $data = $tables->map(function ($table) use ($sessions, $ordersByTable) {
             $session = $sessions->get($table->id);
-            $orders = $qrOrders->get($table->id);
+            $orders = $ordersByTable->get($table->id, collect())->values();
 
             return [
                 'id' => $table->id,
@@ -70,12 +127,79 @@ class DiningTableController extends Controller
                     'opened_at' => $session->opened_at,
                     'total_amount' => (float) $session->total_amount,
                 ] : null,
-                'active_qr_orders' => (int) ($orders->active_qr_orders ?? 0),
-                'active_qr_total' => (float) ($orders->active_qr_total ?? 0),
+                'active_qr_orders' => $orders->count(),
+                'active_qr_total' => (float) $orders->sum('total_amount'),
+                'qr_orders' => $orders->all(),
             ];
         });
 
         return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    public function updateQrOrderStatus(Request $request, int $outlet, int $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:accepted,preparing,ready,completed,rejected'],
+        ]);
+        $tenantId = (int) $request->user()->tenant_id;
+        $this->assertOutlet($outlet, $tenantId);
+
+        $updated = DB::transaction(function () use ($outlet, $order, $tenantId, $validated, $request) {
+            $record = DB::table('customer_qr_orders')
+                ->where('id', $order)
+                ->where('tenant_id', $tenantId)
+                ->lockForUpdate()
+                ->first();
+            abort_if(! $record, 404, 'Pesanan QR tidak ditemukan.');
+            abort_unless(
+                DB::table('dining_tables')
+                    ->where('id', $record->dining_table_id)
+                    ->where('tenant_id', $tenantId)
+                    ->where(function ($query) use ($outlet) {
+                        $query->whereNull('outlet_id')->orWhere('outlet_id', $outlet);
+                    })
+                    ->exists(),
+                404,
+                'Pesanan QR tidak ditemukan di outlet ini.'
+            );
+            abort_unless(
+                ! (
+                    Schema::hasColumn('customer_qr_orders', 'payment_status') &&
+                    $record->payment_status === 'paid' &&
+                    $validated['status'] === 'rejected'
+                ),
+                422,
+                'Pesanan yang sudah dibayar tidak dapat ditolak.'
+            );
+
+            $allowedTransitions = [
+                'pending' => ['accepted', 'rejected'],
+                'accepted' => ['preparing', 'rejected'],
+                'preparing' => ['ready', 'rejected'],
+                'ready' => ['completed', 'rejected'],
+            ];
+            abort_unless(
+                in_array($validated['status'], $allowedTransitions[$record->status] ?? [], true),
+                422,
+                'Status pesanan tidak dapat diubah ke pilihan tersebut.'
+            );
+
+            $updates = [
+                'status' => $validated['status'],
+                'updated_at' => now(),
+            ];
+            if ($validated['status'] === 'accepted') {
+                $updates['accepted_at'] = now();
+                $updates['accepted_by'] = $request->user()->id;
+            }
+            DB::table('customer_qr_orders')->where('id', $record->id)->update($updates);
+
+            return DB::table('customer_qr_orders')
+                ->where('id', $record->id)
+                ->first(['id', 'order_number', 'status', 'updated_at']);
+        });
+
+        return response()->json(['success' => true, 'data' => $updated]);
     }
 
     public function openSession(Request $request, int $table): JsonResponse

@@ -135,7 +135,7 @@
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-lg font-bold text-slate-900">Pesanan QR pelanggan</h2>
-            <p class="mt-1 text-sm text-slate-500">Pesanan masuk ke sini; pelanggan membayar di kasir seperti yang diminta.</p>
+            <p class="mt-1 text-sm text-slate-500">Pesanan masuk ke sini; kasir dapat membayar pesanan QR dari Dashboard mobile dan transaksi tercatat otomatis.</p>
             @forelse($orders as $order)
                 @php($transitions = ['pending' => ['accepted' => 'Terima', 'rejected' => 'Tolak'], 'accepted' => ['preparing' => 'Mulai dibuat', 'rejected' => 'Tolak'], 'preparing' => ['ready' => 'Siap disajikan', 'rejected' => 'Tolak'], 'ready' => ['completed' => 'Selesai', 'rejected' => 'Tolak']])
                 <article class="mt-4 rounded-xl border border-slate-200 p-4">
@@ -149,7 +149,10 @@
                                     <li>{{ $item->quantity }} × {{ $item->product_name }} — Rp {{ number_format($item->line_total, 0, ',', '.') }}</li>
                                 @endforeach
                             </ul>
-                            <p class="mt-2 font-bold text-violet-800">Total pesanan: Rp {{ number_format($order->total_amount, 0, ',', '.') }} · Bayar di kasir</p>
+                            <p class="mt-2 font-bold {{ $order->payment_status === 'paid' ? 'text-emerald-700' : 'text-violet-800' }}">
+                                Total pesanan: Rp {{ number_format($order->total_amount, 0, ',', '.') }} ·
+                                {{ $order->payment_status === 'paid' ? 'Sudah dibayar' : 'Belum dibayar di kasir' }}
+                            </p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             @foreach($transitions[$order->status] ?? [] as $status => $label)

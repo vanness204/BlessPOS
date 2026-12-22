@@ -78,6 +78,21 @@ class DashboardActionsTest extends TestCase
             ->assertDontSee('Hubungi Admin');
     }
 
+    public function test_settings_page_displays_the_current_username_as_read_only(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'tenant@blesspos.test')->firstOrFail();
+        $user->username = 'admin-kedai';
+        $user->save();
+
+        $this->actingAs($user)
+            ->get('/settings')
+            ->assertOk()
+            ->assertSee('Username')
+            ->assertSee('admin-kedai')
+            ->assertSee('readonly', false);
+    }
+
     public function test_subscription_checkout_offers_cash_without_claiming_payment_was_processed(): void
     {
         $this->seed();

@@ -6,6 +6,116 @@ const LinearGradient brandGradient = LinearGradient(
   end: Alignment.bottomRight,
 );
 
+const Color brandCardSurface = Color(0xFFC2EFDD);
+const Color brandKeySurface = Color(0xFFA8DFC9);
+const Color brandPageSurface = Color(0xFF142D4E);
+const Color brandPinCardSurface = Color(0xFF8FDEB5);
+
+const LinearGradient brandPageGradient = brandGradient;
+
+const LinearGradient brandAppGradient = LinearGradient(
+  colors: [Color(0xFF8FD8BB), Color(0xFFB8E8D6), Color(0xFF9FD9E3)],
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+);
+
+class BrandAppBackground extends StatelessWidget {
+  final Widget child;
+
+  const BrandAppBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(gradient: brandAppGradient),
+        ),
+        const Positioned.fill(child: BrandSparkleOverlay()),
+        child,
+      ],
+    );
+  }
+}
+
+class BrandPageBackground extends StatelessWidget {
+  final Widget child;
+
+  const BrandPageBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(gradient: brandPageGradient),
+        ),
+        const Positioned.fill(child: BrandSparkleOverlay()),
+        child,
+      ],
+    );
+  }
+}
+
+class BrandSparkleOverlay extends StatelessWidget {
+  const BrandSparkleOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const IgnorePointer(
+      child: CustomPaint(painter: _BrandSparklePainter()),
+    );
+  }
+}
+
+class _BrandSparklePainter extends CustomPainter {
+  const _BrandSparklePainter();
+
+  static const _positions = [
+    Offset(0.018, 0.08),
+    Offset(0.982, 0.12),
+    Offset(0.018, 0.31),
+    Offset(0.982, 0.38),
+    Offset(0.018, 0.66),
+    Offset(0.982, 0.72),
+    Offset(0.12, 0.985),
+    Offset(0.88, 0.985),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.42)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+
+    for (var index = 0; index < _positions.length; index++) {
+      final position = _positions[index];
+      final center = Offset(
+        size.width * position.dx,
+        size.height * position.dy,
+      );
+      final radius = index.isEven ? 3.2 : 2.2;
+      canvas.drawLine(
+        Offset(center.dx - radius, center.dy),
+        Offset(center.dx + radius, center.dy),
+        paint,
+      );
+      canvas.drawLine(
+        Offset(center.dx, center.dy - radius),
+        Offset(center.dx, center.dy + radius),
+        paint,
+      );
+      canvas.drawCircle(center, 1.2, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class BrandGradientHeader extends StatelessWidget {
   final IconData icon;
   final String title;

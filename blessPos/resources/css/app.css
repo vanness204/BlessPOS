@@ -1,3 +1,155 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+    --bless-navy: #142d4e;
+    --bless-teal: #0d9488;
+    --bless-teal-dark: #0d766d;
+    --bless-mint: #c2efdd;
+    --bless-mint-soft: #e7f7f0;
+}
+
+.bless-animated-background {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(125deg, #dff6e9, #c2efdd, #d5f0e8, #b9e5e5, #dff6e9);
+    background-size: 300% 300%;
+    animation: bless-background-drift 26s ease-in-out infinite;
+}
+
+.bless-animated-background::before,
+.bless-animated-background::after {
+    position: absolute;
+    width: min(58vw, 46rem);
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    content: "";
+    filter: blur(80px);
+    opacity: 0.32;
+    animation: bless-orb-float 20s ease-in-out infinite alternate;
+}
+
+.bless-animated-background::before {
+    top: -25%;
+    left: -15%;
+    background: radial-gradient(circle, #7bd5b1 0%, #b4ebd2 42%, transparent 72%);
+}
+
+.bless-animated-background::after {
+    right: -16%;
+    bottom: -34%;
+    background: radial-gradient(circle, #9fd9e3 0%, #0d9488 44%, transparent 72%);
+    animation-delay: -9s;
+}
+
+.bless-animated-content {
+    position: relative;
+    z-index: 1;
+}
+
+.password-toggle-field {
+    position: relative;
+    display: block;
+    width: 100%;
+}
+
+.password-toggle-field.password-toggle-narrow {
+    width: 75%;
+}
+
+.password-toggle-field > input {
+    padding-right: 3.25rem !important;
+}
+
+.password-toggle-button {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: var(--bless-navy);
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: background-color 160ms ease, color 160ms ease;
+}
+
+.password-toggle-button:hover {
+    background: var(--bless-mint-soft);
+    color: var(--bless-teal-dark);
+}
+
+.password-toggle-button:focus-visible {
+    outline: 2px solid var(--bless-teal);
+    outline-offset: 2px;
+}
+
+.password-toggle-mascot {
+    width: 1.8rem;
+    height: 1.8rem;
+    overflow: visible;
+}
+
+.password-toggle-pupils,
+.password-toggle-shackle {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.password-toggle-button[data-visible="true"] .password-toggle-pupils {
+    transform: translateX(-1.5px);
+}
+
+.password-toggle-button[data-visible="false"] .password-toggle-pupils {
+    transform: translateX(1.5px);
+}
+
+.password-toggle-button[data-visible="true"] .password-toggle-shackle {
+    transform: translateY(-2px) rotate(-12deg);
+}
+
+.password-toggle-button[data-visible="false"] .password-toggle-shackle {
+    transform: translateY(0) rotate(0);
+}
+
+@keyframes bless-background-drift {
+    0%, 100% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+}
+
+@keyframes bless-orb-float {
+    from {
+        transform: translate3d(-3%, 2%, 0) scale(0.96);
+    }
+
+    to {
+        transform: translate3d(5%, -4%, 0) scale(1.05);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bless-animated-background,
+    .bless-animated-background::before,
+    .bless-animated-background::after {
+        animation: none;
+    }
+
+    .password-toggle-pupils,
+    .password-toggle-shackle {
+        transition-duration: 1ms;
+    }
+}

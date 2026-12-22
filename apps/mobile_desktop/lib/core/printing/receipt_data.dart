@@ -5,12 +5,14 @@ class ReceiptLine {
   final int quantity;
   final int unitPrice;
   final int total;
+  final String? note;
 
   const ReceiptLine({
     required this.name,
     required this.quantity,
     required this.unitPrice,
     required this.total,
+    this.note,
   });
 
   factory ReceiptLine.fromApi(Map<String, dynamic> item) {
@@ -24,6 +26,7 @@ class ReceiptLine {
         item['total'] ?? item['subtotal'],
         fallback: quantity * unitPrice,
       ).round(),
+      note: item['note']?.toString(),
     );
   }
 }
@@ -124,6 +127,7 @@ class ReceiptData {
           quantity: quantity,
           unitPrice: price,
           total: price * quantity,
+          note: item['note']?.toString(),
         );
       }).toList(),
       total: total,

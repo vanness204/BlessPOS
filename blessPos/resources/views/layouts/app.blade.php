@@ -16,11 +16,12 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        <div class="min-h-screen bg-slate-100">
+        <div class="relative isolate min-h-screen">
+            <div class="bless-animated-background" aria-hidden="true"></div>
             @include('layouts.navigation')
 
-            <div class="lg:ml-[220px]">
-                <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-5 py-3 backdrop-blur lg:px-7">
+            <div class="bless-animated-content lg:ml-[220px]">
+                <header class="sticky top-0 z-30 border-b border-[#8fbeaa] bg-[#c2efdd]/90 px-5 py-3 backdrop-blur lg:px-7">
                     <div class="flex h-12 items-center justify-between">
                         @isset($header)
                             {{ $header }}
@@ -29,15 +30,15 @@
                         @endisset
                         <div class="flex items-center gap-3">
                             <div class="relative" x-data="{ notificationsOpen:false }">
-                                <button type="button" @click="notificationsOpen=!notificationsOpen" :aria-expanded="notificationsOpen.toString()" aria-label="Buka notifikasi" class="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-violet-700">
+                                <button type="button" @click="notificationsOpen=!notificationsOpen" :aria-expanded="notificationsOpen.toString()" aria-label="Buka notifikasi" class="grid h-9 w-9 place-items-center rounded-lg border border-[#8fbeaa] text-[#142d4e] hover:bg-[#e7f7f0] hover:text-[#0d766d]">
                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
                                     </svg>
                                 </button>
-                                <div x-show="notificationsOpen" x-cloak @click.outside="notificationsOpen=false" class="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+                                <div x-show="notificationsOpen" x-cloak @click.outside="notificationsOpen=false" class="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#8fbeaa] bg-[#e7f7f0] p-4 shadow-xl">
                                     <p class="text-sm font-black text-slate-800">Notifikasi</p>
                                     <p class="mt-2 text-xs leading-5 text-slate-500">Pembaruan transaksi dapat dilihat pada riwayat penjualan.</p>
-                                    <a href="{{ route('transactions.index') }}" class="mt-3 inline-block text-xs font-bold text-violet-700 hover:text-violet-900">Buka Riwayat Transaksi →</a>
+                                    <a href="{{ route('transactions.index') }}" class="mt-3 inline-block text-xs font-bold text-[#0d766d] hover:text-[#142d4e]">Buka Riwayat Transaksi →</a>
                                 </div>
                             </div>
                             <div class="relative" x-data="{ profileMenu:false }">
@@ -53,10 +54,10 @@
                                     </div>
                                     <span class="hidden text-xs text-slate-400 sm:inline">⌄</span>
                                 </button>
-                                <div x-show="profileMenu" @click.outside="profileMenu=false" x-cloak class="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
-                                    <a href="{{ route('settings.index') }}" class="block px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Pengaturan Profil</a>
-                                    <a href="{{ route('profile.edit') }}" class="block px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Keamanan Akun</a>
-                                    <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100">
+                                <div x-show="profileMenu" @click.outside="profileMenu=false" x-cloak class="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-[#8fbeaa] bg-[#e7f7f0] shadow-lg">
+                                    <a href="{{ route('settings.index') }}" class="block px-4 py-3 text-sm font-semibold text-[#142d4e] hover:bg-[#d8f6e8]">Pengaturan Profil</a>
+                                    <a href="{{ route('profile.edit') }}" class="block px-4 py-3 text-sm font-semibold text-[#142d4e] hover:bg-[#d8f6e8]">Keamanan Akun</a>
+                                    <form method="POST" action="{{ route('logout') }}" class="border-t border-[#b4ebd2]">
                                         @csrf
                                         <button type="submit" class="w-full px-4 py-3 text-left text-sm font-bold text-red-600 hover:bg-red-50">Keluar</button>
                                     </form>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/api/api_client.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/brand_gradient.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 
 Future<void> main() async {
@@ -19,6 +20,9 @@ class BlessPosApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Bless POS',
       theme: AppTheme.light,
+      builder: (context, child) => BrandAppBackground(
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: const LoginPage(),
     );
   }

@@ -223,30 +223,42 @@ class DiningTableController extends Controller
         $data = $request->validate([
             'status' => ['required', 'in:accepted,preparing,ready,completed,rejected'],
         ]);
-        $record = DB::table('customer_qr_orders')
-            ->where('id', $order)
-            ->whereIn('tenant_id', $this->tenantIds())
-            ->first();
-        abort_if(! $record, 404, 'Pesanan QR tidak ditemukan.');
+        DB::transaction(function () use ($data, $order) {
+            $record = DB::table('customer_qr_orders')
+                ->where('id', $order)
+                ->whereIn('tenant_id', $this->tenantIds())
+                ->lockForUpdate()
+                ->first();
+            abort_if(! $record, 404, 'Pesanan QR tidak ditemukan.');
+            abort_unless(
+                ! (
+                    Schema::hasColumn('customer_qr_orders', 'payment_status') &&
+                    $record->payment_status === 'paid' &&
+                    $data['status'] === 'rejected'
+                ),
+                422,
+                'Pesanan yang sudah dibayar tidak dapat ditolak.'
+            );
 
-        $allowedTransitions = [
-            'pending' => ['accepted', 'rejected'],
-            'accepted' => ['preparing', 'rejected'],
-            'preparing' => ['ready', 'rejected'],
-            'ready' => ['completed', 'rejected'],
-        ];
-        abort_unless(
-            in_array($data['status'], $allowedTransitions[$record->status] ?? [], true),
-            422,
-            'Status pesanan tidak dapat diubah ke pilihan tersebut.'
-        );
+            $allowedTransitions = [
+                'pending' => ['accepted', 'rejected'],
+                'accepted' => ['preparing', 'rejected'],
+                'preparing' => ['ready', 'rejected'],
+                'ready' => ['completed', 'rejected'],
+            ];
+            abort_unless(
+                in_array($data['status'], $allowedTransitions[$record->status] ?? [], true),
+                422,
+                'Status pesanan tidak dapat diubah ke pilihan tersebut.'
+            );
 
-        DB::table('customer_qr_orders')->where('id', $record->id)->update([
-            'status' => $data['status'],
-            'accepted_at' => $data['status'] === 'accepted' ? now() : $record->accepted_at,
-            'accepted_by' => $data['status'] === 'accepted' ? auth()->id() : $record->accepted_by,
-            'updated_at' => now(),
-        ]);
+            DB::table('customer_qr_orders')->where('id', $record->id)->update([
+                'status' => $data['status'],
+                'accepted_at' => $data['status'] === 'accepted' ? now() : $record->accepted_at,
+                'accepted_by' => $data['status'] === 'accepted' ? auth()->id() : $record->accepted_by,
+                'updated_at' => now(),
+            ]);
+        });
 
         return back()->with('success', 'Status pesanan QR berhasil diperbarui.');
     }

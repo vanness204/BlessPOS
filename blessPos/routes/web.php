@@ -17,6 +17,10 @@ Route::post('/order/{token}', [DiningTableController::class, 'storeCustomerOrder
 
 Route::middleware(['auth', 'tenant.active'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware('role:tenant-owner')->group(function () {
+        Route::get('/account-users', [ManagementController::class, 'users'])->name('account-users.index');
+        Route::post('/account-users', [ManagementController::class, 'storeUser'])->name('account-users.store');
+    });
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

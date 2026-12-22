@@ -15,15 +15,16 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
-            <div>
+    <body class="font-sans text-[#142d4e] antialiased">
+        <div class="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden pt-6 sm:pt-0">
+            <div class="bless-animated-background" aria-hidden="true"></div>
+            <div class="bless-animated-content">
                 <a href="/">
-                    <x-application-logo class="w-20 h-20 fill-current text-gray-500" />
+                    <x-application-logo class="w-20 h-20 fill-current text-[#0d766d]" />
                 </a>
             </div>
 
-            <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
+            <div class="bless-animated-content mt-6 w-full overflow-hidden rounded-xl border border-[#8fbeaa] bg-[#c2efdd]/95 px-6 py-4 shadow-xl backdrop-blur sm:max-w-md sm:rounded-lg">
                 {{ $slot }}
             </div>
         </div>

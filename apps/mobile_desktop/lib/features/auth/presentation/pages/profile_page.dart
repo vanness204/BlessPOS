@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -14,6 +15,7 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _imagePicker = ImagePicker();
@@ -33,6 +35,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     super.dispose();
@@ -52,6 +55,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() {
         _nameController.text = user['name']?.toString() ?? '';
+        _usernameController.text = user['username']?.toString() ?? '';
         _emailController.text = user['email']?.toString() ?? '';
         _phoneController.text = user['phone']?.toString() ?? '';
         _avatarUrl = user['avatar_url']?.toString();
@@ -147,10 +151,10 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Profil Saya'),
-        backgroundColor: Colors.white,
+        backgroundColor: brandCardSurface,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -220,6 +224,15 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   const SizedBox(height: 24),
                   _buildField(
+                    controller: _usernameController,
+                    label: 'Username',
+                    icon: Icons.alternate_email,
+                    readOnly: true,
+                    required: false,
+                    hintText: 'Belum diatur',
+                  ),
+                  const SizedBox(height: 14),
+                  _buildField(
                     controller: _nameController,
                     label: 'Nama',
                     icon: Icons.person_outline,
@@ -270,16 +283,20 @@ class _ProfilePageState extends State<ProfilePage> {
     required IconData icon,
     TextInputType? keyboardType,
     bool required = true,
+    bool readOnly = false,
+    String? hintText,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       textInputAction: TextInputAction.next,
+      readOnly: readOnly,
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: brandCardSurface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
       validator: (value) {

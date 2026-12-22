@@ -11,6 +11,7 @@ import 'package:mobile_desktop/core/printing/receipt_print_service.dart';
 import 'package:mobile_desktop/features/pos/presentation/pages/dining_tables_page.dart';
 import 'package:mobile_desktop/features/pos/presentation/pages/payment_page.dart';
 import 'package:mobile_desktop/features/pos/presentation/pages/pos_page.dart';
+import 'package:mobile_desktop/features/auth/presentation/pages/profile_page.dart';
 import 'package:mobile_desktop/features/dashboard/presentation/pages/main_navigation_page.dart';
 import 'package:mobile_desktop/main.dart';
 
@@ -22,9 +23,26 @@ void main() {
 
     expect(find.text('BLESS POS'), findsWidgets);
     expect(find.text('Selamat Datang!'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Username atau Email'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
+
+    final obscuredPassword = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.obscureText,
+    );
+    expect(obscuredPassword, findsOneWidget);
+
+    final showPassword = find.byTooltip('Tampilkan password');
+    await tester.ensureVisible(showPassword);
+    await tester.tap(showPassword);
+    await tester.pumpAndSettle();
+    expect(obscuredPassword, findsNothing);
+
+    final hidePassword = find.byTooltip('Sembunyikan password');
+    await tester.ensureVisible(hidePassword);
+    await tester.tap(hidePassword);
+    await tester.pumpAndSettle();
+    expect(obscuredPassword, findsOneWidget);
   });
 
   testWidgets('Halaman login dapat membuka pengaturan koneksi server', (
@@ -37,6 +55,40 @@ void main() {
     expect(find.text('Hubungkan HP ke server Bless POS'), findsOneWidget);
     expect(find.byKey(const ValueKey('server-address-field')), findsOneWidget);
     expect(find.text('Hubungkan'), findsOneWidget);
+  });
+
+  testWidgets('Profil mobile menampilkan username akun dari API', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/v1/user');
+      return http.Response(
+        jsonEncode({
+          'data': {
+            'name': 'Kasir Demo',
+            'username': 'kasir-demo',
+            'email': 'kasir@example.test',
+            'phone': null,
+            'avatar_url': null,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(const MaterialApp(home: ProfilePage()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Username'), findsOneWidget);
+      final usernameEditor = tester.widget<EditableText>(
+        find.byType(EditableText).first,
+      );
+      expect(usernameEditor.readOnly, isTrue);
+      expect(usernameEditor.controller.text, 'kasir-demo');
+    }, () => client);
   });
 
   testWidgets('QRIS tersedia terpisah dari transfer bank di pembayaran POS', (
@@ -76,6 +128,94 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
+  test('Data tiket dapur mempertahankan catatan tiap menu', () {
+    final ticket = ReceiptData.fromLocal(
+      outletName: 'Outlet Demo',
+      cashierName: 'Kasir Demo',
+      localId: 'ticket-1',
+      items: const [
+        {
+          'name': 'Nasi Goreng',
+          'quantity': 1,
+          'price': 20000,
+          'note': 'Tanpa bawang',
+        },
+      ],
+      total: 20000,
+      paid: 20000,
+      change: 0,
+      paymentMethod: 'Tunai',
+      referenceNumber: null,
+      pendingSync: false,
+    );
+
+    expect(ticket.items.single.note, 'Tanpa bawang');
+    final historicalTicket = ReceiptData.fromApi(
+      sale: const {
+        'invoice_number': 'INV-KITCHEN-1',
+        'grand_total': 20000,
+        'paid_amount': 20000,
+      },
+      items: const [
+        {
+          'product_name': 'Nasi Goreng',
+          'quantity': 1,
+          'unit_price': 20000,
+          'subtotal': 20000,
+          'note': 'Tanpa bawang',
+        },
+      ],
+      outletName: 'Outlet Demo',
+    );
+    expect(historicalTicket.items.single.note, 'Tanpa bawang');
+  });
+
+  testWidgets('Tiket dapur menyediakan cetak Android dan Bluetooth', (
+    WidgetTester tester,
+  ) async {
+    const ticket = ReceiptData(
+      outletName: 'Outlet Demo',
+      cashierName: 'Kasir Demo',
+      invoiceNumber: 'INV-KITCHEN-1',
+      soldAt: '2026-12-22 15:00:00',
+      items: [
+        ReceiptLine(
+          name: 'Nasi Goreng',
+          quantity: 1,
+          unitPrice: 20000,
+          total: 20000,
+          note: 'Tanpa bawang',
+        ),
+      ],
+      total: 20000,
+      paid: 20000,
+      change: 0,
+      paymentMethod: 'Tunai',
+      referenceNumber: null,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () =>
+                  ReceiptPrintService.showKitchenTicketOptions(context, ticket),
+              child: const Text('Cetak Tiket Dapur'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Cetak Tiket Dapur'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cetak Android / Simpan PDF'), findsOneWidget);
+    expect(find.text('Printer Bluetooth ESC/POS'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Jumlah tamu dapat diketik dan dikonfirmasi', (
     WidgetTester tester,
   ) async {
@@ -109,6 +249,86 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selectedCount, 3);
+  });
+
+  testWidgets('Pesanan QR dari server tampil dan status bisa diubah di HP', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    var orderStatus = 'accepted';
+    final client = MockClient((request) async {
+      if (request.method == 'PATCH') {
+        expect(request.url.path, '/api/v1/outlets/1/qr-orders/8/status');
+        final payload = jsonDecode(request.body) as Map<String, dynamic>;
+        orderStatus = payload['status'] as String;
+        return http.Response(
+          jsonEncode({
+            'data': {'status': orderStatus},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.url.path, '/api/v1/outlets/1/tables');
+      return http.Response(
+        jsonEncode({
+          'data': [
+            {
+              'id': 1,
+              'floor': 'Lantai 1',
+              'table_number': 'B6',
+              'capacity': 4,
+              'is_occupied': true,
+              'session': null,
+              'active_qr_orders': 1,
+              'active_qr_total': 7200000,
+              'qr_orders': [
+                {
+                  'id': 8,
+                  'order_number': 'QR-MOBILE-1',
+                  'status': orderStatus,
+                  'customer_name': 'Pelanggan QR',
+                  'total_amount': 7200000,
+                  'notes': 'Tidak pedas',
+                  'items': [
+                    {
+                      'quantity': 2,
+                      'product_name': 'Nasi Goreng',
+                      'line_total': 7200000,
+                      'note': 'Tanpa cabai',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: DiningTablesPage(outlet: {'id': '1', 'name': 'Outlet Demo'}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('QR-MOBILE-1'), findsOneWidget);
+      expect(find.textContaining('Status: Diterima'), findsOneWidget);
+      expect(find.textContaining('Nasi Goreng'), findsOneWidget);
+      expect(find.textContaining('Tanpa cabai'), findsOneWidget);
+      expect(find.textContaining('Tidak pedas'), findsOneWidget);
+      expect(find.textContaining('Rp 7.200.000'), findsWidgets);
+      expect(find.text('Mulai dibuat'), findsOneWidget);
+      await tester.tap(find.text('Mulai dibuat'));
+      await tester.pumpAndSettle();
+      expect(orderStatus, 'preparing');
+      expect(find.textContaining('Status: Sedang dibuat'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }, () => client);
   });
 
   testWidgets('Catatan item POS dapat disimpan atau dibatalkan', (
@@ -188,8 +408,22 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     var verifyPinRequested = false;
     var logoutRequested = false;
+    var qrPaymentRequested = false;
     final client = MockClient((request) async {
-      if (request.url.path == '/user') {
+      if (request.method == 'POST' && request.url.path.endsWith('/sales')) {
+        final payload = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(payload['qr_order_id'], 9);
+        expect(payload['items'][0]['product_id'], 1);
+        qrPaymentRequested = true;
+        return http.Response(
+          jsonEncode({
+            'data': {'invoice_number': 'INV-QR-CASHIER-1'},
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/user')) {
         return http.Response(
           jsonEncode({
             'data': {
@@ -202,9 +436,44 @@ void main() {
           headers: {'content-type': 'application/json'},
         );
       }
-      if (request.url.path == '/dashboard') {
+      if (request.url.path.endsWith('/dashboard')) {
         return http.Response(
           jsonEncode({'data': {}}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/tables')) {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 1,
+                'floor': 'Lantai 1',
+                'table_number': 'B6',
+                'qr_orders': [
+                  {
+                    'id': 9,
+                    'order_number': 'QR-CASHIER-1',
+                    'status': 'accepted',
+                    'payment_status': qrPaymentRequested ? 'paid' : 'unpaid',
+                    'customer_name': 'Pelanggan',
+                    'total_amount': 72000,
+                    'items': [
+                      {
+                        'product_id': 1,
+                        'quantity': 8,
+                        'product_name': 'Sake',
+                        'unit_price': 9000,
+                        'line_total': 72000,
+                        'note': null,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
           200,
           headers: {'content-type': 'application/json'},
         );
@@ -249,6 +518,34 @@ void main() {
       expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Inventory'), findsNothing);
       expect(find.text('Lainnya'), findsNothing);
+      await tester.dragUntilVisible(
+        find.textContaining('QR-CASHIER-1'),
+        find.byType(ListView).first,
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('QR-CASHIER-1'), findsOneWidget);
+      expect(find.textContaining('8 × Sake'), findsOneWidget);
+      expect(find.text('Bayar di POS'), findsOneWidget);
+      await tester.tap(find.text('Bayar di POS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ringkasan Pesanan'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '72000');
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(
+        find.text('Konfirmasi Pembayaran'),
+        find.byType(ListView).last,
+        const Offset(0, -300),
+      );
+      await tester.tap(find.text('Konfirmasi Pembayaran'));
+      await tester.pumpAndSettle();
+      expect(qrPaymentRequested, isTrue);
+      expect(find.text('Pembayaran Berhasil Dicatat'), findsOneWidget);
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sudah dibayar'), findsOneWidget);
+      expect(find.text('Bayar di POS'), findsNothing);
+
       expect(find.byTooltip('Kunci layar kasir'), findsOneWidget);
       expect(find.byTooltip('Keluar'), findsOneWidget);
 

@@ -12,6 +12,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\Transaction;
+use App\Models\User;
 use Dompdf\Dompdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,9 +20,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -116,7 +117,7 @@ class ManagementController extends Controller
     {
         $tenantQuery = Tenant::with([
             'foodcourt',
-            'users:id,tenant_id,name,email,is_active',
+            'users:id,tenant_id,name,username,email,is_active',
         ])->latest();
         $foodcourtQuery = Foodcourt::where('is_active', true);
         if (auth()->user()->role?->slug === 'foodcourt-owner-admin') {
@@ -157,12 +158,19 @@ class ManagementController extends Controller
     public function storeTenantUser(Request $request, Tenant $tenant): RedirectResponse
     {
         $this->authorizeTenantManagement($tenant);
+        $request->merge([
+            'username' => Str::lower(trim((string) $request->input('username'))),
+        ]);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'alpha_dash:ascii', 'min:3', 'max:50', 'unique:users,username'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'username.unique' => 'Username sudah digunakan. Silakan pilih username lain.',
         ]);
+        $data['email'] = Str::lower($data['email']);
 
         $tenantRoleId = Role::query()->where('slug', 'tenant-owner')->value('id');
         if (! $tenantRoleId) {
@@ -173,6 +181,7 @@ class ManagementController extends Controller
 
         $tenant->users()->create([
             'name' => $data['name'],
+            'username' => Str::lower($data['username']),
             'email' => $data['email'],
             'password' => $data['password'],
             'role_id' => $tenantRoleId,
@@ -181,6 +190,58 @@ class ManagementController extends Controller
         ]);
 
         return back()->with('success', 'Akun login berhasil ditambahkan ke tenant.');
+    }
+
+    public function users(): View
+    {
+        $user = auth()->user();
+        abort_unless($user->role?->slug === 'tenant-owner' && $user->tenant_id, 403);
+
+        $users = User::query()
+            ->where('tenant_id', $user->tenant_id)
+            ->with('role:id,name,slug')
+            ->orderBy('name')
+            ->paginate(20);
+
+        return view('management.users', compact('users'));
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $tenantOwner = auth()->user();
+        abort_unless($tenantOwner->role?->slug === 'tenant-owner' && $tenantOwner->tenant_id, 403);
+        $request->merge([
+            'username' => Str::lower(trim((string) $request->input('username'))),
+        ]);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'alpha_dash:ascii', 'min:3', 'max:50', 'unique:users,username'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'username.unique' => 'Username sudah digunakan. Silakan pilih username lain.',
+        ]);
+        $data['email'] = Str::lower($data['email']);
+        $tenantRoleId = Role::query()->where('slug', 'tenant-owner')->value('id');
+        if (! $tenantRoleId) {
+            throw ValidationException::withMessages([
+                'role' => 'Role Tenant Owner belum tersedia. Hubungi administrator.',
+            ]);
+        }
+
+        $tenant = Tenant::findOrFail($tenantOwner->tenant_id);
+        $tenant->users()->create([
+            'name' => $data['name'],
+            'username' => Str::lower($data['username']),
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'role_id' => $tenantRoleId,
+            'foodcourt_id' => $tenant->foodcourt_id,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Akun pengguna berhasil dibuat.');
     }
 
     public function updateTenant(Request $request, Tenant $tenant): RedirectResponse

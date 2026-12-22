@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/api/api_config.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 
 class ConnectionSettingsPage extends StatefulWidget {
   const ConnectionSettingsPage({super.key});
@@ -96,94 +97,117 @@ class _ConnectionSettingsPageState extends State<ConnectionSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final messageColor = _connectionSucceeded == true
-        ? const Color(0xFF168A66)
+        ? const Color(0xFFB7F7CC)
         : _connectionSucceeded == false
-        ? const Color(0xFFC2410C)
-        : const Color(0xFF64748B);
+        ? const Color(0xFFFFC5A1)
+        : const Color(0xFFE7FFF3);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Koneksi Server')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Icon(
-              Icons.wifi_tethering_rounded,
-              size: 52,
-              color: Color(0xFF5B3CC4),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Hubungkan HP ke server Bless POS',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Masukkan IP komputer server. HP dan komputer harus memakai '
-              'jaringan Wi-Fi yang sama.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF64748B), height: 1.5),
-            ),
-            const SizedBox(height: 28),
-            TextField(
-              key: const ValueKey('server-address-field'),
-              controller: _serverController,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _connecting ? null : _connect(),
-              decoration: const InputDecoration(
-                labelText: 'IP atau alamat server',
-                hintText: '192.168.1.20',
-                prefixIcon: Icon(Icons.dns_outlined),
-                border: OutlineInputBorder(),
-                helperText:
-                    'Port default 8010. Bisa juga isi IP:port atau URL '
-                    'lengkap HTTPS.',
+      backgroundColor: brandPageSurface,
+      appBar: AppBar(
+        title: const Text('Koneksi Server'),
+        backgroundColor: const Color(0xFF142D4E),
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: BrandPageBackground(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const Icon(
+                Icons.wifi_tethering_rounded,
+                size: 52,
+                color: brandCardSurface,
               ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _connecting ? null : _connect,
-              icon: _connecting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.link),
-              label: Text(_connecting ? 'Memeriksa...' : 'Hubungkan'),
-            ),
-            if (_message != null) ...[
-              const SizedBox(height: 14),
-              Text(
-                _message!,
+              const SizedBox(height: 16),
+              const Text(
+                'Hubungkan HP ke server Bless POS',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: messageColor),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Masukkan IP komputer server. HP dan komputer harus memakai '
+                'jaringan Wi-Fi yang sama.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFFE7FFF3), height: 1.5),
+              ),
+              const SizedBox(height: 28),
+              TextField(
+                key: const ValueKey('server-address-field'),
+                controller: _serverController,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _connecting ? null : _connect(),
+                decoration: const InputDecoration(
+                  labelText: 'IP atau alamat server',
+                  hintText: '192.168.1.20',
+                  prefixIcon: Icon(Icons.dns_outlined),
+                  filled: true,
+                  fillColor: brandCardSurface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                  ),
+                  helperText:
+                      'Port default 8010. Bisa juga isi IP:port atau URL '
+                      'lengkap HTTPS.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _connecting ? null : _connect,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF167F91),
+                  foregroundColor: Colors.white,
+                ),
+                icon: _connecting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.link),
+                label: Text(_connecting ? 'Memeriksa...' : 'Hubungkan'),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  _message!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: messageColor),
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _connecting ? null : _resetAddress,
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFE7FFF3),
+                ),
+                child: const Text('Pulihkan alamat bawaan'),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Untuk IP lokal, jalankan API di komputer dengan host 0.0.0.0 '
+                'dan izinkan port API di firewall. HTTP hanya didukung pada '
+                'build debug; gunakan HTTPS untuk aplikasi rilis.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFFE7FFF3),
+                  fontSize: 12,
+                  height: 1.5,
+                ),
               ),
             ],
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: _connecting ? null : _resetAddress,
-              child: const Text('Pulihkan alamat bawaan'),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Untuk IP lokal, jalankan API di komputer dengan host 0.0.0.0 '
-              'dan izinkan port API di firewall. HTTP hanya didukung pada '
-              'build debug; gunakan HTTPS untuk aplikasi rilis.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xFF64748B),
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

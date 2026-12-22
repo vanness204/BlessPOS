@@ -45,6 +45,11 @@
 
                 <div class="mt-6 grid gap-4 sm:grid-cols-2">
                     <div>
+                        <label for="username" class="text-xs font-bold text-slate-700">Username</label>
+                        <input id="username" type="text" value="{{ auth()->user()->username }}" placeholder="Belum diatur" readonly autocomplete="username" class="mt-2 w-full rounded-lg border-slate-300 bg-slate-100 text-sm text-slate-600">
+                        <p class="mt-1 text-[11px] text-slate-500">Username login dikelola oleh admin.</p>
+                    </div>
+                    <div>
                         <label for="name" class="text-xs font-bold text-slate-700">Nama Lengkap</label>
                         <input id="name" name="name" value="{{ old('name', auth()->user()->name) }}" required class="mt-2 w-full rounded-lg border-slate-300 bg-slate-50 text-sm focus:border-violet-500 focus:ring-violet-500">
                         @error('name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror

@@ -15,6 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 #[Fillable([
     'tenant_id',
     'name',
+    'username',
     'email',
     'password',
     'account_type',

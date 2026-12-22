@@ -92,7 +92,7 @@ class _CashierLockPageState extends State<CashierLockPage> {
     if (value.isEmpty) return const SizedBox.shrink();
     final isBackspace = value == 'backspace';
     return Material(
-      color: const Color(0xFFF2F7FA),
+      color: brandKeySurface,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -144,6 +144,7 @@ class _CashierLockPageState extends State<CashierLockPage> {
           decoration: const BoxDecoration(gradient: brandGradient),
           child: Stack(
             children: [
+              const Positioned.fill(child: BrandSparkleOverlay()),
               Positioned(top: -90, right: -70, child: _backgroundOrb(230)),
               Positioned(bottom: -100, left: -60, child: _backgroundOrb(260)),
               SafeArea(
@@ -155,7 +156,7 @@ class _CashierLockPageState extends State<CashierLockPage> {
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(26, 28, 26, 24),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.96),
+                          color: brandPinCardSurface,
                           borderRadius: BorderRadius.circular(30),
                           boxShadow: [
                             BoxShadow(
@@ -182,7 +183,7 @@ class _CashierLockPageState extends State<CashierLockPage> {
                                   ),
                                   child: ClipOval(
                                     child: ColoredBox(
-                                      color: const Color(0xFFE6F4F2),
+                                      color: brandKeySurface,
                                       child:
                                           widget.avatarUrl == null ||
                                               widget.avatarUrl!.isEmpty
@@ -259,7 +260,7 @@ class _CashierLockPageState extends State<CashierLockPage> {
                                     border: Border.all(
                                       color: filled
                                           ? const Color(0xFF0D9488)
-                                          : const Color(0xFFCBD5E1),
+                                          : const Color(0xFF52776B),
                                       width: 1.5,
                                     ),
                                   ),

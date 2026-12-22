@@ -5,6 +5,7 @@ import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/offline/stock_conflict.dart';
 import 'package:mobile_desktop/core/printing/receipt_data.dart';
 import 'package:mobile_desktop/core/printing/receipt_print_service.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 
 class PaymentPage extends StatefulWidget {
   final Map<String, String> outlet;
@@ -12,6 +13,7 @@ class PaymentPage extends StatefulWidget {
   final List<Map<String, dynamic>> items;
   final int total;
   final int? tableSessionId;
+  final int? qrOrderId;
   final Future<void> Function() onSaleCompleted;
 
   const PaymentPage({
@@ -21,6 +23,7 @@ class PaymentPage extends StatefulWidget {
     required this.items,
     required this.total,
     this.tableSessionId,
+    this.qrOrderId,
     required this.onSaleCompleted,
   });
 
@@ -109,35 +112,37 @@ class _PaymentPageState extends State<PaymentPage> {
     setState(() => submitting = true);
     try {
       final outletId = int.parse(widget.outlet['id'] ?? '0');
-      final inventory = await ApiClient.get('/outlets/$outletId/products');
-      if (inventory['_offline_cache'] != true) {
-        final rows = inventory['data'];
-        if (rows is! List<dynamic>) {
-          throw const FormatException('Data stok outlet tidak valid.');
-        }
-        final conflicts = findStockConflicts(
-          saleItems: widget.items,
-          products: rows.whereType<Map<String, dynamic>>().toList(),
-          reservedQuantities: await ApiClient.pendingSaleQuantitiesForOutlet(
-            outletId,
-          ),
-        );
-        if (conflicts.isNotEmpty) {
-          final details = conflicts
-              .map(
-                (conflict) =>
-                    '${conflict.productName} (tersedia ${conflict.available}, '
-                    'diminta ${conflict.requested})',
-              )
-              .join(', ');
-          throw ApiException(
-            'Stok berubah dan tidak mencukupi: $details.',
-            409,
+      if (widget.qrOrderId == null) {
+        final inventory = await ApiClient.get('/outlets/$outletId/products');
+        if (inventory['_offline_cache'] != true) {
+          final rows = inventory['data'];
+          if (rows is! List<dynamic>) {
+            throw const FormatException('Data stok outlet tidak valid.');
+          }
+          final conflicts = findStockConflicts(
+            saleItems: widget.items,
+            products: rows.whereType<Map<String, dynamic>>().toList(),
+            reservedQuantities: await ApiClient.pendingSaleQuantitiesForOutlet(
+              outletId,
+            ),
           );
+          if (conflicts.isNotEmpty) {
+            final details = conflicts
+                .map(
+                  (conflict) =>
+                      '${conflict.productName} (tersedia ${conflict.available}, '
+                      'diminta ${conflict.requested})',
+                )
+                .join(', ');
+            throw ApiException(
+              'Stok berubah dan tidak mencukupi: $details.',
+              409,
+            );
+          }
         }
       }
 
-      final response = await ApiClient.submitSaleWithResponse({
+      final payload = {
         'outlet_id': outletId,
         'employee_id': int.parse(widget.employee['id'] ?? '0'),
         'items': widget.items
@@ -160,7 +165,11 @@ class _PaymentPageState extends State<PaymentPage> {
         'device_identifier': 'flutter-pos',
         if (widget.tableSessionId != null)
           'table_session_id': widget.tableSessionId,
-      });
+        if (widget.qrOrderId != null) 'qr_order_id': widget.qrOrderId,
+      };
+      final response = widget.qrOrderId == null
+          ? await ApiClient.submitSaleWithResponse(payload)
+          : await ApiClient.post('/sales', payload);
       if (!mounted) return;
       setState(() {
         paymentCompleted = true;
@@ -195,7 +204,7 @@ class _PaymentPageState extends State<PaymentPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FA),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           paymentCompleted
@@ -204,7 +213,7 @@ class _PaymentPageState extends State<PaymentPage> {
                     : 'Transaksi Berhasil'
               : 'Pembayaran',
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: brandCardSurface,
         foregroundColor: const Color(0xFF142D4E),
         elevation: 0,
         automaticallyImplyLeading: !paymentCompleted,
@@ -328,6 +337,19 @@ class _PaymentPageState extends State<PaymentPage> {
                     label: const Text('Cetak / Simpan Struk'),
                   ),
                 ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        ReceiptPrintService.showKitchenTicketOptions(
+                          context,
+                          receiptData,
+                        ),
+                    icon: const Icon(Icons.restaurant_outlined),
+                    label: const Text('Cetak Tiket Dapur'),
+                  ),
+                ),
               ],
               if (!paymentCompleted) ...[
                 const SizedBox(height: 20),
@@ -442,7 +464,7 @@ class _PaymentPageState extends State<PaymentPage> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: brandCardSurface,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

@@ -46,6 +46,20 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.0.image_url', 'https://blesspos.example/storage/products/sample.jpg');
     }
 
+    public function test_tenant_can_login_to_mobile_api_with_username(): void
+    {
+        DB::table('users')
+            ->where('email', 'tenant@blesspos.test')
+            ->update(['username' => 'tenant-kedai']);
+
+        $this->postJson('/api/v1/login', [
+            'identifier' => 'tenant-kedai',
+            'password' => 'password',
+        ])->assertOk()
+            ->assertJsonPath('data.user.username', 'tenant-kedai')
+            ->assertJsonPath('data.user.email', 'tenant@blesspos.test');
+    }
+
     public function test_tenant_can_view_plans_and_submit_a_cash_payment_request_for_admin_review(): void
     {
         config(['services.subscription_payment' => [
@@ -105,7 +119,10 @@ class MobileApiTest extends TestCase
         });
         DB::table('users')
             ->where('email', 'tenant@blesspos.test')
-            ->update(['avatar_path' => 'avatars/cashier.jpg']);
+            ->update([
+                'avatar_path' => 'avatars/cashier.jpg',
+                'username' => 'tenant-kedai',
+            ]);
         config(['services.website_url' => 'https://blesspos.example']);
 
         $login = $this->postJson('/api/v1/login', [
@@ -119,7 +136,8 @@ class MobileApiTest extends TestCase
             ->assertJsonPath(
                 'data.avatar_url',
                 'https://blesspos.example/storage/avatars/cashier.jpg'
-            );
+            )
+            ->assertJsonPath('data.username', 'tenant-kedai');
     }
 
     public function test_mobile_user_can_update_profile_and_upload_or_remove_avatar(): void
@@ -299,7 +317,7 @@ class MobileApiTest extends TestCase
             'email' => 'tenant@blesspos.test',
             'password' => 'wrong-password',
         ])->assertUnauthorized()
-            ->assertJsonPath('message', 'Email atau password yang Anda masukkan salah. Silakan coba lagi.');
+            ->assertJsonPath('message', 'Username/email atau password yang Anda masukkan salah. Silakan coba lagi.');
     }
 
     public function test_existing_api_session_is_blocked_after_tenant_is_deactivated(): void
@@ -376,6 +394,7 @@ class MobileApiTest extends TestCase
                 'product_id' => 1,
                 'variant_id' => 1,
                 'quantity' => 2,
+                'note' => 'Tanpa cabai',
             ]],
             'payment_method' => 'Tunai',
             'paid_amount' => 50000,
@@ -389,7 +408,8 @@ class MobileApiTest extends TestCase
         $this->getJson('/api/v1/sales/'.$sale->json('data.id'), $headers)
             ->assertOk()
             ->assertJsonPath('data.items.0.product_id', 1)
-            ->assertJsonPath('data.items.0.quantity', 2);
+            ->assertJsonPath('data.items.0.quantity', 2)
+            ->assertJsonPath('data.items.0.note', 'Tanpa cabai');
 
         $this->assertSame(50000.0, (float) $sale->json('data.grand_total'));
         $this->assertSame(98.0, (float) DB::table('stock_balances')->where('product_variant_id', 1)->value('quantity_on_hand'));
@@ -402,6 +422,97 @@ class MobileApiTest extends TestCase
 
         $this->assertSame($sale->json('data.id'), $again->json('data.id'));
         $this->assertSame(1, DB::table('sales')->count());
+    }
+
+    public function test_qr_order_payment_creates_a_sale_and_cannot_be_charged_twice(): void
+    {
+        $login = $this->postJson('/api/v1/login', [
+            'email' => 'tenant@blesspos.test',
+            'password' => 'password',
+        ])->assertOk();
+        $headers = ['Authorization' => 'Bearer '.$login->json('data.token')];
+        $tableId = DB::table('dining_tables')->insertGetId([
+            'tenant_id' => 1,
+            'outlet_id' => 1,
+            'floor' => 'Lantai 1',
+            'table_number' => 'QR-01',
+            'capacity' => 4,
+            'qr_token' => str_repeat('e', 64),
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $sessionId = DB::table('table_sessions')->insertGetId([
+            'tenant_id' => 1,
+            'dining_table_id' => $tableId,
+            'customer_count' => 2,
+            'status' => 'open',
+            'opened_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $orderId = DB::table('customer_qr_orders')->insertGetId([
+            'tenant_id' => 1,
+            'dining_table_id' => $tableId,
+            'table_session_id' => $sessionId,
+            'order_number' => 'QR-PAID-TEST',
+            'customer_name' => 'Pelanggan',
+            'status' => 'accepted',
+            'total_amount' => 24000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('customer_qr_order_items')->insert([
+            'customer_qr_order_id' => $orderId,
+            'product_id' => 1,
+            'product_name' => 'Nasi Goreng',
+            'quantity' => 2,
+            'unit_price' => 12000,
+            'line_total' => 24000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'outlet_id' => 1,
+            'employee_id' => 1,
+            'qr_order_id' => $orderId,
+            'items' => [[
+                'product_id' => 1,
+                'quantity' => 2,
+            ]],
+            'payment_method' => 'Tunai',
+            'paid_amount' => 24000,
+            'local_id' => 'mobile-qr-payment-1',
+        ];
+        $sale = $this->postJson('/api/v1/sales', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.grand_total', 24000);
+
+        $this->assertDatabaseHas('customer_qr_orders', [
+            'id' => $orderId,
+            'payment_status' => 'paid',
+            'transaction_id' => $sale->json('data.id'),
+        ]);
+        $this->assertSame(12000.0, (float) DB::table('sale_items')
+            ->where('sale_id', $sale->json('data.id'))
+            ->value('unit_price'));
+        $this->assertSame(98.0, (float) DB::table('stock_balances')
+            ->where('product_variant_id', 1)
+            ->value('quantity_on_hand'));
+
+        $this->postJson('/api/v1/sales', $payload, $headers)
+            ->assertOk()
+            ->assertJsonPath('message', 'Pesanan QR sudah dibayar.');
+        $this->assertSame(1, DB::table('sales')->count());
+        $this->assertSame(98.0, (float) DB::table('stock_balances')
+            ->where('product_variant_id', 1)
+            ->value('quantity_on_hand'));
+        $this->patchJson(
+            '/api/v1/outlets/1/qr-orders/'.$orderId.'/status',
+            ['status' => 'rejected'],
+            $headers
+        )->assertUnprocessable();
     }
 
     public function test_mobile_staff_can_open_move_and_close_a_tenant_scoped_table_session(): void
@@ -450,9 +561,69 @@ class MobileApiTest extends TestCase
 
         $this->postJson('/api/v1/table-sessions/'.$sessionId.'/close', [], $headers)
             ->assertOk();
+
+        $qrOrderId = DB::table('customer_qr_orders')->insertGetId([
+            'tenant_id' => 1,
+            'dining_table_id' => $tableIds[1],
+            'table_session_id' => $sessionId,
+            'order_number' => 'QR-MOBILE-TEST',
+            'customer_name' => 'Pelanggan QR',
+            'status' => 'pending',
+            'total_amount' => 24000,
+            'notes' => 'Tidak pedas',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        if (! Schema::hasColumn('customer_qr_order_items', 'note')) {
+            Schema::table('customer_qr_order_items', function (Blueprint $table) {
+                $table->text('note')->nullable();
+            });
+        }
+        DB::table('customer_qr_order_items')->insert([
+            'customer_qr_order_id' => $qrOrderId,
+            'product_id' => 1,
+            'product_name' => 'Nasi Goreng',
+            'quantity' => 2,
+            'unit_price' => 12000,
+            'line_total' => 24000,
+            'note' => 'Tanpa cabai',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $this->getJson('/api/v1/outlets/1/tables', $headers)
             ->assertOk()
-            ->assertJsonPath('data.1.is_occupied', false);
+            ->assertJsonPath('data.1.is_occupied', false)
+            ->assertJsonPath('data.1.active_qr_orders', 1)
+            ->assertJsonPath('data.1.qr_orders.0.order_number', 'QR-MOBILE-TEST')
+            ->assertJsonPath('data.1.qr_orders.0.payment_status', 'unpaid')
+            ->assertJsonPath('data.1.qr_orders.0.items.0.product_id', 1)
+            ->assertJsonPath('data.1.qr_orders.0.items.0.product_name', 'Nasi Goreng')
+            ->assertJsonPath('data.1.qr_orders.0.items.0.line_total', 24000)
+            ->assertJsonPath('data.1.qr_orders.0.items.0.note', 'Tanpa cabai')
+            ->assertJsonPath('data.1.qr_orders.0.notes', 'Tidak pedas');
+
+        $this->patchJson(
+            '/api/v1/outlets/1/qr-orders/'.$qrOrderId.'/status',
+            ['status' => 'accepted'],
+            $headers
+        )->assertOk()
+            ->assertJsonPath('data.status', 'accepted');
+        $this->patchJson(
+            '/api/v1/outlets/1/qr-orders/'.$qrOrderId.'/status',
+            ['status' => 'preparing'],
+            $headers
+        )->assertOk()
+            ->assertJsonPath('data.status', 'preparing');
+        $this->patchJson(
+            '/api/v1/outlets/1/qr-orders/'.$qrOrderId.'/status',
+            ['status' => 'pending'],
+            $headers
+        )->assertUnprocessable();
+        $this->patchJson(
+            '/api/v1/outlets/999/qr-orders/'.$qrOrderId.'/status',
+            ['status' => 'ready'],
+            $headers
+        )->assertNotFound();
 
         $this->getJson('/api/v1/outlets/999/tables', $headers)->assertNotFound();
     }
@@ -527,10 +698,66 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.total', 200);
         $this->assertSame(8, (int) DB::table('products')->where('id', $productId)->value('stock'));
 
+        $tableId = DB::table('dining_tables')->insertGetId([
+            'tenant_id' => $tenantId,
+            'outlet_id' => $tenantId,
+            'floor' => 'Lantai QR',
+            'table_number' => 'QR-WEB-01',
+            'capacity' => 4,
+            'qr_token' => str_repeat('f', 64),
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $qrOrderId = DB::table('customer_qr_orders')->insertGetId([
+            'tenant_id' => $tenantId,
+            'dining_table_id' => $tableId,
+            'order_number' => 'QR-WEB-PAID',
+            'customer_name' => 'Pelanggan Website',
+            'status' => 'accepted',
+            'total_amount' => 100,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('customer_qr_order_items')->insert([
+            'customer_qr_order_id' => $qrOrderId,
+            'product_id' => $productId,
+            'product_name' => 'Produk Website',
+            'quantity' => 1,
+            'unit_price' => 100,
+            'line_total' => 100,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $qrPaymentPayload = [
+            'outlet_id' => $tenantId,
+            'qr_order_id' => $qrOrderId,
+            'items' => [['product_id' => $productId, 'quantity' => 1]],
+            'payment_method' => 'Tunai',
+            'paid_amount' => 100,
+            'local_id' => 'shared-web-qr-payment-1',
+        ];
+        $qrSale = $this->postJson('/api/v1/sales', $qrPaymentPayload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.total', 100);
+        $this->assertDatabaseHas('customer_qr_orders', [
+            'id' => $qrOrderId,
+            'payment_status' => 'paid',
+            'transaction_id' => $qrSale->json('data.id'),
+        ]);
+        $this->assertSame(7, (int) DB::table('products')->where('id', $productId)->value('stock'));
+        $this->postJson('/api/v1/sales', $qrPaymentPayload, $headers)
+            ->assertOk()
+            ->assertJsonPath('message', 'Pesanan QR sudah dibayar.');
+        $this->assertSame(2, DB::table('transactions')->count());
+
         Schema::shouldReceive('hasTable')->with('sales')->andReturn(false);
+        Schema::shouldReceive('hasColumn')
+            ->with('transaction_items', 'note')
+            ->andReturn(false);
         $this->getJson('/api/v1/dashboard', $headers)
             ->assertOk()
-            ->assertJsonPath('data.transactions_today', 1)
+            ->assertJsonPath('data.transactions_today', 2)
             ->assertJsonPath('data.outlet_count', 1);
         $this->getJson('/api/v1/sales', $headers)
             ->assertOk()
@@ -546,14 +773,14 @@ class MobileApiTest extends TestCase
             '/api/v1/reports?from='.now()->toDateString().'&to='.now()->toDateString(),
             $headers
         )->assertOk()
-            ->assertJsonPath('data.transaction_count', 1)
-            ->assertJsonPath('data.gross_sales', 200);
+            ->assertJsonPath('data.transaction_count', 2)
+            ->assertJsonPath('data.gross_sales', 300);
 
         $this->postJson('/api/v1/sales', $payload, $headers)
             ->assertOk()
             ->assertJsonPath('message', 'Transaksi sudah tersinkronisasi.');
-        $this->assertSame(1, DB::table('transactions')->count());
-        $this->assertSame(1, DB::table('transaction_items')->count());
+        $this->assertSame(2, DB::table('transactions')->count());
+        $this->assertSame(2, DB::table('transaction_items')->count());
 
         $oversell = $payload;
         $oversell['local_id'] = 'shared-web-sale-oversell';
@@ -563,8 +790,8 @@ class MobileApiTest extends TestCase
         ];
         $this->postJson('/api/v1/sales', $oversell, $headers)
             ->assertUnprocessable();
-        $this->assertSame(8, (int) DB::table('products')->where('id', $productId)->value('stock'));
-        $this->assertSame(1, DB::table('transactions')->count());
+        $this->assertSame(7, (int) DB::table('products')->where('id', $productId)->value('stock'));
+        $this->assertSame(2, DB::table('transactions')->count());
     }
 
     public function test_shared_website_schema_uses_tenant_as_outlet_and_reads_website_products(): void

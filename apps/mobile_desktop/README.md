@@ -108,6 +108,12 @@ untuk menjalankan aplikasi Bless POS.
 - Ketuk foto profil pada header untuk mengubah nama, email, nomor telepon, dan
   foto. Perubahan disimpan ke database website; foto disimpan di public
   storage website.
+- Halaman operasional memakai latar gradasi mint-teal dengan kilau tipis di
+  belakang konten. Layar kunci kasir menggunakan warna panel, keypad, dan
+  indikator PIN yang sama dengan layar PIN.
+- Username akun tampil baca-saja di **Pengaturan → Profil Pengguna** website
+  dan halaman Profil mobile; pengelolaannya dilakukan oleh admin melalui menu
+  administrasi pengguna website.
 - Pastikan `WEBSITE_URL` mengarah ke website yang dapat diakses dari HP,
   jalankan `php artisan storage:link` dari folder `blessPos`, dan pastikan API
   memiliki izin tulis ke `blessPos/storage/app/public`. Jika lokasi berbeda,
@@ -118,9 +124,14 @@ untuk menjalankan aplikasi Bless POS.
 ### Meja dan pembayaran
 
 - Menu **Meja & Pesanan QR** menampilkan peta lantai, status meja, sesi
-  pelanggan, dan pesanan QR. Kasir dapat membuka, memindahkan, atau
-  mengosongkan meja. Saat membuka sesi, jumlah tamu harus sesuai kapasitas
-  meja.
+  pelanggan, dan pesanan QR. Pengguna admin/non-kasir dapat membuka,
+  memindahkan, atau mengosongkan meja. Saat membuka sesi, jumlah tamu harus
+  sesuai kapasitas meja.
+- Antrean pesanan QR juga terlihat di Dashboard Kasir. Tombol **Bayar di POS**
+  membuka checkout dengan harga dan item yang disimpan pada pesanan QR;
+  pembayaran online membuat transaksi, mengurangi stok, dan menandai pesanan
+  lunas secara atomik. Pembayaran QR tidak disimpan offline agar tidak terjadi
+  transaksi ganda.
 - Dari **Transaksi POS**, pilih ikon meja untuk mengaitkan pembayaran ke sesi
   aktif.
 - Pemilik tenant dapat membuka **Pembayaran Paket** dari navigasi utama pada

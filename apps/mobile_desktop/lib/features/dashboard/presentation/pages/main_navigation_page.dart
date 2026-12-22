@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/api/connectivity_monitor.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/login_page.dart';
 import 'package:mobile_desktop/features/auth/presentation/pages/connection_settings_page.dart';
@@ -189,7 +190,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 760;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Row(
           children: [
@@ -216,8 +217,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       height: 62,
       padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 18),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE7EAF0))),
+        color: brandCardSurface,
+        border: Border(bottom: BorderSide(color: Color(0xFF8FBEA9))),
       ),
       child: Row(
         children: [

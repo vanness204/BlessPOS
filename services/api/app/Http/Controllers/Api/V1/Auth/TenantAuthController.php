@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -18,19 +19,23 @@ class TenantAuthController extends Controller
 {
     public function login(Request $request): JsonResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
+        $validated = $request->validate([
+            'identifier' => ['required_without:email', 'nullable', 'string', 'max:255'],
+            'email' => ['required_without:identifier', 'nullable', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
+        $identifier = Str::lower($validated['identifier'] ?? $validated['email']);
 
-        $user = User::with('tenant')
-            ->where('email', $credentials['email'])
-            ->first();
+        $userQuery = User::with('tenant')->where('email', $identifier);
+        if (Schema::hasColumn('users', 'username')) {
+            $userQuery->orWhere('username', $identifier);
+        }
+        $user = $userQuery->first();
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Email atau password yang Anda masukkan salah. Silakan coba lagi.',
+                'message' => 'Username/email atau password yang Anda masukkan salah. Silakan coba lagi.',
             ], 401);
         }
 
@@ -231,6 +236,7 @@ class TenantAuthController extends Controller
         return [
             'id' => $user->id,
             'name' => $user->name,
+            'username' => $user->username,
             'email' => $user->email,
             'account_type' => $user->account_type,
             'phone' => $user->phone,

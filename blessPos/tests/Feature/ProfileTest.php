@@ -15,12 +15,18 @@ class ProfileTest extends TestCase
     public function test_profile_page_is_displayed(): void
     {
         $user = User::factory()->create();
+        $user->username = 'demo-user';
+        $user->save();
 
         $response = $this
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response
+            ->assertOk()
+            ->assertSee('Username')
+            ->assertSee('demo-user')
+            ->assertSee('readonly', false);
     }
 
     public function test_profile_information_can_be_updated(): void

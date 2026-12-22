@@ -36,27 +36,27 @@
         {{-- Perlindungan CSRF --}}
         @csrf
 
-        {{-- INPUT EMAIL --}}
+        {{-- INPUT USERNAME / EMAIL --}}
         <div>
 
             <x-input-label
                 for="email"
-                :value="__('Email')"
+                :value="__('Username atau Email')"
             />
 
             <x-text-input
                 id="email"
                 class="block mt-1 w-full"
-                type="email"
+                type="text"
                 name="email"
                 :value="old('email')"
                 required
                 autofocus
                 autocomplete="username"
-                placeholder="Masukkan email"
+                placeholder="Masukkan username atau email"
             />
 
-            {{-- Pesan kesalahan email --}}
+            {{-- Pesan kesalahan login --}}
             <x-input-error
                 :messages="$errors->get('email')"
                 class="mt-2"

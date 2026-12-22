@@ -129,11 +129,12 @@ Bagian ini menunjukkan status implementasi fitur pada masing-masing platform ser
         <tr><td align="center">15</td><td>Pengaturan outlet</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟡</td></tr>
         <tr><td align="center">16</td><td>Tenant, foodcourt, dan paket langganan</td><td align="center">🟢</td><td align="center">🟢 Pengajuan paket tenant</td><td align="center">🟢 Pembayaran paket untuk pemilik tenant</td></tr>
         <tr><td align="center">17</td><td>Sinkronisasi penjualan offline</td><td align="center">➖</td><td align="center">🟢</td><td align="center">🟡</td></tr>
-        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🟢</td><td align="center">➖</td><td align="center">🟢 Cetak Android/PDF dan Bluetooth ESC/POS; perlu diuji pada perangkat sasaran</td></tr>
-        <tr><td align="center">19</td><td>Meja dan pemesanan QR pelanggan</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢</td></tr>
-        <tr><td align="center">20</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
-        <tr><td align="center">21</td><td>Windows / iOS Flutter</td><td align="center" colspan="3">🟡 Windows target tersedia tetapi build belum diverifikasi; iOS belum dikonfigurasi</td></tr>
-        <tr><td align="center">22</td><td>Navigasi khusus kasir, kunci layar, dan logout</td><td align="center">➖</td><td align="center">🟢 Verifikasi PIN dan logout</td><td align="center">🟢 Dashboard, POS, riwayat, profil, kunci layar, dan logout</td></tr>
+        <tr><td align="center">18</td><td>Cetak struk / tiket dapur</td><td align="center">🟢</td><td align="center">➖</td><td align="center">🟢 Struk dan tiket dapur dapat dicetak melalui Android/PDF atau Bluetooth ESC/POS; perlu diuji pada perangkat sasaran</td></tr>
+        <tr><td align="center">19</td><td>Meja dan pemesanan QR pelanggan</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢 Detail pesanan tampil di menu Meja & Pesanan QR</td></tr>
+        <tr><td align="center">20</td><td>Akun admin tenant dengan username</td><td align="center">🟢</td><td align="center">🟢</td><td align="center">🟢 Username/email dan password</td></tr>
+        <tr><td align="center">21</td><td>Payment gateway</td><td align="center">🔴</td><td align="center">🔴</td><td align="center">🔴</td></tr>
+        <tr><td align="center">22</td><td>Windows / iOS Flutter</td><td align="center" colspan="3">🟡 Windows target tersedia tetapi build belum diverifikasi; iOS belum dikonfigurasi</td></tr>
+        <tr><td align="center">23</td><td>Navigasi khusus kasir, kunci layar, dan logout</td><td align="center">➖</td><td align="center">🟢 Verifikasi PIN dan logout</td><td align="center">🟢 Dashboard, POS, riwayat, profil, kunci layar, dan logout</td></tr>
     </tbody>
 </table>
 
@@ -153,7 +154,7 @@ Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF.
         </tr>
     </thead>
     <tbody>
-        <tr><td align="center">1</td><td>Login dan autentikasi</td><td align="center">🟢</td><td>Menggunakan akun website</td></tr>
+        <tr><td align="center">1</td><td>Login dan autentikasi</td><td align="center">🟢</td><td>Menggunakan akun website; login mobile menerima username atau email. Username akun dapat dilihat di halaman Profil mobile</td></tr>
         <tr><td align="center">2</td><td>Tenant/outlet</td><td align="center">🟢</td><td>Sesuai cakupan akun tenant/admin</td></tr>
         <tr><td align="center">3</td><td>Dashboard</td><td align="center">🟢</td><td>Data utama sudah tersambung</td></tr>
         <tr><td align="center">4</td><td>POS dan transaksi</td><td align="center">🟢</td><td>Transaksi mobile terintegrasi dengan website</td></tr>
@@ -170,9 +171,9 @@ Laporan penjualan dan daftar karyawan dapat diunduh dalam format Excel atau PDF.
         <tr><td align="center">15</td><td>Pengaturan outlet</td><td align="center">🟡</td><td>Profil tenant tersedia, pengaturan pajak/layanan belum tersedia</td></tr>
         <tr><td align="center">16</td><td>Tenant dan foodcourt</td><td align="center">🟡</td><td>Administrasi tetap dilakukan melalui website</td></tr>
         <tr><td align="center">17</td><td>Penjualan offline</td><td align="center">🟡</td><td>Idempotensi transaksi tersedia, belum diuji end-to-end dengan MySQL</td></tr>
-        <tr><td align="center">18</td><td>Cetak struk</td><td align="center">🟢</td><td>Mobile mendukung dialog cetak Android/Simpan PDF dan printer Bluetooth ESC/POS yang kompatibel</td></tr>
+        <tr><td align="center">18</td><td>Cetak struk dan tiket dapur</td><td align="center">🟢</td><td>Tiket dapur tanpa harga dapat dicetak sesudah pembayaran atau dibuka kembali dari riwayat transaksi melalui Android/PDF maupun Bluetooth ESC/POS</td></tr>
         <tr><td align="center">19</td><td>Pembayaran</td><td align="center">🟡</td><td>QRIS dan transfer masih dilakukan secara manual</td></tr>
-        <tr><td align="center">20</td><td>Meja dan pesanan QR</td><td align="center">🟢</td><td>Meja/sesi tenant-scoped; QR order masuk antrean kasir, pembayaran tetap di kasir</td></tr>
+        <tr><td align="center">20</td><td>Meja dan pesanan QR</td><td align="center">🟢</td><td>Kasir dapat membayar pesanan QR dari Dashboard mobile; transaksi, status lunas, dan stok dicatat bersama serta pembayaran ganda dicegah. Admin mobile/web dapat mengubah status pesanan</td></tr>
     </tbody>
 </table>
 
@@ -203,7 +204,29 @@ REST API dapat menggunakan database website yang sama apabila konfigurasi koneks
 
 Website BlessPOS digunakan oleh super admin, pengelola foodcourt, dan admin/pengelola tenant untuk mengelola data serta operasional. Aplikasi Flutter di HP/tablet adalah antarmuka kasir POS. Jangan jalankan migrasi skema API mandiri terhadap database website bersama.
 
-Pada aplikasi Flutter, karyawan dengan jabatan **Kasir** hanya melihat Dashboard, Transaksi POS, Riwayat Transaksi, dan Profil. Tombol kunci membuka layar terkunci dengan foto profil akun dan latar gradasi; kasir perlu memasukkan PIN enam digit kembali untuk melanjutkan. Tombol logout tetap tersedia di semua ukuran layar HP, berdampingan dengan tombol kunci. Menu operasional lainnya tetap tersedia bagi pengguna non-kasir sesuai perannya.
+Pada aplikasi Flutter, karyawan dengan jabatan **Kasir** hanya melihat Dashboard, Transaksi POS, Riwayat Transaksi, dan Profil. Layar PIN setelah memilih karyawan serta tombol kunci menggunakan latar gradasi dan foto profil akun; kasir perlu memasukkan PIN enam digit untuk melanjutkan. Tombol logout tetap tersedia di semua ukuran layar HP, berdampingan dengan tombol kunci. Menu operasional lainnya tetap tersedia bagi pengguna non-kasir sesuai perannya.
+
+Username akun ditampilkan sebagai kolom baca-saja pada bagian **Pengaturan → Profil Pengguna** dan halaman **Profil** website, serta halaman **Profil** mobile. Pengelolaan username tetap dilakukan oleh admin melalui menu administrasi pengguna website.
+
+Latar halaman website admin dan autentikasi memakai gradasi animasi lembut, dengan
+dukungan pengurangan gerakan perangkat. Kolom password di web dan halaman login
+mobile memiliki tombol maskot gembok untuk menampilkan/menyembunyikan password;
+tatapannya bergerak ke kiri saat password terlihat dan ke kanan saat tersembunyi.
+Halaman depan, login, dan dashboard website kini memakai palet mint, navy, dan
+teal yang selaras dengan aplikasi mobile. Navigasi, tombol, kartu, dan panel
+dashboard pemilik tenant/admin menggunakan permukaan mint terang dengan teks
+navy agar konsisten serta mudah dibaca; status stok habis tetap ditandai merah
+agar peringatannya jelas.
+Login mobile menggunakan header gradasi dan kartu login yang lebih ringkas untuk
+layar HP, dilengkapi pengaturan koneksi server serta autofill username/password.
+Kartu promosi dan status paket di navigasi/dashboard website hanya tampil untuk
+pemilik tenant; menu administrasi dan verifikasi paket untuk admin tetap tersedia.
+Halaman login, koneksi server, pemilihan outlet/karyawan, dan PIN mobile memakai
+gradasi navy-teal sesuai tema aplikasi, kartu mint terang, serta kilau tipis di
+tepi belakang konten agar tulisan dan angka tetap jelas.
+Latar seluruh halaman operasional mobile kini memakai gradasi mint-teal dengan
+kilau halus di belakang konten; layar kunci kasir menggunakan warna kartu, tombol
+PIN, dan indikator yang sama dengan layar PIN.
 
 Adapter API menghubungkan data berikut:
 
@@ -222,6 +245,21 @@ Adapter API menghubungkan data berikut:
 - Paket langganan dan permintaan pembayaran dari mobile.
 - Meja, sesi meja, dan transaksi POS yang ditautkan ke sesi meja.
 - Pesanan QR pelanggan yang dikelola melalui website dan dibayar di kasir.
+- Akun admin tenant tambahan dikelola dari menu **Akun Pengguna**; login bisa menggunakan username atau email dan password.
+
+Konfirmasi QR pelanggan pada gambar hanya memberi nomor pesanan dan instruksi
+pembayaran di kasir; halaman itu tidak membuka aplikasi kasir. Staf melihat dan
+mengelola antreannya di menu web **Meja & QR Pelanggan** (`/dining-tables`) atau
+di aplikasi HP. Admin/non-kasir memakai menu **Meja & Pesanan QR** untuk melihat
+detail dan mengubah status; Kasir melihat antrean QR secara baca-saja di
+**Dashboard**. Daftar diperbarui secara berkala tanpa menambah menu baru untuk
+Kasir.
+
+> **Penting untuk sinkronisasi:** koneksi ke server yang sama belum menjamin data
+> sama. Website dan API harus memakai host, nama database, dan kredensial database
+> yang sama. Jika pesanan ada di website tetapi tidak muncul di HP, pastikan kedua
+> aplikasi membaca database yang sama, lalu buka menu **Meja & Pesanan QR** atau
+> tarik layar ke bawah untuk memuat ulang.
 
 Pembayaran langganan diajukan melalui transfer bank atau tunai dan tetap
 menunggu verifikasi admin. Untuk menampilkan pengajuan mobile di panel admin
@@ -246,7 +284,9 @@ Migrasi website berikut menyiapkan tabel pelanggan, inventori/pembelian, voucher
 | `2026_12_07_000007_create_customers_table.php` | Membuat tabel pelanggan |
 | `2026_12_07_000008_create_purchasing_tables.php` | Membuat tabel pembelian dan gudang |
 | `2026_12_18_000002_create_dining_tables_and_qr_orders.php` | Membuat meja, sesi meja, pesanan QR, dan pengaitan transaksi ke sesi |
+| `2026_12_22_000003_add_payment_fields_to_customer_qr_orders.php` | Mencatat status pembayaran dan ID transaksi pesanan QR |
 | `2026_12_22_000001_add_category_parent_and_order_notes.php` | Menambahkan kategori induk/submenu dan catatan per item pesanan |
+| `2026_12_22_000002_add_username_to_users_table.php` | Menambahkan username unik untuk login web dan aplikasi mobile |
 | `2026_12_15_000003_create_gift_card_transactions_table.php` | Mencatat penukaran saldo gift card |
 | `2026_12_15_000005_add_customer_loyalty_to_transactions.php` | Menambahkan saldo poin pelanggan, relasi pelanggan-transaksi, dan ledger poin |
 | `2026_12_15_000006_create_vouchers_tables.php` | Membuat voucher dan klaim voucher serta menghubungkannya ke transaksi |
@@ -812,7 +852,7 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
     </thead>
     <tbody>
         <tr><td align="center">1</td><td>Uji cetak struk pada perangkat dan printer sasaran</td><td align="center">🟡 Cetak Android/PDF dan Bluetooth tersedia; pengujian fisik bergantung pada perangkat</td></tr>
-        <tr><td align="center">2</td><td>Tambahkan cetak tiket dapur mobile</td><td align="center">🔴 Belum tersedia di mobile</td></tr>
+        <tr><td align="center">2</td><td>Tambahkan cetak tiket dapur mobile</td><td align="center">🟢 **Sudah** — tersedia setelah transaksi dan dari riwayat melalui Android/PDF atau printer Bluetooth ESC/POS; tiket memuat jumlah dan catatan menu tanpa harga.</td></tr>
         <tr><td align="center">3</td><td>Tambahkan fitur ubah dan hapus pada modul yang masih terbatas pada list/create</td><td align="center">🟡 Voucher mendukung edit/nonaktif; CRUD modul lain belum seluruhnya lengkap</td></tr>
         <tr><td align="center">4</td><td>Selesaikan fitur shift karyawan</td><td align="center">🔴</td></tr>
         <tr><td align="center">5</td><td>Selesaikan status reservasi</td><td align="center">🟢</td></tr>
@@ -979,86 +1019,6 @@ Status backlog mencerminkan implementasi dan verifikasi yang telah dilakukan. �
         <tr><td align="center">🔴</td><td>Belum dikerjakan / memerlukan perbaikan</td></tr>
     </tbody>
 </table>
-
-### 14. Tambahan Fitur / yang perlu diperbaikin
-| No. | Permintaan | Status terbaru |
-|---|---|---|
-| 1 | Pembayaran pembelian supplier dari HP | 🟢 **Sudah** — pembayaran supplier dapat dicatat dari aplikasi Flutter; barang diterima setelah pembayaran lunas. |
-| 2 | Catatan untuk setiap menu yang dipesan | 🟢 **Sudah** — catatan per item tersedia di keranjang POS Flutter dan pesanan QR. |
-| 3 | Website admin menampilkan submenu; kasir POS berjalan di HP/tablet | 🟢 **Sudah** — navigasi website memiliki submenu Data Master dan Operasional, halaman kasir web dinonaktifkan, dan POS kasir menggunakan Flutter. |
-| 4 | Fungsional POS mengikuti referensi | 🟡 **Bertahap** — pemilihan menu, pembayaran, catatan item, dan hapus item dengan geser tersedia; pemeriksaan fitur/perangkat lain tetap mengikuti status platform di atas. |
-| 5 | Tampilan aplikasi khusus kasir, tombol kunci, dan logout | 🟢 **Sudah** — kasir hanya melihat Dashboard, Transaksi POS, Riwayat Transaksi, dan Profil; layar kunci menampilkan foto profil dengan latar gradasi dan dibuka kembali memakai PIN; tombol logout tersedia pada semua ukuran layar HP. |
-
-#### Referensi navigasi website admin
-
-Website BlessPOS dipakai admin/pengelola, bukan sebagai layar kasir POS. Saat menu navigasi dipilih, submenu dapat dibuka.
-<img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/ea610390-0f41-466d-a9cc-c851d428da7f" />
-<img width="1917" height="933" alt="image" src="https://github.com/user-attachments/assets/0d04b684-3ef0-4307-a49b-5880ff767fe3" />
-<img width="1791" height="841" alt="image" src="https://github.com/user-attachments/assets/4fda0dcb-52f4-41e2-88f4-f1d315d8ff6c" />
-<img width="1918" height="940" alt="image" src="https://github.com/user-attachments/assets/e26386ac-905c-491a-853f-fd3221a710de" />
-<img width="1918" height="934" alt="image" src="https://github.com/user-attachments/assets/65ba966f-90a2-4ce4-b5ae-6596d364a2c5" />
-
-
-#### Referensi tampilan POS kasir di HP/tablet
-
-KALAU BISA KITA BUAT KURANG LEBIH SEPERTI INI FUNGSIONALNYA , TATA LETAKNYA BEBAS MAU KAYAKMANA TAPI KURANG LEBIH FUNGSIONALNYA SEPERTI INI YANG AKU MAU 
-<img width="541" height="269" alt="Screenshot 2026-12-21 231930" src="https://github.com/user-attachments/assets/a73ada12-733f-48eb-8548-65ff55d253ac" />
-<img width="541" height="268" alt="Screenshot 2026-12-21 231920" src="https://github.com/user-attachments/assets/dc222ab0-6dc9-44f2-9f96-a3653b62df8b" />
-<img width="536" height="267" alt="Screenshot 2026-12-21 231911" src="https://github.com/user-attachments/assets/f8a3e106-7db8-4468-be5a-e932cfe798ed" />
-<img width="544" height="271" alt="Screenshot 2026-12-21 231903" src="https://github.com/user-attachments/assets/6a27bc9d-52bc-4a4c-b2cb-2157448de2c6" />
-<img width="548" height="268" alt="Screenshot 2026-12-21 231853" src="https://github.com/user-attachments/assets/facca9e9-7d26-4e9a-9e7e-4f29ffbd44b1" />
-<img width="540" height="274" alt="Screenshot 2026-12-21 231840" src="https://github.com/user-attachments/assets/7ceaed4b-0dbe-443e-bd2b-61b415705d22" />
-<img width="548" height="269" alt="Screenshot 2026-12-21 231826" src="https://github.com/user-attachments/assets/c2f6a1b0-f322-4e7d-9bb7-ef663a5cc900" />
-<img width="539" height="268" alt="Screenshot 2026-12-21 231815" src="https://github.com/user-attachments/assets/c79704b9-8fef-428a-b3cd-7fbafab7dec3" />
-<img width="548" height="274" alt="Screenshot 2026-12-21 231700" src="https://github.com/user-attachments/assets/423c7b27-e939-4d7a-a4e7-f8c7ec5063a8" />
-<img width="537" height="269" alt="Screenshot 2026-12-21 231646" src="https://github.com/user-attachments/assets/76df7953-a1c7-4265-81aa-a7cf3639675d" />
-<img width="545" height="271" alt="Screenshot 2026-12-21 231631" src="https://github.com/user-attachments/assets/a73665f6-21ce-4392-8b9f-cd209ab396ca" />
-<img width="539" height="243" alt="Screenshot 2026-12-21 231611" src="https://github.com/user-attachments/assets/a376d1c2-0e37-4e9a-b2a2-d4e5248d363a" />
-<img width="542" height="241" alt="Screenshot 2026-12-21 231559" src="https://github.com/user-attachments/assets/e6bbccd5-e60b-40af-be16-a5ae7663bb5f" />
-<img width="542" height="242" alt="Screenshot 2026-12-21 231547" src="https://github.com/user-attachments/assets/2b7398e6-458c-46c2-a979-5410883c2104" />
-<img width="542" height="242" alt="Screenshot 2026-12-21 231525" src="https://github.com/user-attachments/assets/051a769f-33ba-4e02-a113-ed0cf88efddc" />
-<img width="537" height="245" alt="Screenshot 2026-12-21 231501" src="https://github.com/user-attachments/assets/3707f8ce-745b-4495-998f-9de8bead09b4" />
-<img width="544" height="248" alt="Screenshot 2026-12-21 231452" src="https://github.com/user-attachments/assets/2e4e8691-e5a8-4830-8bc1-700302105f7e" />
-<img width="539" height="268" alt="Screenshot 2026-12-21 231418" src="https://github.com/user-attachments/assets/3ab00f99-974d-4abd-a189-9df72e384110" />
-<img width="539" height="265" alt="Screenshot 2026-12-21 231405" src="https://github.com/user-attachments/assets/c3a770f3-77e6-43ea-9406-cdfe5aea974e" />
-<img width="533" height="257" alt="Screenshot 2026-12-21 231329" src="https://github.com/user-attachments/assets/b430c1f5-ac2d-4056-b18a-72ca9218189a" />
-<img width="543" height="265" alt="Screenshot 2026-12-21 232057" src="https://github.com/user-attachments/assets/5496dd19-b0f6-4157-a2e0-3fd542660fd2" />
-<img width="541" height="272" alt="Screenshot 2026-12-21 232046" src="https://github.com/user-attachments/assets/264d2c16-3cca-418e-b137-018951a5fb63" />
-<img width="539" height="276" alt="Screenshot 2026-12-21 232033" src="https://github.com/user-attachments/assets/469d14d8-82ec-48db-84b4-047eb6c70678" />
-
-<img width="540" height="270" alt="Screenshot 2026-12-21 231956" src="https://github.com/user-attachments/assets/95a4635b-c203-46cf-80bf-5d81fa9ac938" />
-<img width="544" height="272" alt="Screenshot 2026-12-21 231943" src="https://github.com/user-attachments/assets/4fbab2cc-ce98-439c-a8e3-7384b381740e" />
-
-AWAL BUKA APLIKASI KASIRNYO KURANG LEBIH KAYAK INI , KASIR POS SERVER / UTAMA NYA
-
-<img width="545" height="268" alt="image" src="https://github.com/user-attachments/assets/8415a9e8-2408-4e80-8fdb-fd8186762282" />
-
-NAH UNTUK DEVICE KEDUA NYA ITU MASUKIN BARCODE ATAU IP DARI POS SERVER UTAMA (KURANG LEBIH KAYAK INI)
-
-<img width="541" height="272" alt="image" src="https://github.com/user-attachments/assets/c02981f2-b21c-4081-b188-21d9ac5f5997" />
-
-TAMPILAN PRINTERNYA KAYAK INI 
-
-<img width="542" height="269" alt="image" src="https://github.com/user-attachments/assets/c1d39ab5-91be-46a0-8dee-7ad72f4a1bfb" />
-
-TAMPILAN PEMBAYARAN KURANG LEBIH KAYAK INI DI APLIKASI KASIR POS
-
-<img width="541" height="265" alt="image" src="https://github.com/user-attachments/assets/c1a4b384-a2d4-4256-a6fb-31a886571e18" />
-
-TAMPILAN PILIH PESANAN SEPERTI INI 
-
-<img width="540" height="268" alt="image" src="https://github.com/user-attachments/assets/a3de426b-ca2b-4748-ac3b-8f594bbf3615" />
-
-
-UNTUK HAPUS MAKANAN YANG BELUM DIPESAN TINGGAL DIGESER NAMA MENU AJA 
-
-<img width="553" height="270" alt="image" src="https://github.com/user-attachments/assets/91dc13c0-d640-4fbd-9e79-0d844d8249e9" />
-
-TAMBAH CATATAN TINGGAL PILIH NAMA MENU YANG DIPESAN LALU ADA MUNCUL SEPERTI INI 
-
-<img width="547" height="266" alt="image" src="https://github.com/user-attachments/assets/5e3189d2-2cc7-40b4-8969-bcdc30193ca1" />
-
-
 
 **Catatan:** Status permintaan di atas diperbarui berdasarkan implementasi; status fitur dan perangkat lain tetap mengikuti hasil pengujian masing-masing platform.
 

@@ -3,13 +3,13 @@ import 'package:mobile_desktop/core/api/api_client.dart';
 import 'package:mobile_desktop/core/offline/pos_cart_store.dart';
 import 'package:mobile_desktop/core/utils/api_number.dart';
 import 'package:mobile_desktop/core/widgets/bless_pos_logo.dart';
+import 'package:mobile_desktop/core/widgets/brand_gradient.dart';
 
 import 'payment_page.dart';
 import 'dining_tables_page.dart';
 
 const Color posNavy = Color(0xFF142D4E);
 const Color posTeal = Color(0xFF0D9488);
-const Color posBg = Color(0xFFF4F7FA);
 
 class PosProduct {
   final int id;
@@ -283,7 +283,7 @@ class _PosPageState extends State<PosPage> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: brandCardSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: const [
@@ -475,7 +475,7 @@ class _PosPageState extends State<PosPage> {
     return Container(
       width: 340,
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: brandCardSurface,
         border: Border(left: BorderSide(color: Color(0xFFE5E7EB))),
       ),
       child: Column(
@@ -719,7 +719,7 @@ class _PosPageState extends State<PosPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: posBg,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -734,7 +734,7 @@ class _PosPageState extends State<PosPage> {
             return Column(
               children: [
                 Container(
-                  color: Colors.white,
+                  color: brandCardSurface,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 15,
@@ -857,7 +857,7 @@ class _PosPageState extends State<PosPage> {
                                         });
                                       },
                                       selectedColor: posTeal,
-                                      backgroundColor: Colors.white,
+                                      backgroundColor: brandCardSurface,
                                       labelStyle: TextStyle(
                                         color: active ? Colors.white : posNavy,
                                         fontWeight: FontWeight.w600,

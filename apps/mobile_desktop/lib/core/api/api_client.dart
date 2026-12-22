@@ -85,11 +85,11 @@ class ApiClient {
   }
 
   static Future<Map<String, dynamic>> login({
-    required String email,
+    required String identifier,
     required String password,
   }) async {
     return post('/login', {
-      'email': email,
+      'identifier': identifier,
       'password': password,
     }, authenticated: false);
   }

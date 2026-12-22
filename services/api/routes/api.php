@@ -46,6 +46,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/sales', [SaleController::class, 'index']);
         Route::get('/sales/{sale}', [SaleController::class, 'show']);
         Route::get('/outlets/{outlet}/tables', [DiningTableController::class, 'index']);
+        Route::patch('/outlets/{outlet}/qr-orders/{order}/status', [DiningTableController::class, 'updateQrOrderStatus']);
         Route::post('/tables/{table}/sessions', [DiningTableController::class, 'openSession']);
         Route::post('/table-sessions/{session}/close', [DiningTableController::class, 'closeSession']);
         Route::post('/table-sessions/{session}/move', [DiningTableController::class, 'moveSession']);

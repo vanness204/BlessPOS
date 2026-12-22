@@ -1145,6 +1145,14 @@ class _OperationsPageState extends State<OperationsPage> {
               icon: const Icon(Icons.print_outlined),
               label: const Text('Cetak struk'),
             ),
+            TextButton.icon(
+              onPressed: () => ReceiptPrintService.showKitchenTicketOptions(
+                context,
+                receipt,
+              ),
+              icon: const Icon(Icons.restaurant_outlined),
+              label: const Text('Tiket dapur'),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Tutup'),
