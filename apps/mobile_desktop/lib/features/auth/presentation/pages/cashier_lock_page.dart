@@ -91,7 +91,7 @@ class _CashierLockPageState extends State<CashierLockPage> {
   Widget _buildKey(String value) {
     if (value.isEmpty) return const SizedBox.shrink();
     final isBackspace = value == 'backspace';
-    return Material(
+    final key = Material(
       color: brandKeySurface,
       shape: const CircleBorder(),
       child: InkWell(
@@ -99,10 +99,24 @@ class _CashierLockPageState extends State<CashierLockPage> {
         onTap: isBackspace ? _removeDigit : () => _addDigit(value),
         child: Center(
           child: isBackspace
-              ? const Icon(
-                  Icons.backspace_outlined,
-                  color: Color(0xFF142D4E),
-                  size: 22,
+              ? const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.backspace_outlined,
+                      color: Color(0xFF142D4E),
+                      size: 20,
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Hapus',
+                      style: TextStyle(
+                        color: Color(0xFF142D4E),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 )
               : Text(
                   value,
@@ -115,6 +129,9 @@ class _CashierLockPageState extends State<CashierLockPage> {
         ),
       ),
     );
+    return isBackspace
+        ? Tooltip(message: 'Hapus digit terakhir', child: key)
+        : key;
   }
 
   @override

@@ -396,7 +396,7 @@ void main() {
     }, () => client);
   });
 
-  testWidgets('Kasir hanya melihat menu kasir dan dapat mengunci layar', (
+  testWidgets('Kasir dapat mengelola pesanan QR dan mengunci layar', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(320, 800);
@@ -407,9 +407,24 @@ void main() {
     });
     SharedPreferences.setMockInitialValues({});
     var verifyPinRequested = false;
+    String? submittedPin;
     var logoutRequested = false;
     var qrPaymentRequested = false;
+    var qrStatusUpdateRequested = false;
     final client = MockClient((request) async {
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/qr-orders/9/status')) {
+        final payload = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(payload['status'], 'preparing');
+        qrStatusUpdateRequested = true;
+        return http.Response(
+          jsonEncode({
+            'data': {'status': 'preparing'},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       if (request.method == 'POST' && request.url.path.endsWith('/sales')) {
         final payload = jsonDecode(request.body) as Map<String, dynamic>;
         expect(payload['qr_order_id'], 9);
@@ -480,6 +495,8 @@ void main() {
       }
       if (request.url.path.endsWith('/verify-pin')) {
         verifyPinRequested = true;
+        submittedPin =
+            (jsonDecode(request.body) as Map<String, dynamic>)['pin'] as String;
         return http.Response(
           jsonEncode({'message': 'PIN benar'}),
           200,
@@ -516,8 +533,20 @@ void main() {
       expect(find.text('Transaksi POS'), findsOneWidget);
       expect(find.text('Riwayat Transaksi'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
+      expect(find.text('Meja & Pesanan QR'), findsOneWidget);
       expect(find.text('Inventory'), findsNothing);
       expect(find.text('Lainnya'), findsNothing);
+
+      await tester.tap(find.text('Meja & Pesanan QR'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mulai dibuat'), findsOneWidget);
+      await tester.tap(find.text('Mulai dibuat'));
+      await tester.pumpAndSettle();
+      expect(qrStatusUpdateRequested, isTrue);
+      expect(find.text('Meja & Pesanan QR'), findsOneWidget);
+
+      await tester.tap(find.text('Dashboard'));
+      await tester.pumpAndSettle();
       await tester.dragUntilVisible(
         find.textContaining('QR-CASHIER-1'),
         find.byType(ListView).first,
@@ -558,10 +587,15 @@ void main() {
         await tester.tap(find.text(digit));
         await tester.pump();
       }
+      await tester.tap(find.byTooltip('Hapus digit terakhir'));
+      await tester.pump();
+      await tester.tap(find.text('7'));
+      await tester.pump();
       await tester.tap(find.text('Buka Kunci'));
       await tester.pumpAndSettle();
 
       expect(verifyPinRequested, isTrue);
+      expect(submittedPin, '123457');
       expect(find.text('Layar Terkunci'), findsNothing);
       expect(find.byTooltip('Kunci layar kasir'), findsOneWidget);
       await tester.tap(find.byTooltip('Keluar'));

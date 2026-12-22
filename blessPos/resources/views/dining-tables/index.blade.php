@@ -135,7 +135,7 @@
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-lg font-bold text-slate-900">Pesanan QR pelanggan</h2>
-            <p class="mt-1 text-sm text-slate-500">Pesanan masuk ke sini; kasir dapat membayar pesanan QR dari Dashboard mobile dan transaksi tercatat otomatis.</p>
+            <p class="mt-1 text-sm text-slate-500">Kasir dan barista dapat menerima, memproses, atau menolak pesanan QR di aplikasi mobile. Kasir juga dapat membayar pesanan dari Dashboard.</p>
             @forelse($orders as $order)
                 @php($transitions = ['pending' => ['accepted' => 'Terima', 'rejected' => 'Tolak'], 'accepted' => ['preparing' => 'Mulai dibuat', 'rejected' => 'Tolak'], 'preparing' => ['ready' => 'Siap disajikan', 'rejected' => 'Tolak'], 'ready' => ['completed' => 'Selesai', 'rejected' => 'Tolak']])
                 <article class="mt-4 rounded-xl border border-slate-200 p-4">

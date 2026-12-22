@@ -116,6 +116,12 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       const NavigationItem('Riwayat Transaksi', Icons.receipt_long_outlined),
     ];
     if (isCashier) {
+      items.add(
+        const NavigationItem(
+          'Meja & Pesanan QR',
+          Icons.table_restaurant_outlined,
+        ),
+      );
       items.add(const NavigationItem('Profil', Icons.person_outline_rounded));
       return items;
     }
@@ -475,9 +481,9 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   Widget _buildBottomNavigation() {
     if (isCashier) {
       return NavigationBar(
-        selectedIndex: selectedIndex.clamp(0, 2),
+        selectedIndex: selectedIndex.clamp(0, menuItems.length - 1),
         onDestinationSelected: (index) {
-          if (index == 3) {
+          if (menuItems[index].title == 'Profil') {
             _openProfile();
           } else {
             setState(() => selectedIndex = index);
@@ -542,6 +548,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   }
 
   Widget _buildPage() {
+    if (isCashier && selectedIndex == 3) {
+      return DiningTablesPage(outlet: widget.outlet);
+    }
+
     return switch (selectedIndex) {
       0 => DashboardPage(outlet: widget.outlet, employee: widget.employee),
       1 => PosPage(outlet: widget.outlet, employee: widget.employee),
