@@ -33,7 +33,7 @@
             <div class="ml-4 space-y-1 border-l border-white/20 py-1 pl-2">
                 <a href="{{ route('dining-tables.index') }}" class="block rounded-md px-3 py-2 text-xs text-[#d8f6e8] hover:bg-white/10">{{ 'Meja & QR Pelanggan' }}</a>
                 <a href="{{ route('inventory.index') }}" class="block rounded-md px-3 py-2 text-xs text-[#d8f6e8] hover:bg-white/10">Inventory</a>
-                <a href="{{ route('purchases.index') }}" class="block rounded-md px-3 py-2 text-xs text-[#d8f6e8] hover:bg-white/10">Pembelian</a>
+                <a href="{{ route('purchases.index') }}" class="block rounded-md px-3 py-2 text-xs text-[#d8f6e8] hover:bg-white/10">Pembelian Barang</a>
                 <a href="{{ route('crm.index') }}" class="block rounded-md px-3 py-2 text-xs text-[#d8f6e8] hover:bg-white/10">CRM</a>
                 <a href="{{ route('employees.index') }}" class="block rounded-md px-3 py-2 text-xs text-[#d8f6e8] hover:bg-white/10">Karyawan</a>
                 @if(auth()->user()->role?->slug === 'tenant-owner')
